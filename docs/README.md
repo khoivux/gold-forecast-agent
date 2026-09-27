@@ -393,5 +393,7 @@ DATN/
 
 - [`docs/project_proposal_summary.md`](docs/project_proposal_summary.md) — đề cương tổng quan
 - [`docs/final_document.md`](docs/final_document.md) — tài liệu chi tiết đầy đủ
+- [`docs/architecture/system_architecture_and_data_flow.md`](docs/architecture/system_architecture_and_data_flow.md) — kiến trúc chi tiết, data flow & data contracts
 - [`docs/implementation_plan.md`](docs/implementation_plan.md) — phân công & timeline 8 tuần
+- [`docs/m1_m2_collaboration_spec.md`](docs/m1_m2_collaboration_spec.md) — chi tiết phân công & hợp đồng giao tiếp liên module (M1, M2 và M3)
 - [`docs/project_estimation.md`](docs/project_estimation.md) — ước tính khối lượng & chi phí
