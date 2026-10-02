@@ -1,0 +1,245 @@
+{
+  "prediction": {
+    "expected_return": 0.002306395210325718,
+    "direction": "bullish",
+    "horizon": "24h",
+    "model_version": "v1",
+    "algorithm": "XGBRegressor"
+  },
+  "contexts": [
+    {
+      "name": "Trend Indicators",
+      "score": 0.005771549418568611,
+      "normalized_score": 0.37920448184013367,
+      "strength": "moderate",
+      "description": "Tín hiệu xu hướng từ Moving Averages",
+      "contributing_features": [
+        {
+          "name": "sma_7",
+          "value": 1402.608605477779,
+          "shap": 0.0013008872047066689
+        },
+        {
+          "name": "sma_24",
+          "value": 1404.77088485045,
+          "shap": 0.0008470741449855268
+        },
+        {
+          "name": "sma_72",
+          "value": 1446.7765165730852,
+          "shap": -6.215087341843173e-05
+        },
+        {
+          "name": "ema_12",
+          "value": 1403.2366382844618,
+          "shap": 0.0025911314878612757
+        },
+        {
+          "name": "ema_26",
+          "value": 1409.824193454218,
+          "shap": 0.0010946074035018682
+        }
+      ],
+      "evidence": [
+        "SMA 7h = $1402.61",
+        "SMA 24h = $1404.77",
+        "SMA 72h = $1446.78",
+        "EMA 12 = $1403.24",
+        "EMA 26 = $1409.82"
+      ]
+    },
+    {
+      "name": "Real Yield Pressure",
+      "score": -0.003995474893599749,
+      "normalized_score": 0.2625121772289276,
+      "strength": "weak",
+      "description": "Lợi suất thực giảm → giảm opportunity cost giữ vàng",
+      "contributing_features": [
+        {
+          "name": "us_10y_yield",
+          "value": 4.57420091111278,
+          "shap": -0.003995474893599749
+        },
+        {
+          "name": "fed_rate",
+          "value": 5.0,
+          "shap": 0.0
+        }
+      ],
+      "evidence": [
+        "Lợi suất trái phiếu 10Y = 4.57%",
+        "Lãi suất Fed = 5.00%"
+      ]
+    },
+    {
+      "name": "USD Weakness",
+      "score": 0.0021735739428550005,
+      "normalized_score": 0.1428089588880539,
+      "strength": "weak",
+      "description": "USD suy yếu → hỗ trợ giá vàng (vàng định giá bằng USD)",
+      "contributing_features": [
+        {
+          "name": "dxy",
+          "value": 98.46279541535044,
+          "shap": 0.0021735739428550005
+        }
+      ],
+      "evidence": [
+        "Chỉ số USD (DXY) ở mức 98.5"
+      ]
+    },
+    {
+      "name": "Energy Market",
+      "score": -0.0019225619034841657,
+      "normalized_score": 0.1263168752193451,
+      "strength": "weak",
+      "description": "Giá dầu thô — tương quan với lạm phát và giá vàng",
+      "contributing_features": [
+        {
+          "name": "crude_oil",
+          "value": 72.60320637811868,
+          "shap": -0.0019225619034841657
+        }
+      ],
+      "evidence": [
+        "Giá dầu thô = $72.60/barrel"
+      ]
+    },
+    {
+      "name": "Market Momentum",
+      "score": 0.0007157180225476623,
+      "normalized_score": 0.04702436923980713,
+      "strength": "weak",
+      "description": "Xu hướng và động lượng kỹ thuật của vàng",
+      "contributing_features": [
+        {
+          "name": "rsi_14",
+          "value": 53.439824690982086,
+          "shap": -0.0003470247611403465
+        },
+        {
+          "name": "momentum_24h",
+          "value": -0.0128097269584175,
+          "shap": 0.0005355427274480462
+        },
+        {
+          "name": "momentum_6h",
+          "value": 0.0021626297079899,
+          "shap": -0.00017586121975909919
+        },
+        {
+          "name": "momentum_1h",
+          "value": 0.0023295706791661,
+          "shap": -0.0005536582903005183
+        },
+        {
+          "name": "macd",
+          "value": -6.587555169756115,
+          "shap": 0.0008960656123235822
+        },
+        {
+          "name": "macd_signal",
+          "value": -8.987812695302203,
+          "shap": 0.0003606539685279131
+        }
+      ],
+      "evidence": [
+        "RSI 14 = 53 (trung tính)",
+        "Momentum 24h -1.28%",
+        "Momentum 6h +0.22%",
+        "Momentum 1h +0.23%",
+        "MACD = -6.5876 (bearish)",
+        "MACD Signal = -8.9878"
+      ]
+    },
+    {
+      "name": "Safe-Haven Demand",
+      "score": -0.0005572521477006376,
+      "normalized_score": 0.03661278635263443,
+      "strength": "weak",
+      "description": "Thị trường risk-off → nhu cầu trú ẩn vào vàng tăng",
+      "contributing_features": [
+        {
+          "name": "vix",
+          "value": 21.537323780071937,
+          "shap": -0.0001032772779581137
+        },
+        {
+          "name": "sp500",
+          "value": 4506.356150058329,
+          "shap": -0.0004539748770184815
+        }
+      ],
+      "evidence": [
+        "VIX (chỉ số sợ hãi) = 21.5",
+        "S&P 500 ở mức 4506"
+      ]
+    },
+    {
+      "name": "Market Sentiment",
+      "score": 4.507959238253534e-05,
+      "normalized_score": 0.0029618360567837954,
+      "strength": "weak",
+      "description": "Tâm lý thị trường từ tin tức và mạng xã hội",
+      "contributing_features": [
+        {
+          "name": "sentiment_score",
+          "value": -0.1950409797491085,
+          "shap": 3.57528988388367e-05
+        },
+        {
+          "name": "news_volume",
+          "value": 8.0,
+          "shap": 9.4239876489155e-06
+        },
+        {
+          "name": "social_buzz",
+          "value": 18.0,
+          "shap": -9.729268413138925e-08
+        }
+      ],
+      "evidence": [
+        "Sentiment tiêu cực (-0.20)",
+        "Lượng tin tức: 8 bài/giờ",
+        "Social media buzz: 18 mentions/giờ"
+      ]
+    },
+    {
+      "name": "Volatility",
+      "score": 3.89417982660234e-05,
+      "normalized_score": 0.0025585684925317764,
+      "strength": "weak",
+      "description": "Biến động thị trường — độ bất ổn giá vàng",
+      "contributing_features": [
+        {
+          "name": "volatility_24h",
+          "value": 0.0023580561897338,
+          "shap": -0.0015134988352656364
+        },
+        {
+          "name": "volatility_72h",
+          "value": 0.0030733443087884,
+          "shap": 0.0005758358747698367
+        },
+        {
+          "name": "bb_width",
+          "value": 0.015127320029706,
+          "shap": 0.0009766047587618232
+        }
+      ],
+      "evidence": [
+        "Biến động 24h = 0.24%",
+        "Biến động 72h = 0.31%",
+        "Bollinger Band Width = 0.0151"
+      ]
+    }
+  ],
+  "uncertainty": 0.0,
+  "drift_status": "unknown",
+  "metadata": {
+    "timestamp": "2026-10-02T01:46:47.692290+00:00",
+    "base_value": -0.0020402963273227215,
+    "n_features": 28,
+    "n_contexts": 8
+  }
+}
