@@ -396,4 +396,6 @@ DATN/
 - [`docs/architecture/system_architecture_and_data_flow.md`](docs/architecture/system_architecture_and_data_flow.md) — kiến trúc chi tiết, data flow & data contracts
 - [`docs/implementation_plan.md`](docs/implementation_plan.md) — phân công & timeline 8 tuần
 - [`docs/m1_m2_collaboration_spec.md`](docs/m1_m2_collaboration_spec.md) — chi tiết phân công & hợp đồng giao tiếp liên module (M1, M2 và M3)
+- [`docs/module1_specification.md`](docs/module1_specification.md) — cẩm nang kiến trúc & hướng dẫn triển khai chi tiết Module 1 (Data & AI Agent)
+- [`docs/module1_8week_plan.md`](docs/module1_8week_plan.md) — kế hoạch hành động chi tiết 8 tuần cho Member 1 (nguồn lấy, checklist, mocking)
 - [`docs/project_estimation.md`](docs/project_estimation.md) — ước tính khối lượng & chi phí

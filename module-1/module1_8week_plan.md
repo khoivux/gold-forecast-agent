@@ -156,10 +156,11 @@
    - `us10y_yield_change_24h`: Biến động lợi suất 10Y (lag 1 ngày theo lịch FRED).
    - `vix_change_24h`, `sp500_return_24h`.
    - `gold_silver_ratio`: Tỷ số giữa giá Vàng và Bạc.
-4. **Tính điểm tin tức & rủi ro địa chính trị (`features/sentiment_features.py`):**
-   - Thu thập chỉ số Geopolitical Risk (GPR) Index lịch sử từ website của tác giả Caldara & Iacoviello.
-   - Với tin tức hàng ngày từ GDELT / NewsAPI: Dùng mô hình pretrained NLP `ProsusAI/finbert` (chạy offline qua HuggingFace pipeline) để phân loại điểm sentiment/rủi ro trong thang điểm $[0.0, 1.0]$.
-   - Lưu trữ các câu tóm tắt bài báo (Headlines) vào SQLite để sau này làm Evidence trích dẫn.
+4. **Tính điểm tin tức & rủi ro địa chính trị tinh gọn (`features/sentiment_features.py` & `features/evidence_store.py`):**
+   - **Trụ cột 1 (Chỉ số học thuật):** Tải và chuẩn hóa chuỗi Daily GPR Index từ website của tác giả Caldara & Iacoviello $\rightarrow$ sinh đặc trưng `geopolitical_risk_score` $[0.0, 1.0]$.
+   - **Trụ cột 2 (Xung đột siêu cường):** Quét từ khóa Lexicon trọng số trên tiêu đề tin tức (Russia, Ukraine, US, sanctions, missiles...) $\rightarrow$ sinh đặc trưng `russia_us_conflict_intensity` $[0.0, 1.0]$.
+   - **Trụ cột 3 (Sắc thái tin tức):** Tổng hợp GDELT average tone theo ngày $\rightarrow$ sinh đặc trưng `news_sentiment_mean` $[-1.0, 1.0]$.
+   - **Evidence Store:** Lưu trữ các tiêu đề bài báo (Headlines), URL và nguồn vào bảng SQLite `news_evidence` để cung cấp hàm `get_top_news()` phục vụ trích dẫn bằng chứng thực tế cho M2 và M3.
 5. **Xuất bản Feature Store Parquet chuẩn hóa (`features/builder.py`):**
    - Gom toàn bộ đặc trưng vào DataFrame có cấu trúc chuẩn dạng cột.
    - Lưu trữ tại: `data/processed/features_point_in_time.parquet` (partition theo `year=YYYY/month=MM`).
@@ -180,10 +181,12 @@
 #### Các đầu việc chi tiết:
 1. **Xây dựng Background Scheduler (`data_agent/scheduler.py`):**
    - Cài đặt `AsyncIOScheduler` từ thư viện `APScheduler`.
-   - Thiết lập job định kỳ chạy mỗi 15 phút (hoặc 1 giờ):
-     - Gọi `collector.py` tải nến mới nhất vừa đóng cửa.
-     - Gọi `cleaner.py` làm sạch và insert vào SQLite `raw_market_quotes`.
-     - Gọi `builder.py` tính toán vector đặc trưng của mốc $t$ mới và append vào file Parquet.
+   - Thiết lập **Job chính (Primary Pipeline):** Cron trigger chạy lúc **17:30 EST (04:30 sáng VN)** từ Thứ 2 đến Thứ 6 (ngay sau khi phiên Mỹ đóng cửa):
+     - Gọi `collector.py` tải nến ngày vừa chốt sổ của Vàng, DXY, VIX, S&P 500, Oil.
+     - Gọi `fredapi` cập nhật các chỉ số lợi suất US10Y và vĩ mô của phiên.
+     - Kéo tin tức 24h qua GDELT, tính chỉ số sắc thái/xung đột và lưu Evidence Store.
+     - Gọi `cleaner.py` + `builder.py` tính toán vector đặc trưng mốc $t$ mới và append vào file Parquet.
+   - Thiết lập **Job phụ (UI Snapshot Cache):** Cập nhật giá realtime mỗi 15–30 phút chỉ để làm mới biểu đồ Streamlit, không can thiệp vào Feature Store huấn luyện.
 2. **Xây dựng cơ chế phòng chống lỗi mạng & Rate Limit:**
    - Bọc các hàm fetch API bằng cơ chế **Retry with Exponential Backoff** (chờ 1s, 2s, 4s nếu Yahoo Finance hoặc FRED trả về mã 429 hoặc timeout).
    - Ghi nhật ký hoạt động (logging) chi tiết vào file `logs/data_agent.log`.
@@ -214,9 +217,10 @@
      - `mock_get_xai_explanation()`: Trả về JSON `Explanation Object` gồm dự đoán $+1.82\%$ và các concepts `USD Weakness`, `Safe-Haven Demand` kèm evidence.
      - `mock_check_drift_status()`: Trả về JSON phiên bản `xgb_v3.2` và cảnh báo Explanation Drift.
 2. **Định nghĩa `AgentState` (`agent/state.py`):**
-   - Sử dụng `TypedDict` quản lý ngữ cảnh: `user_query`, `chat_history`, `market_snapshot`, `explanation_object`, `drift_metadata`, `llm_synthesized_response`.
-3. **Đóng gói 5 công cụ điều phối (`agent/tools.py`):**
+   - Sử dụng `TypedDict` quản lý ngữ cảnh: `user_query`, `chat_history`, `market_snapshot`, `explanation_object`, `evidence_news`, `drift_metadata`, `llm_synthesized_response`.
+3. **Đóng gói 6 công cụ điều phối (`agent/tools.py`):**
    - `get_latest_market_data`: Đọc từ SQLite của bạn.
+   - `get_top_news`: Truy xuất các tin tức/tiêu đề thực tế từ SQLite Evidence Store làm bằng chứng.
    - `get_gold_prediction`: Tạm gọi mock data của M2.
    - `get_xai_explanation`: Tạm gọi mock data của M2.
    - `check_drift_status`: Tạm gọi mock data của M3.

@@ -1172,6 +1172,99 @@ def compute_daily_sentiment_score(
 
 ---
 
+### 7.5. Khuyến nghị Tinh gọn cho Module 1: "Phương án 3 Trụ cột Thực chiến"
+
+Để hoàn thành xuất sắc đồ án mà **không bị quá tải** bởi việc finetune hay chạy inference NLP hàng nghìn bài báo quá khứ, Module 1 áp dụng phương án 3 trụ cột đã thống nhất:
+
+```
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                        KIẾN TRÚC 3 TRỤ CỘT TIN GỌN CHO MODULE 1                        │
+├────────────────────────────────┬──────────────────────────┬────────────────────────────┤
+│ 1. GPR INDEX (HỌC THUẬT)       │ 2. LEXICON TRỌNG SỐ      │ 3. EVIDENCE STORE & GDELT  │
+│ Tải chuỗi Daily từ Fed         │ Quét từ khóa chiến sự    │ Lưu trữ tiêu đề bài báo    │
+│ → geopolitical_risk_score      │ → conflict_intensity     │ → get_top_news() cho XAI   │
+└────────────────────────────────┴──────────────────────────┴────────────────────────────┘
+```
+
+#### Code triển khai trọn gói cho 3 trụ cột (`features/sentiment_features.py`):
+
+```python
+import sqlite3
+import pandas as pd
+from typing import List, Dict, Any
+
+# 1. Trụ cột 1: Chuẩn hóa geopolitical_risk_score từ GPR Daily
+def normalize_gpr_score(gpr_daily_series: pd.Series) -> pd.Series:
+    """Min-Max scaling chuỗi GPR Daily về [0.0, 1.0]"""
+    min_val = gpr_daily_series.min()
+    max_val = gpr_daily_series.max()
+    return (gpr_daily_series - min_val) / (max_val - min_val)
+
+# 2. Trụ cột 2: Tính xung đột siêu cường bằng từ điển trọng số (Lexicon Rule-based)
+CONFLICT_LEXICON = {
+    "sanction": 0.25, "missile": 0.50, "nuclear": 0.80,
+    "escalation": 0.40, "attack": 0.45, "war": 0.50,
+    "troops": 0.30, "invasion": 0.70, "strike": 0.40
+}
+SUPERPOWERS = {"russia", "kremlin", "moscow", "putin", "us", "biden", "nato", "china"}
+
+def compute_conflict_intensity(headlines: List[str]) -> float:
+    """Tính thang điểm xung đột siêu cường [0.0, 1.0] từ danh sách tiêu đề trong ngày."""
+    if not headlines:
+        return 0.0
+    daily_score = 0.0
+    matched_count = 0
+    for title in headlines:
+        t = title.lower()
+        if any(sp in t for sp in SUPERPOWERS):
+            article_weight = sum(w for word, w in CONFLICT_LEXICON.items() if word in t)
+            if article_weight > 0:
+                daily_score += article_weight
+                matched_count += 1
+    if matched_count == 0:
+        return 0.0
+    return min(round(daily_score / (matched_count * 0.8), 4), 1.0)
+
+# 3. Trụ cột 3: Lưu trữ Evidence Store và cung cấp API trích dẫn cho XAI & Agent
+def save_news_evidence(articles: List[Dict[str, Any]], db_path: str = "data/raw/market_quotes_raw.sqlite"):
+    """Lưu bài báo vào SQLite phục vụ trích dẫn bằng chứng"""
+    with sqlite3.connect(db_path) as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS news_evidence (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                date TEXT NOT NULL,
+                headline TEXT NOT NULL,
+                topic TEXT DEFAULT 'geopolitics',
+                risk_score REAL DEFAULT 0.0,
+                source TEXT,
+                url TEXT
+            );
+        """)
+        for a in articles:
+            cursor.execute("""
+                INSERT INTO news_evidence (date, headline, topic, risk_score, source, url)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (a['date'], a['headline'], a.get('topic', 'geopolitics'), a.get('risk_score', 0.0), a.get('source'), a.get('url')))
+        conn.commit()
+
+def get_top_news(date: str, topic: str = "geopolitics", limit: int = 3, db_path: str = "data/raw/market_quotes_raw.sqlite") -> List[Dict[str, Any]]:
+    """Cung cấp bài báo bằng chứng cho M2 Context Engine và M1 LangGraph Agent"""
+    with sqlite3.connect(db_path) as conn:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        query = """
+            SELECT headline, risk_score, source, url 
+            FROM news_evidence 
+            WHERE date = ? AND topic = ? 
+            ORDER BY risk_score DESC LIMIT ?
+        """
+        rows = cursor.execute(query, (date, topic, limit)).fetchall()
+        return [dict(r) for r in rows]
+```
+
+---
+
 ## 8. NGUỒN BỔ SUNG & DỰ PHÒNG (FALLBACK)
 
 Khi nguồn chính gặp sự cố (Yahoo bị block, GDELT down, ...), sử dụng các nguồn dự phòng sau:
@@ -1292,7 +1385,22 @@ async def fetch_gold_price_with_fallback() -> dict:
 | 12 | GPR Index | Excel download | ❌ Không | Miễn phí | Không giới hạn | 1 tháng | 1-2 tháng | Geopolitical Risk |
 | 13 | Tin tức tài chính | GDELT `gdeltdoc` | ❌ Không | Miễn phí | Không giới hạn | Realtime | ~0 phút | Sentiment Evidence |
 | 14 | Tin tức bổ sung | NewsAPI | ✅ Cần | Free: 100/ngày | 100 req/ngày | Realtime | 24h (Free) | Sentiment Evidence |
-| 15 | NLP Sentiment | FinBERT (local) | ❌ Không | Miễn phí | Local compute | On-demand | N/A | geopolitical_risk_score |
+---
+
+### 9.1. Lịch phiên giao dịch & Ranh giới Cuối phiên Mỹ (17:30 EST Cutoff)
+
+Dữ liệu đa tài sản trong đồ án tuân thủ nghiêm ngặt chu kỳ phiên giao dịch tài chính quốc tế:
+
+| Phiên giao dịch | Khung giờ địa phương | Giờ Việt Nam (VN) | Vai trò đối với Hệ thống dữ liệu |
+| :--- | :--- | :--- | :--- |
+| **Phiên Á (Tokyo/Sydney)** | 09:00 – 17:00 JST | `06:00 – 14:00` | Khối lượng thấp, giá vàng sideway/tích lũy. |
+| **Phiên Âu (London)** | 08:00 – 16:30 GMT | `14:00 – 22:30` | Trung tâm vàng vật chất LBMA thế giới; thanh khoản bùng nổ. |
+| **Phiên Mỹ (New York)** | 09:30 – 16:00 EST | `19:30 – 04:00` | Sàn COMEX New York chốt sổ; đón nhận toàn bộ tin vĩ mô Mỹ. |
+
+> 📌 **Quy tắc chốt sổ nạp dữ liệu (Session Cutoff Rule):**
+> - **Thời điểm kích hoạt Pipeline:** **17:30 EST (Thứ 2 – Thứ 6)**, tức **04:30 hoặc 05:30 sáng giờ VN**.
+> - **Lý do kỹ thuật:** Đây là ranh giới tự nhiên kết thúc 1 ngày giao dịch toàn cầu. Mọi chỉ số trọng yếu (Nến ngày Vàng COMEX, DXY, S&P 500, VIX, Lợi suất US10Y từ FRED) **chỉ có giá đóng cửa chính thức (Settlement Price) duy nhất 1 lần vào cuối phiên Mỹ**.
+> - **Hỗ trợ mở rộng:** Khi cần dự báo ngắn hạn theo từng phiên trong ngày, Scheduler có thể bổ sung các mốc trigger phụ vào lúc 14:00 VN (đón phiên Âu) và 19:30 VN (đón phiên Mỹ).
 
 ---
 

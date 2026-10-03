@@ -89,7 +89,8 @@ DATN/
 │   ├── builder.py                        # Point-in-time Feature Matrix Builder
 │   ├── gold_features.py                  # RSI, MACD, Returns, Volatility
 │   ├── macro_features.py                 # Real Yield, DXY Momentum, Curve Slope
-│   └── sentiment_features.py             # NLP FinBERT Geopolitical Risk Score
+│   ├── sentiment_features.py             # GPR Index, Lexicon Intensity & GDELT Tone
+│   └── evidence_store.py                 # SQLite News Evidence Store & get_top_news()
 │
 ├── agent/                                # [M1 Code] LangGraph AI Agent
 │   ├── __init__.py
@@ -218,9 +219,11 @@ Cấu trúc 1 bản ghi Feature Vector:
 │   └── yield_curve_slope      : FLOAT64  -- Độ dốc lợi suất (US10Y - US02Y)
 │
 ├── Nhóm Safe-Haven Demand & Geopolitical:
-│   ├── vix_change_24h         : FLOAT64  -- Biến động chỉ số VIX 24h qua
-│   ├── sp500_return_24h       : FLOAT64  -- Tỷ suất sinh lời S&P 500
-│   └── geopolitical_risk_score: FLOAT64  -- Điểm số NLP FinBERT tin tức [0.0, 1.0]
+│   ├── vix_change_24h                 : FLOAT64  -- Biến động chỉ số VIX 24h qua
+│   ├── sp500_return_24h               : FLOAT64  -- Tỷ suất sinh lời S&P 500
+│   ├── geopolitical_risk_score        : FLOAT64  -- Điểm số chuẩn hóa [0.0, 1.0] từ GPR Index (Caldara & Iacoviello - Fed)
+│   ├── russia_us_conflict_intensity   : FLOAT64  -- Thang điểm xung đột siêu cường [0.0, 1.0] (Lexicon Rule-based)
+│   └── news_sentiment_mean            : FLOAT64  -- Sắc thái tin tức tài chính bình quân ngày [-1.0, 1.0]
 │
 ├── Nhóm Commodity Momentum (Hàng hóa tương quan):
 │   ├── oil_return_24h         : FLOAT64  -- Tỷ suất sinh lời Dầu WTI
@@ -263,50 +266,168 @@ flowchart TD
 
 ---
 
+### 3.5. Evidence Store & Interface phục vụ XAI / Agent (Grounding Truth)
+
+Nhằm phục vụ tầng giải thích (XAI) của Member 2 và hỗ trợ Agent hội thoại của Member 1 trích dẫn sự kiện thực tế (chống hiện tượng LLM Hallucination), M1 thiết kế kho lưu trữ bằng chứng (Evidence Store) tinh gọn bằng SQLite:
+
+#### 1. Cấu trúc bảng SQLite `news_evidence` (trong `data/raw/market_quotes_raw.sqlite`):
+```sql
+CREATE TABLE IF NOT EXISTS news_evidence (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,                  -- Định dạng YYYY-MM-DD
+    headline TEXT NOT NULL,              -- Tiêu đề bài báo tài chính / địa chính trị
+    topic TEXT DEFAULT 'geopolitics',    -- geopolitics, gold_market, fed_rate, inflation
+    risk_score REAL DEFAULT 0.0,         -- Điểm rủi ro / sắc thái [0.0, 1.0]
+    source TEXT,                         -- Nguồn tin: Reuters, Bloomberg, GDELT, Kitco
+    url TEXT                             -- Link kiểm chứng thực tế
+);
+CREATE INDEX IF NOT EXISTS idx_news_evidence_date ON news_evidence(date);
+CREATE INDEX IF NOT EXISTS idx_news_evidence_topic ON news_evidence(topic);
+```
+
+#### 2. Interface trích xuất bằng chứng (`features/evidence_store.py`):
+```python
+import sqlite3
+from typing import List, Dict, Any
+
+SQLITE_DB_PATH = "data/raw/market_quotes_raw.sqlite"
+
+def get_top_news(date: str, topic: str = "geopolitics", limit: int = 3) -> List[Dict[str, Any]]:
+    """
+    Truy xuất các tiêu đề bài báo tiêu biểu trong ngày làm bằng chứng (grounded evidence)
+    cho giải thích Context XAI (M2) và LangGraph Agent (M1).
+    """
+    with sqlite3.connect(SQLITE_DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        query = """
+            SELECT headline, risk_score, source, url 
+            FROM news_evidence 
+            WHERE date = ? AND topic = ? 
+            ORDER BY risk_score DESC, id DESC 
+            LIMIT ?
+        """
+        rows = cursor.execute(query, (date, topic, limit)).fetchall()
+        return [dict(row) for row in rows]
+```
+
+
+---
+
 ## 4. XÂY DỰNG DATA COLLECTION AGENT (AUTOMATED WORKER)
 
-### 4.1. Kiến trúc tác vụ nền bất đồng bộ (Background Scheduler)
+### 4.1. Kiến trúc tác vụ nền bất đồng bộ theo phiên giao dịch (Trading Session Scheduler)
 
-Tệp triển khai: `data_agent/scheduler.py`  
-Sử dụng thư viện `APScheduler` chạy nền với cơ chế non-blocking:
+Tệp triển khai: `data_agent/scheduler.py`
+
+#### 1. Quy luật 3 Phiên Giao dịch & Ranh giới Cuối phiên Mỹ (Gold Anchor)
+Thị trường tài chính thế giới vận hành 24/5 liên tục qua 3 phiên lớn:
+- **Phiên Á (Tokyo/Sydney):** `06:00 – 14:00 VN` (Thanh khoản vừa phải, giá tích lũy).
+- **Phiên Âu (London):** `14:00 – 22:30 VN` (Trung tâm Vàng vật chất LBMA thế giới).
+- **Phiên Mỹ (New York):** `19:30 – 04:00 sáng VN` (Sàn COMEX phái sinh & đón nhận toàn bộ tin tức kinh tế vĩ mô Mỹ).
+
+**Lý do chọn mốc 17:30 EST (04:30 sáng VN, Thứ 2 - Thứ 6) làm mốc nạp chính:**
+1. **Ranh giới ngày tự nhiên:** 17:00 EST là thời điểm thị trường toàn cầu khép lại phiên Mỹ trước khi phiên Á mở cửa chu kỳ mới.
+2. **Đồng bộ hóa đa tài sản (Multi-asset Alignment):** Lợi suất trái phiếu US10Y (FRED), Chỉ số đồng USD (DXY), Chứng khoán S&P 500 và VIX chỉ có giá quyết toán chính thức (Settlement Price) 1 lần/ngày vào cuối phiên New York.
+3. **Độ trễ an toàn 30 phút:** Chạy lúc 17:30 EST để sàn chốt sổ và API yfinance/FRED cập nhật số liệu ổn định.
+
+#### 2. Sơ đồ Luồng Công Việc Tự Động Theo Phiên (End-of-Session Workflow)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Clock as Đồng Hồ Hệ Thống
+    participant Scheduler as APScheduler (data_agent/scheduler.py)
+    participant Collectors as Tầng Thu Thập (collector.py)
+    participant Cleaner as Tầng Làm Sạch (cleaner.py)
+    participant Builder as Feature Store (builder.py)
+    participant LabelWorker as Đối Soát Nhãn (labels.py)
+    participant M3 as API Member 3
+
+    Note over Clock,Scheduler: Đúng 17:30 EST (04:30 sáng VN, Thứ 2 - Thứ 6)
+    Clock->>Scheduler: Kích hoạt CronTrigger (Chốt phiên New York)
+    
+    rect rgb(240, 248, 255)
+        Note right of Scheduler: BƯỚC 1: KÉO DỮ LIỆU ĐA NGUỒN CỦA PHIÊN
+        Scheduler->>Collectors: 1. Nến ngày Vàng, DXY, VIX, Oil, S&P 500, Bạc (yfinance)
+        Scheduler->>Collectors: 2. Chuỗi lợi suất 10Y, TIPS, Fed Funds mới nhất (FRED API)
+        Scheduler->>Collectors: 3. Tin tức 24h qua và chấm điểm FinBERT (GDELT + FinBERT)
+        Collectors->>Scheduler: Ghi vào CSDL SQLite (raw_market_quotes, raw_macro, news_evidence)
+    end
+
+    rect rgb(255, 250, 240)
+        Note right of Scheduler: BƯỚC 2: TÍNH TOÁN ZERO LEAKAGE & CẬP NHẬT FEATURE STORE
+        Scheduler->>Cleaner: Căn lịch nến Vàng (ffill tối đa 3 ngày nếu thị trường nghỉ lễ)
+        Scheduler->>Builder: Tính toán RSI-14, MACD, Returns, GPR, FinBERT Tone...
+        Builder->>Builder: Append thêm 1 dòng mới vào file features_point_in_time.parquet & .csv
+    end
+
+    rect rgb(245, 255, 250)
+        Note right of Scheduler: BƯỚC 3: ĐỐI SOÁT NHÃN ĐÁO HẠN 24H VỚI M3
+        Scheduler->>LabelWorker: Kiểm tra các dự đoán hôm qua (t - 24h) đã đáo hạn
+        LabelWorker->>LabelWorker: Lấy giá vàng hôm nay so với hôm qua → tính y_true thực tế
+        LabelWorker->>M3: POST /api/v1/continual/labels (gửi cặp y_pred vs y_true sang M3)
+        M3-->>LabelWorker: Phản hồi MAE mới & Trạng thái Drift cảnh báo
+    end
+    
+    Note over Scheduler: Hoàn tất phiên, Scheduler tự động ngủ chờ 17:30 ngày mai!
+```
+
+#### 3. Mã nguồn triển khai APScheduler với CronTrigger:
 
 ```python
-# Cấu trúc khái niệm scheduler.py
+# data_agent/scheduler.py
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-import asyncio
-from data_agent.collector import fetch_market_quotes, fetch_fred_rates, fetch_news_sentiment
+from apscheduler.triggers.cron import CronTrigger
+from zoneinfo import ZoneInfo
+import logging
+
+from data_agent.collector import fetch_daily_market_batch, fetch_fred_daily, fetch_daily_gdelt_news
 from data_agent.cleaner import align_and_clean_data
-from features.builder import update_parquet_feature_store
+from features.builder import append_latest_feature_row
+from features.evidence_store import save_news_evidence
 
-scheduler = AsyncIOScheduler()
+logger = logging.getLogger(__name__)
 
-async def scheduled_data_ingestion_job():
-    """Chạy định kỳ mỗi 15 phút hoặc 1 giờ"""
+async def session_eod_pipeline():
+    """Tác vụ tự động chạy lúc 17:30 EST sau khi phiên Mỹ chốt nến ngày"""
+    logger.info("🔔 Kích hoạt Pipeline nạp dữ liệu cuối phiên New York (17:30 EST)...")
     try:
-        # 1. Fetch dữ liệu bất đồng bộ song song
-        quotes, rates, news = await asyncio.gather(
-            fetch_market_quotes(),
-            fetch_fred_rates(),
-            fetch_news_sentiment(),
-            return_exceptions=True
-        )
+        # 1. Kéo nến thị trường (Gold, DXY, VIX, Oil, S&P 500, Silver)
+        quotes = fetch_daily_market_batch()
+        if quotes is None:
+            logger.warning("Thị trường nghỉ lễ (Holiday). Giữ nguyên trạng thái ffill.")
+            return
+            
+        # 2. Kéo số liệu vĩ mô FRED (US10Y, TIPS, Fed Funds)
+        rates = fetch_fred_daily()
         
-        # 2. Xử lý làm sạch và ghi vào Raw SQLite DB
-        align_and_clean_data(quotes, rates, news)
+        # 3. Kéo tin tức 24h qua và lưu Evidence Store
+        news = fetch_daily_gdelt_news()
+        save_news_evidence(news)
         
-        # 3. Cập nhật Feature Store Parquet
-        update_parquet_feature_store()
+        # 4. Xử lý Zero Leakage & Cập nhật Feature Store Parquet
+        new_row = append_latest_feature_row(quotes, rates, news)
+        logger.info(f"✅ Đã ghi nhận Point-in-Time feature mới: {new_row['timestamp_utc']}")
         
-        # 4. Quét và đối soát các dự đoán đã đáo hạn
-        await process_matured_predictions()
+        # 5. Đối soát nhãn 24h trước và gửi sang Member 3
+        await process_matured_predictions(quotes['gold_close'])
         
     except Exception as e:
-        # Ghi log lỗi, kích hoạt retry với Exponential Backoff
-        print(f"Error in data ingestion worker: {str(e)}")
+        logger.error(f"❌ Lỗi nạp dữ liệu phiên: {str(e)}", exc_info=True)
 
-# Khởi chạy scheduler
-scheduler.add_job(scheduled_data_ingestion_job, 'interval', minutes=15)
+
+def init_scheduler() -> AsyncIOScheduler:
+    scheduler = AsyncIOScheduler()
+    ny_tz = ZoneInfo("America/New_York")
+    
+    # Kích hoạt lúc 17:30 EST từ Thứ 2 đến Thứ 6
+    cron_trigger = CronTrigger(hour=17, minute=30, day_of_week="mon-fri", timezone=ny_tz)
+    scheduler.add_job(session_eod_pipeline, trigger=cron_trigger, id="eod_gold_pipeline")
+    
+    return scheduler
 ```
+
 
 ---
 
@@ -342,6 +463,7 @@ class AgentState(TypedDict):
     market_snapshot: Optional[Dict[str, Any]]# Dữ liệu thị trường mới nhất (M1 cấp)
     prediction_result: Optional[Dict[str, Any]] # Dự đoán lợi suất (M2 cấp)
     explanation_object: Optional[Dict[str, Any]]# Cấu trúc JSON XAI (M2 cấp)
+    evidence_news: Optional[List[Dict[str, Any]]]# Danh sách tin tức bằng chứng thực tế (M1 cấp)
     drift_metadata: Optional[Dict[str, Any]] # Trạng thái mô hình & Drift (M3 cấp)
     llm_synthesized_response: Optional[str]  # Văn bản tự nhiên cuối cùng do LLM dịch
     errors: Annotated[List[str], operator.add]
@@ -349,16 +471,17 @@ class AgentState(TypedDict):
 
 ---
 
-### 5.2. Danh mục 5 Tools cốt lõi của Agent
+### 5.2. Danh mục 6 Tools cốt lõi của Agent
 
 Tệp: `agent/tools.py`  
-Sử dụng `httpx.AsyncClient` để gọi các API nội bộ không gây nghẽn:
+Sử dụng `httpx.AsyncClient` hoặc query local database để gọi các công cụ không gây nghẽn:
 
 1. `get_latest_market_data()`: Truy vấn giá vàng, DXY, VIX, US10Y hiện hành từ database của M1.
-2. `get_gold_prediction()`: Gọi sang Model Serving của M2 lấy dự đoán lợi suất $24\text{h}$.
-3. `get_xai_explanation()`: Gọi `POST /api/v1/xai/explain` của M2 lấy `explanation.json`.
-4. `check_drift_status()`: Gọi `GET /api/v1/continual/drift-status` của M3 để kiểm tra độ trôi dữ liệu và phiên bản Champion.
-5. `trigger_retrain_task()`: Gọi `POST /api/v1/continual/retrain` của M3 khi người dùng yêu cầu cập nhật mô hình.
+2. `get_top_news(date, topic, limit)`: Truy vấn danh sách tin tức/tiêu đề thực tế từ SQLite Evidence Store của M1 làm bằng chứng kiểm chứng.
+3. `get_gold_prediction()`: Gọi sang Model Serving của M2 lấy dự đoán lợi suất $24\text{h}$.
+4. `get_xai_explanation()`: Gọi `POST /api/v1/xai/explain` của M2 lấy `explanation.json`.
+5. `check_drift_status()`: Gọi `GET /api/v1/continual/drift-status` của M3 để kiểm tra độ trôi dữ liệu và phiên bản Champion.
+6. `trigger_retrain_task()`: Gọi `POST /api/v1/continual/retrain` của M3 khi người dùng yêu cầu cập nhật mô hình.
 
 ---
 

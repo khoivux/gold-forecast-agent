@@ -55,7 +55,7 @@
   * Tích hợp đa nguồn: Thị trường (`yfinance` gom batch Gold, DXY, VIX, Oil, S&P 500); Vĩ mô (`fredapi` lấy US10Y Yield, Real Yield, Fed Funds, CPI Vintages); Tin tức/Địa chính trị (GDELT, NewsAPI, GPR Index).
   * Chuẩn hóa múi giờ quốc tế UTC, đồng bộ lịch giao dịch (lệch phiên Vàng 24/5 vs Chứng khoán Mỹ và Trái phiếu).
   * Chống rò rỉ dữ liệu (Zero Leakage): Áp dụng strictly forward-fill (`ffill`) tối đa 3 bars cho ngày lễ; **tuyệt đối không backward-fill (`bfill`)**; quản lý publication lag (CPI trễ 2–6 tuần, US10Y trễ 1 ngày).
-  * Feature Engineering: RSI-14, MACD, Rolling Returns ($1\text{h}, 24\text{h}, 7\text{d}$), Rolling Volatility; tính `geopolitical_risk_score` qua NLP/FinBERT; lưu bài báo vào Database phục vụ trích dẫn bằng chứng.
+  * Feature Engineering: RSI-14, MACD, Rolling Returns ($1\text{h}, 24\text{h}, 7\text{d}$), Rolling Volatility; tính `geopolitical_risk_score` chuẩn hóa từ GPR Index (Caldara & Iacoviello), `russia_us_conflict_intensity` qua Lexicon rule-based, và `news_sentiment_mean` từ GDELT tone; lưu bài báo vào SQLite Evidence Store (`news_evidence`) phục vụ trích dẫn bằng chứng thực tế cho M2 (Context Engine) và M1/M3 (Agent).
   * Xuất bản Feature Store chuẩn hóa dạng cột: `data/processed/features_point_in_time.parquet` được partition theo thời gian (`year=YYYY/month=MM`).
   * Xây dựng **Data Collection Agent** chạy nền (APScheduler/Cron) định kỳ $15\text{m}$ hoặc $1\text{h}$, có retry exponential backoff và lưu nhật ký vào SQLite/PostgreSQL.
 * **Giai đoạn 2 — Điều phối Agent & UI (Tuần 5 – Tuần 7):**
@@ -102,9 +102,9 @@
 * **Phương thức:** File Apache Parquet `data/processed/features_point_in_time.parquet`.
 * **Cấu trúc dữ liệu:**
 ```text
-| timestamp_utc       | gold_return_24h | dxy_return_24h | vix_change_24h | us10y_yield_change | geo_risk_score | gold_rsi_14 | ... |
-|---------------------|-----------------|----------------|----------------|--------------------|----------------|-------------|-----|
-| 2026-09-26 22:00:00 | +0.0052         | -0.0120        | +0.1500        | -0.0500            | 0.7200         | 58.2        | ... |
+| timestamp_utc       | gold_return_24h | dxy_return_24h | vix_change_24h | us10y_yield_change | geopolitical_risk_score | russia_us_conflict_intensity | news_sentiment_mean | gold_rsi_14 | ... |
+|---------------------|-----------------|----------------|----------------|--------------------|-------------------------|------------------------------|---------------------|-------------|-----|
+| 2026-09-26 22:00:00 | +0.0052         | -0.0120        | +0.1500        | -0.0500            | 0.6800                  | 0.4000                       | -0.3200             | 58.2        | ... |
 ```
 
 ### GIAO DIỆN 2: Explanation Object (M2 bàn giao cho M1)
@@ -140,14 +140,35 @@
       "strength": "strong",
       "contributing_features": [
         {"name": "vix_change_24h", "value": 0.1500, "shap": 0.0061},
-        {"name": "sp500_return_24h", "value": -0.0180, "shap": 0.0030}
+        {"name": "geopolitical_risk_score", "value": 0.6800, "shap": 0.0045},
+        {"name": "russia_us_conflict_intensity", "value": 0.4000, "shap": 0.0032}
       ],
-      "evidence": ["VIX tăng vọt 15%", "S&P 500 giảm 1.8%"]
+      "evidence": [
+        "VIX tăng vọt 15%",
+        "Chỉ số rủi ro địa chính trị GPR đạt 0.68",
+        "Tiêu đề: Căng thẳng leo thang: Mỹ công bố lệnh trừng phạt mới và điều động lực lượng"
+      ]
     }
   ],
   "uncertainty": 0.32,
   "disclaimer": "Giải thích thể hiện cách mô hình sử dụng các tín hiệu thị trường, không phải lời khuyên đầu tư."
 }
+```
+
+### GIAO DIỆN 3: Evidence Store & Grounded Text Evidence (M1 cung cấp cho M2 & M3 & Agent)
+* **Phương thức:** Python Interface `features/evidence_store.py` hoặc truy vấn trực tiếp bảng SQLite `news_evidence` tại `data/raw/market_quotes_raw.sqlite`.
+* **Mục đích:** Cung cấp các tiêu đề tin tức thực tế (grounded evidence) để M2 chèn vào mảng `"evidence"` của Context Object, đồng thời hỗ trợ LangGraph Agent (M1) trích dẫn nguồn báo chí khi hội thoại với người dùng, loại bỏ hoàn toàn hiện tượng ảo giác (hallucination).
+* **Đặc tả hàm truy xuất:**
+```python
+def get_top_news(date: str, topic: str = "geopolitics", limit: int = 3) -> list[dict]:
+    """
+    Args:
+        date (str): Ngày cần lấy tin định dạng 'YYYY-MM-DD'
+        topic (str): 'geopolitics' | 'gold_market' | 'monetary_policy' | 'all'
+        limit (int): Số lượng bài báo trích dẫn tối đa (mặc định 3)
+    Returns:
+        list[dict]: Danh sách [{'headline': ..., 'risk_score': ..., 'source': ..., 'url': ...}]
+    """
 ```
 
 ---
