@@ -8,9 +8,26 @@
 
 ### 📌 `features_point_in_time.parquet` / `features_point_in_time.csv`
 * **Vị trí lưu trữ:** `module-1/data/processed/`
-* **Định dạng:** Apache Parquet & CSV (2.172 dòng × 26 cột, từ 2018-01-02 đến 2026-10-02).
+* **Định dạng:** Apache Parquet & CSV (5.938 dòng × 26 cột, từ 2003-01-02 đến nay).
 * **Nguồn & Phương pháp:** Tổng hợp đa nguồn (Yahoo Finance, FRED, GPR, GDELT) qua Pipeline Point-in-Time, chốt nến 17:00 New York, ffill tối đa 3 phiên và cấm bfill.
 * **Ý nghĩa toàn bộ dữ liệu:** Ma trận đặc trưng Point-in-Time sạch 100% không rò rỉ tương lai, đại diện cho 6 concept kinh tế tài chính phục vụ Member 2 huấn luyện mô hình dự đoán xu hướng giá vàng 24h và giải thích XAI.
+
+---
+
+### 🗺️ BẢNG TỔNG HỢP: NGUỒN DỮ LIỆU & ĐÓNG GÓP CỦA TỪNG FILE CSV VÀO DATA FINAL (`features_point_in_time`)
+
+| File CSV đầu vào (`data/raw/csv/`) | Nguồn dữ liệu (Data Source) & Giao thức | Số dòng hiện có | Các trường (Fields) đóng góp trực tiếp vào Data Final | Vai trò & Ý nghĩa kinh tế đối với Model M2 |
+| :--- | :--- | :---: | :--- | :--- |
+| **`market_gold.csv`** | **Yahoo Finance (`yfinance`)**<br/>Ticker: `GC=F` (CME COMEX) | 5.968 | `date`, `timestamp_utc`, `gold_close`, `gold_return_24h`, `gold_momentum_7d`, `gold_volatility_30d`, `gold_rsi_14`, `gold_macd_diff`, `target_return_next_24h` | **Tài sản mục tiêu (Target & Technical Concept):** Cung cấp chuỗi giá lịch sử của Vàng, các chỉ báo kỹ thuật quán tính xu hướng và nhãn dự báo $t+24\text{h}$. |
+| **`market_dxy.csv`** | **Yahoo Finance (`yfinance`)**<br/>Ticker: `DX-Y.NYB` (ICE) | 5.992 | `dxy_return_24h`, `dxy_momentum_7d`, `dxy_volatility_14d` | **USD Weakness Concept:** Đo lường sức mạnh đồng Dollar Mỹ — tương quan nghịch lớn nhất với giá vàng thế giới. |
+| **`market_vix.csv`** | **Yahoo Finance (`yfinance`)**<br/>Ticker: `^VIX` (CBOE) | 5.979 | `vix_change_24h` | **Market Fear / Risk-off:** Chỉ số biến động ngụ ý S&P 500, phản ánh tâm lý hoảng loạn kích hoạt dòng tiền trú ẩn. |
+| **`market_sp500.csv`** | **Yahoo Finance (`yfinance`)**<br/>Ticker: `^GSPC` (S&P Dow Jones) | 5.977 | `sp500_return_24h` | **Risk Appetite (Khẩu vị rủi ro):** Đánh giá dòng tiền đang đổ vào chứng khoán (Risk-on) hay rút lui phòng thủ. |
+| **`market_oil.csv`** | **Yahoo Finance (`yfinance`)**<br/>Ticker: `CL=F` (NYMEX WTI) | 5.971 | `oil_return_24h` | **Commodity & Inflation Pressure:** Giá dầu thô WTI tác động trực tiếp đến chi phí năng lượng và kỳ vọng lạm phát toàn cầu. |
+| **`market_silver.csv`** | **Yahoo Finance (`yfinance`)**<br/>Ticker: `SI=F` (CME COMEX) | 5.968 | `silver_return_24h`, `gold_silver_ratio` | **Precious Metals & Relative Valuation:** Biến động giá bạc và tỷ số Vàng/Bạc định vị chu kỳ kim loại quý. |
+| **`raw_market_quotes.csv`** | **Yahoo Finance API**<br/>Batch download 6 tickers | 35.855 | Tổng hợp cả 6 tài sản trên ở dạng bảng dài (Long format). | File dữ liệu thô tổng hợp phục vụ truy vấn linh hoạt và kiểm định đồng bộ lệch múi giờ. |
+| **`raw_macro.csv`** | **Federal Reserve Economic Data (FRED)**<br/>`fredapi` REST Client (St. Louis Fed) | 24.337 | `us10y_yield_change_24h`, `tips_real_yield`, `yield_curve_slope`, `cpi_yoy_latest`, `fed_funds_rate` | **Monetary Policy & Real Yield Concept:** Lợi suất thực TIPS 10Y (chi phí cơ hội giữ vàng), độ dốc đường cong lợi suất, lãi suất Fed và lạm phát CPI. |
+| **`raw_gpr.csv`** | **Geopolitical Risk Index (Matteo Iacoviello - Fed Board)**<br/>Daily Excel HTTP Request | 15.253 | `geopolitical_risk_score` | **Safe-Haven Demand Concept:** Chỉ số rủi ro địa chính trị toàn cầu chuẩn hóa $[0, 1]$ theo phương pháp Expanding Min-Max. |
+| **`news_evidence.csv`** | **GDELT Project 2.0 & News Feeds**<br/>Xử lý NLP qua model **`ProsusAI/finbert`** | 4 | `russia_us_conflict_intensity`, `news_sentiment_mean`, `news_volume` | **Sentiment Concept & Evidence Store:** Cung cấp điểm sắc thái FinBERT, mức độ căng thẳng xung đột và trích dẫn bài báo thực tế cho XAI. |
 
 #### Danh mục chi tiết các trường (Fields) & Nguồn gốc cung cấp:
 

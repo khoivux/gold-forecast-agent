@@ -9,6 +9,15 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import sys
+
+# Ensure UTF-8 output on Windows console
+if sys.platform == "win32":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
 
 from data_agent import config
 from data_agent.cleaner import build_clean_panel

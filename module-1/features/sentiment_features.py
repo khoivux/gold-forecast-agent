@@ -80,17 +80,20 @@ def build_sentiment_features(p: pd.DataFrame) -> pd.DataFrame:
     f = pd.DataFrame(index=p.index)
     f["geopolitical_risk_score"] = normalize_gpr(p["gprd"]) if "gprd" in p else float("nan")
 
-    news = read_sql("SELECT date, headline FROM news_evidence")
+    news = read_sql("SELECT date, risk_score, tone, headline FROM news_evidence")
     if news.empty:
         f["russia_us_conflict_intensity"] = 0.0
         f["news_sentiment_mean"] = 0.0
         f["news_volume"] = 0
         return f
-    news["conflict"] = news["headline"].map(headline_conflict_score)
-    news["sent"] = news["headline"].map(headline_sentiment)
+    # Dùng luôn risk_score và tone đã được tính và lưu trong news_evidence khi nạp
+    if "risk_score" not in news.columns or news["risk_score"].isnull().all():
+        news["risk_score"] = news["headline"].map(headline_conflict_score)
+    if "tone" not in news.columns or news["tone"].isnull().all():
+        news["tone"] = news["headline"].map(headline_sentiment)
     daily = news.groupby("date").agg(
-        russia_us_conflict_intensity=("conflict", "max"),
-        news_sentiment_mean=("sent", "mean"),
+        russia_us_conflict_intensity=("risk_score", "max"),
+        news_sentiment_mean=("tone", "mean"),
         news_volume=("headline", "count"),
     )
     daily.index = pd.to_datetime(daily.index)

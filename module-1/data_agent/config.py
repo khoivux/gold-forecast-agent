@@ -62,7 +62,7 @@ FFILL_LIMIT = 3
 
 # ---- Quality gate ----
 RANGE_CHECKS = {
-    "gold_close": (1000, 6000),
+    "gold_close": (250, 6000),
     "vix_close": (5, 150),
     "us10y": (-2.0, 15.0),
 }
