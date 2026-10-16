@@ -97,6 +97,21 @@ class PolyakLinearLearner(CapyMOALearner):
         value = float(np.dot(self._coef_bar, np.asarray(x, dtype=float)) + self._intercept_bar)
         return value if np.isfinite(value) else 0.0
 
+    def on_drift(self) -> str:
+        """Collapse the averaged weights onto the live ones.
+
+        Polyak averaging is what keeps predictions steady on a noisy target,
+        but it is also inertia: after a regime change the averaged vector is a
+        memory of the old regime and drags for roughly 1/(1-decay) = 20
+        sessions. Dropping it lets the learner turn immediately, and the
+        average rebuilds on its own within a few dozen samples.
+        """
+        weights = self._live_weights()
+        if weights is None:
+            return "none"
+        self._coef_bar, self._intercept_bar = weights
+        return "reset_polyak_average"
+
     def learn(self, x: np.ndarray, y: float) -> None:
         super().learn(x, y)
         weights = self._live_weights()
@@ -163,10 +178,14 @@ def make_learner(kind: str, schema, config: dict, name: str | None = None) -> Ba
         return PolyakLinearLearner(name, model, schema, polyak)
 
     if kind == "sgd":
+        # Huber is the project-wide training loss, but it deliberately
+        # down-weights extreme observations - which is the wrong trade when the
+        # target itself is right-skewed and the peaks are what matter. Made
+        # configurable so that can be tested rather than assumed.
         model = SGDRegressor(
             schema=schema,
-            loss="huber",
-            epsilon=huber_delta,
+            loss=params.pop("loss", "huber"),
+            epsilon=params.pop("epsilon", huber_delta),
             # Constant step: "invscaling" would freeze the model mid-stream.
             learning_rate=params.pop("learning_rate", "constant"),
             eta0=params.pop("eta0", 1e-3),

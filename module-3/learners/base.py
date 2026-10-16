@@ -42,6 +42,15 @@ class BaseLearner(ABC):
     def stored_samples(self) -> int:
         return 0
 
+    def on_drift(self) -> str:
+        """React to a confirmed drift. Returns a short label for the log.
+
+        The default is to do nothing, which is correct for the baseline and for
+        a learner whose adaptation is already internal (ARF replaces its own
+        drifting trees). Learners with inertia override it.
+        """
+        return "none"
+
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"{type(self).__name__}({self.name!r})"
 

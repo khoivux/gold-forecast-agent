@@ -91,6 +91,15 @@ class PeriodicRetrainLearner(BaseLearner):
         self._since_retrain = 0
         self.last_retrain_step = self._step
 
+    def on_drift(self) -> str:
+        """Refit now instead of waiting for the next scheduled quarter."""
+        if len(self._buffer) < 50:
+            return "none"
+        self._refit()
+        self._since_retrain = 0
+        self.last_retrain_step = self._step
+        return "forced_retrain"
+
     def _refit(self) -> None:
         features = np.vstack([row for row, _ in self._buffer])
         targets = np.array([label for _, label in self._buffer], dtype=float)
