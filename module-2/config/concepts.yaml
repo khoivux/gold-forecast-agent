@@ -297,3 +297,122 @@ concepts:
 #    - Mỗi feature event-driven nên đi kèm metadata (timestamp, source_url)
 #    - Lưu metadata trong bảng riêng, link qua timestamp
 # ══════════════════════════════════════════════════════════════════
+
+  # ─── NHÓM 4: FEATURE ONLINE (M3) ─────────────────────────────
+  #
+  # Module 3 chạy learner online trên dữ liệu THEO NGÀY với bộ feature
+  # riêng, tạo trong vòng lặp (features/online_features.py). Tên khác với
+  # feature theo giờ của M1/M2 vì khác tần suất và khác cách tính, nên
+  # được gom vào đúng concept sẵn có bên dưới thay vì tạo concept mới.
+  #
+  # Mọi feature của M3 đều bất biến theo thang giá (return, tỉ số, hiệu,
+  # z-score) — bắt buộc, vì model cây không ngoại suy được ra ngoài vùng
+  # giá đã thấy lúc train.
+
+  USD Weakness (M3 daily):
+    description: "USD suy yếu theo ngày → hỗ trợ giá vàng"
+    positive_direction: gold_bullish
+    owner: M3
+    features:
+      - dxy_ret_1
+      - dxy_ret_5
+      - gold_minus_dxy_5
+    evidence_templates:
+      dxy_ret_1:
+        positive: "DXY thay đổi {value:+.2%} trong 1 phiên"
+        negative: "DXY thay đổi {value:+.2%} trong 1 phiên"
+        unit: log_return
+      dxy_ret_5:
+        positive: "DXY thay đổi {value:+.2%} trong 5 phiên"
+        negative: "DXY thay đổi {value:+.2%} trong 5 phiên"
+        unit: log_return
+      gold_minus_dxy_5:
+        positive: "Chênh lệch return vàng và DXY 5 phiên: {value:+.2%}"
+        negative: "Chênh lệch return vàng và DXY 5 phiên: {value:+.2%}"
+        unit: log_return
+
+  Real Yield Pressure (M3 daily):
+    description: "Lãi suất thực TIPS 10 năm thay đổi → đổi opportunity cost giữ vàng"
+    positive_direction: gold_bullish
+    owner: M3
+    features:
+      - real_yield_diff_1
+      - real_yield_diff_5
+    evidence_templates:
+      real_yield_diff_1:
+        positive: "Lãi suất thực thay đổi {value:+.3f} điểm phần trăm trong 1 phiên"
+        negative: "Lãi suất thực thay đổi {value:+.3f} điểm phần trăm trong 1 phiên"
+        unit: percentage_point
+      real_yield_diff_5:
+        positive: "Lãi suất thực thay đổi {value:+.3f} điểm phần trăm trong 5 phiên"
+        negative: "Lãi suất thực thay đổi {value:+.3f} điểm phần trăm trong 5 phiên"
+        unit: percentage_point
+
+  Safe-Haven Demand (M3 daily):
+    description: "Mức lo sợ thị trường theo ngày → nhu cầu trú ẩn"
+    positive_direction: gold_bullish
+    owner: M3
+    features:
+      - vix_level
+      - vix_diff_5
+    evidence_templates:
+      vix_level:
+        positive: "VIX ở mức {value:.1f}"
+        negative: "VIX ở mức {value:.1f}"
+        unit: raw_value
+      vix_diff_5:
+        positive: "VIX thay đổi {value:+.1f} điểm trong 5 phiên"
+        negative: "VIX thay đổi {value:+.1f} điểm trong 5 phiên"
+        unit: raw_value
+
+  Market Momentum (M3 daily):
+    description: "Đà và vị trí giá vàng so với trung bình trượt"
+    positive_direction: gold_bullish
+    owner: M3
+    features:
+      - ret_lag_1
+      - ret_lag_2
+      - ret_lag_3
+      - ret_lag_4
+      - ret_lag_5
+      - mom_5
+      - mom_20
+      - dist_ma_20
+      - dist_ma_50
+      - ma_20_slope
+    evidence_templates:
+      mom_5:
+        positive: "Đà 5 phiên {value:+.2%}"
+        negative: "Đà 5 phiên {value:+.2%}"
+        unit: log_return
+      mom_20:
+        positive: "Đà 20 phiên {value:+.2%}"
+        negative: "Đà 20 phiên {value:+.2%}"
+        unit: log_return
+      dist_ma_20:
+        positive: "Giá cách MA20 {value:+.2%}"
+        negative: "Giá cách MA20 {value:+.2%}"
+        unit: percentage
+      dist_ma_50:
+        positive: "Giá cách MA50 {value:+.2%}"
+        negative: "Giá cách MA50 {value:+.2%}"
+        unit: percentage
+
+  Volatility (M3 daily):
+    description: "Biến động thực hiện nhiều cửa sổ — cũng là target của nhiệm vụ phụ"
+    positive_direction: neutral
+    owner: M3
+    features:
+      - vol_5
+      - vol_20
+      - vol_60
+      - vol_ratio_5_20
+    evidence_templates:
+      vol_20:
+        positive: "Biến động 20 phiên {value:.2%}/phiên"
+        negative: "Biến động 20 phiên {value:.2%}/phiên"
+        unit: percentage
+      vol_ratio_5_20:
+        positive: "Tỉ số biến động 5/20 là {value:.2f} — thị trường đang nóng lên"
+        negative: "Tỉ số biến động 5/20 là {value:.2f} — thị trường đang nguội đi"
+        unit: ratio

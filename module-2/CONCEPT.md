@@ -29,6 +29,19 @@ DATN/
 ├── notebooks/               ← Jupyter notebooks (thí nghiệm)
 ├── experiments/             ← Kết quả thí nghiệm
 └── requirements.txt         ← Dependencies
+
+module-3/                    ← [M3] Online + Continual Learning (độc lập, dữ liệu THEO NGÀY)
+├── config/online_config.yaml  ← mọi hằng số: mốc chia, 8 chế độ thị trường, α, ngưỡng
+├── build_dataset.py           ← tải + căn dữ liệu (yfinance + FRED)
+├── data_io/                   ← download.py, align.py
+├── features/                  ← online_features.py (bộ tạo feature có trạng thái)
+├── core/                      ← prequential.py, delay_queue.py, normalizer.py, pretrain.py
+├── learners/                  ← base.py (B1), online.py (CapyMOA), periodic.py (B2)
+├── metrics/                   ← accuracy, fading, inference, drift_response, cost
+├── plots/                     ← G1, G2, G3
+├── experiments/               ← run_experiment.py, tune_pretrain.py
+├── tests/                     ← test_leakage.py (13 test)
+└── results/                   ← bảng CSV + hình PNG
 ```
 
 ---
@@ -59,8 +72,28 @@ Dữ liệu thị trường → Feature Engineering → ML Model → Prediction
 ### Member 2 (M2) — ML Models & XAI ✅
 > Chi tiết xem mục [Công việc M2](#-member-2-m2--đã-hoàn-thành) bên dưới.
 
-### Member 3 (M3) — *(chưa phân công)*
-- [ ] *(Ghi vào đây khi bắt đầu)*
+### Member 3 (M3) — Online + Continual Learning 🔄
+> Code tại [`module-3/`](../module-3/README.md). Đặc tả: `docs/Report - KhanhDQ/README.md`.
+
+**Đã xong (Vòng 1 + phần lớn Vòng 2):**
+- [x] Pipeline dữ liệu theo ngày: 5.975 phiên, 2003-01-03 → 2026-10-15 (yfinance `GC=F`/`DX-Y.NYB`/`^VIX` + FRED `DFII10`)
+- [x] Căn lịch theo lịch giao dịch vàng, forward fill, áp publication lag — **cấm interpolate**
+- [x] Bộ tạo feature có trạng thái, tạo *trong* vòng lặp (8 feature core / 21 full)
+- [x] Vòng lặp prequential + hàng đợi trễ `h` — dự đoán trước, học sau
+- [x] 5 cấu hình: B1 persistence, B2 retrain quý, M1a/M1b online, M2 pretrain+online
+- [x] Bộ metrics đầy đủ: RelMAE + KTC block bootstrap, Diebold–Mariano, theo chế độ, phản hồi drift, chi phí D1/D2/D3
+- [x] 4 đồ thị: G1 sai số phai dần, G2 Q_t, G3 chi phí–độ chính xác, đồ thị lão hoá B2
+- [x] 13 test chống rò rỉ — **tất cả pass**
+- [x] Nhiệm vụ phụ (dự đoán biến động): **RelMAE 0,934, KTC [0,906–0,963]** — kết quả dương
+
+**Kết quả chính:** online learning thắng retrain định kỳ có ý nghĩa thống kê (M1a vs B2, DM p = 0,0099) với chi phí tính toán thấp hơn **10,2 lần** và không cần lưu dữ liệu lịch sử. Không có bằng chứng thắng persistence trên nhiệm vụ return (p = 0,16) — đúng như kỳ vọng với return vàng theo ngày.
+
+**Còn lại (Vòng 3):**
+- [ ] Drift detector hai tầng (KSWIN trên feature + ADWIN/Page-Hinkley trên `|e|`) — tham số đã có trong config, `drift.enabled: false`
+- [ ] Pool model có trọng số theo sai số phai dần + đồ thị trọng số (nguyên liệu XAI cho M2)
+- [ ] Ma trận chế độ 8×8 + forgetting measure
+- [ ] FIMT-DD và ARF-Reg vào bảng so sánh
+- [ ] Interface với M2: nhận SHAP/metrics, trả signal promote + REST `drift-status`
 
 ---
 
@@ -261,4 +294,10 @@ M3 (nếu có) ─────────────────────�
 | 2026-10-02 | M2 | Thêm DB layer (SQLAlchemy) với truy xuất nguồn sự kiện |
 | 2026-10-02 | M2 | Tạo config/concepts.yaml — dynamic concept mapping |
 | 2026-10-02 | M2 | Tạo sample data + test scripts cho toàn bộ pipeline |
+| 2026-10-16 | M3 | Khởi tạo `module-3/` — pipeline online + continual learning theo ngày |
+| 2026-10-16 | M3 | Pipeline dữ liệu 2003→2026 (5.975 phiên), căn lịch + publication lag |
+| 2026-10-16 | M3 | Vòng lặp prequential + hàng đợi trễ `h`; 5 cấu hình B1/B2/M1a/M1b/M2 |
+| 2026-10-16 | M3 | Bộ metrics: RelMAE, block bootstrap, Diebold–Mariano, drift response, chi phí |
+| 2026-10-16 | M3 | 13 test chống rò rỉ — tất cả pass |
+| 2026-10-16 | M3 | Thêm 5 concept `(M3 daily)` + 21 feature vào `config/concepts.yaml` |
 | | | *(Thêm dòng mới khi có thay đổi)* |

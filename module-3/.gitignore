@@ -1,0 +1,7 @@
+# Du lieu tho tai ve -- tai lai bang: python build_dataset.py
+data/raw/
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env

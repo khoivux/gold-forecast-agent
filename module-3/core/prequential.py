@@ -1,0 +1,171 @@
+"""The prequential loop: one pass, in time order, predict before learn.
+
+Gama, Sebastião & Rodrigues (2013) show that for stationary data and a
+consistent learner the prequential estimate converges to the same Bayes error
+as holdout, so there is no accuracy argument for setting data aside. What the
+loop must get right is the ordering, and three rules enforce it:
+
+1. Every configuration runs on the **same single pass**, so their errors are
+   paired step by step. Diebold-Mariano and the block bootstrap both depend on
+   that pairing.
+2. A prediction is made **before** the matching update, and the update only
+   happens once the label has matured ``h`` sessions later.
+3. Standardisation is **transform-then-update**, so the statistics used on a
+   row never include that row.
+
+The learner works on ``y / sigma_20``; every error recorded here is converted
+back to the raw log-return first, because the metrics are defined on the raw
+scale regardless of what the model trained on.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+
+from core.delay_queue import DelayQueue, PendingSample
+from core.normalizer import RunningStandardizer
+from features.online_features import OnlineFeatureBuilder
+from learners.base import BaseLearner
+
+
+@dataclass
+class RunResult:
+    """Everything the metric layer needs, and nothing it has to recompute."""
+
+    predictions: pd.DataFrame            # index timestamp; y_true + one column per config
+    update_ms: dict[str, list[float]] = field(default_factory=dict)
+    samples_touched: dict[str, int] = field(default_factory=dict)
+    stored_samples: dict[str, int] = field(default_factory=dict)
+    model_age: pd.Series | None = None   # B2 only, for the ageing plot
+    n_skipped_warmup: int = 0
+
+    RESERVED = ("y_true", "price")
+
+    @property
+    def config_names(self) -> list[str]:
+        return [c for c in self.predictions.columns if c not in self.RESERVED]
+
+    def errors(self, name: str) -> pd.Series:
+        return self.predictions["y_true"] - self.predictions[name]
+
+
+def run_prequential(
+    frame: pd.DataFrame,
+    learners: dict[str, BaseLearner],
+    feature_names: list[str],
+    horizon: int,
+    eval_start: pd.Timestamp,
+    vol_window: int = 20,
+    clip_sigma: float = 3.0,
+    learn_from: dict[str, pd.Timestamp] | None = None,
+    scale_target: bool = True,
+    target_fn=None,
+) -> RunResult:
+    """Run every learner over ``frame`` in one chronological pass.
+
+    Parameters
+    ----------
+    frame:
+        Aligned daily table indexed by timestamp, with ``gold_price``, ``dxy``,
+        ``vix`` and ``real_yield``.
+    learners:
+        Mapping of configuration name to learner. All run on the same pass.
+    learn_from:
+        Optional per-configuration cut-off. A learner is not updated before its
+        timestamp — this is what separates M1b (starts cold in 2009) from M1a
+        (burns in from 2003 but is only measured from 2009).
+    target_fn:
+        Override for the label. Receives ``(frame, j, i)`` where ``j`` is the
+        emitting step and ``i`` the maturing step, and returns the raw target.
+        Defaults to the log-return ``ln(P_i / P_j)``; the volatility task passes
+        its own.
+    """
+    learn_from = learn_from or {}
+    builder = OnlineFeatureBuilder(feature_names, vol_window=vol_window)
+    standardizer = RunningStandardizer(len(feature_names), clip_sigma=clip_sigma)
+    queue = DelayQueue(horizon)
+
+    prices = frame["gold_price"].to_numpy(dtype=float)
+    timestamps = frame.index
+
+    records: list[dict] = []
+    update_ms: dict[str, list[float]] = {name: [] for name in learners}
+    ages: list[tuple[pd.Timestamp, int]] = []
+    n_skipped = 0
+
+    def default_target(j: int, i: int) -> float:
+        return float(np.log(prices[i] / prices[j]))
+
+    label_of = target_fn or (lambda _frame, j, i: default_target(j, i))
+
+    for step, (timestamp, row) in enumerate(frame.iterrows()):
+        builder.update(row["gold_price"], row["dxy"], row["vix"], row["real_yield"])
+
+        # --- 1. retire whatever matured at this step -------------------------
+        matured = queue.pop_matured(step)
+        if matured is not None:
+            y_raw = label_of(frame, matured.step, step)
+            sigma = matured.volatility if matured.volatility > 1e-12 else 1.0
+            y_scaled = y_raw / sigma if scale_target else y_raw
+
+            record = {
+                "timestamp": matured.timestamp,
+                "y_true": y_raw,
+                "price": matured.price,   # P_t at emission, needed for MAE in USD
+            }
+            for name, learner in learners.items():
+                y_hat_scaled = matured.predictions[name]
+                record[name] = y_hat_scaled * sigma if scale_target else y_hat_scaled
+
+                if timestamps[matured.step] < learn_from.get(name, timestamps[0]):
+                    continue
+                start = time.perf_counter()
+                learner.learn(matured.features, y_scaled)
+                update_ms[name].append((time.perf_counter() - start) * 1000.0)
+
+            if matured.in_eval:
+                records.append(record)
+
+            b2 = learners.get("B2")
+            if b2 is not None and hasattr(b2, "model_age"):
+                ages.append((matured.timestamp, b2.model_age))
+
+        # --- 2. emit a fresh forecast ---------------------------------------
+        if not builder.ready():
+            n_skipped += 1
+            continue
+
+        x_raw = builder.build()
+        x = standardizer.transform(x_raw)   # transform BEFORE update: no self-peek
+        standardizer.update(x_raw)
+
+        sample = PendingSample(
+            step=step,
+            timestamp=timestamp,
+            features=x,
+            price=float(row["gold_price"]),
+            volatility=builder.target_volatility,
+            in_eval=timestamp >= eval_start,
+        )
+        for name, learner in learners.items():
+            sample.predictions[name] = learner.predict(x)
+        queue.push(sample)
+
+    predictions = pd.DataFrame.from_records(records)
+    if not predictions.empty:
+        predictions = predictions.set_index("timestamp").sort_index()
+
+    return RunResult(
+        predictions=predictions,
+        update_ms=update_ms,
+        samples_touched={n: l.samples_touched for n, l in learners.items()},
+        stored_samples={n: l.stored_samples for n, l in learners.items()},
+        model_age=(
+            pd.Series(dict(ages)).sort_index() if ages else None
+        ),
+        n_skipped_warmup=n_skipped,
+    )
