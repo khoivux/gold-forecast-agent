@@ -28,65 +28,75 @@ python experiments/tune_pretrain.py --task volatility --learner sgd --features f
 
 ## Kết quả hiện tại
 
-Dữ liệu **5.975 phiên, 2003-01-03 → 2026-10-15**. Đoạn đánh giá 2009 → nay, **4.473 phiên**.
+Dữ liệu **5.975 phiên, 2003-01-03 → 2026-10-15**, 9 chuỗi. Đoạn đánh giá 2009 → nay, **4.473 phiên**.
 
-### Nhiệm vụ chính — log-return, h = 1
+### Bảng 1 — cả hai nhiệm vụ
 
-| Cấu hình | RelMAE | KTC 95% | MAE (%) | Đúng hướng | MAE (USD) |
-|---|---|---|---|---|---|
-| B1 persistence | 1,0000 | — | 0,7756 | — | 14,66 |
-| B2 retrain quý | 1,0056 | [0,9986 – 1,0125] | 0,7800 | 53,13% | 14,78 |
-| M1a online + burn-in | 0,9977 | [0,9944 – 1,0010] | 0,7738 | 52,53% | 14,61 |
-| M1b online, khởi động trắng | 0,9977 | [0,9951 – 1,0002] | 0,7738 | 52,53% | 14,61 |
-| M2 pretrain + online | **0,9975** | [0,9940 – 1,0012] | 0,7737 | 52,17% | 14,61 |
+| Cấu hình | Return h=1 | Biến động h=5 | Lần chạm mẫu |
+|---|---|---|---|
+| B1 persistence | 1,0000 | 1,0000 | 0 |
+| B2 retrain quý, cửa sổ 2 năm | 1,0050 | 1,4232 | 10× |
+| B2 retrain quý, cửa sổ 8 năm | 1,0014 | 0,9315 | ~42× |
+| M1a online + burn-in | 0,9977 | 0,9332 | 1,3× |
+| M1b online, khởi động trắng | 0,9977 | 0,9426 | 1,0× |
+| **M2 pretrain + online** | **0,9975** | **0,9284** | **1,0×** |
+| M3 continual learning | 0,9977 | 0,9367 | 1,0× |
+| POOL 3 chuyên gia | 0,9978 | 0,9425 | 4,0× |
 
-Kiểm định Diebold–Mariano (Newey–West độ trễ 5):
+**M2 là phương án tốt nhất** trên cả hai nhiệm vụ, đồng thời rẻ nhất, và đạt năng lực nhanh nhất (2 phiên so với M1a 4, M1b 46).
 
-| Cặp | ΔRelMAE | DM | p | Kết luận |
+Nhưng M2 và M1a **thực chất hoà** (DM p = 0,787 và 0,171), và trên nhiệm vụ return **không cấu hình nào thắng baseline có ý nghĩa** (KTC của M2 là [0,9940 – 1,0012], DM p = 0,198). Thắng lợi chắc chắn duy nhất là nhiệm vụ biến động: M2 0,9284, KTC [0,9026 – 0,9559], p < 0,0001.
+
+### ⚠️ Sửa lại H2 — phát hiện từ quét độ dài cửa sổ
+
+Cửa sổ retrain của B2 cực nhạy: trên nhiệm vụ biến động, 1 năm cho 1,7364 còn 8 năm cho 0,9412. Chạy lại toàn bộ với cửa sổ 8 năm:
+
+| | B2 (2 năm, đã đăng ký trước) | B2 (8 năm) | M1a | DM p |
 |---|---|---|---|---|
-| M1a − B1 | −0,0023 | −1,40 | 0,163 | không có ý nghĩa thống kê |
-| M2 − B1 | −0,0025 | −1,29 | 0,198 | không có ý nghĩa thống kê |
-| **M1a − B2** | **−0,0079** | **−2,58** | **0,0099** | **M1a thắng, có ý nghĩa** |
-| M2 − M1a | −0,0002 | −0,27 | 0,787 | không khác biệt |
-| M2 − M1b | −0,0002 | −0,13 | 0,894 | không khác biệt |
+| Return | 1,0050 | 1,0014 | 0,9977 | **0,0008** ✅ H2 giữ |
+| Biến động | 1,4232 | **0,9315** | 0,9332 | **0,8592** ❌ H2 đổ |
 
-### Nhiệm vụ phụ — biến động 5 phiên tới, h = 5
+Kết luận "online thắng retrain định kỳ có ý nghĩa thống kê" trên nhiệm vụ biến động **là sản phẩm của việc B2 bị cho cửa sổ quá ngắn**. Báo cáo phải trình cả hai cấu hình: 504 phiên là giá trị đã đăng ký trước (bảng chính), 2016 phiên là phân tích độ nhạy. Đổi mặc định sang 2016 sau khi đã xem kết quả chính là chọn hậu nghiệm — đúng cái quy tắc L10 cấm.
 
-| Cấu hình | RelMAE | KTC 95% |
-|---|---|---|
-| B1 persistence | 1,0000 | — |
-| B2 retrain quý | 1,1707 | [1,0319 – 1,3577] |
-| M1a | 0,9363 | [0,9091 – 0,9636] |
-| M1b | 0,9465 | [0,9214 – 0,9722] |
-| **M2** | **0,9338** | **[0,9061 – 0,9625]** |
+Kết luận đúng, theo kịch bản spec đã chuẩn bị cho trường hợp H2 trượt:
 
-Khoảng tin cậy nằm **hẳn dưới 1** — đây là kết quả dương chắc chắn của đề tài.
+> *Online learning cho độ chính xác tương đương retrain định kỳ trên nhiệm vụ biến động và tốt hơn có ý nghĩa trên nhiệm vụ return, với chi phí tính toán thấp hơn ~40 lần và không cần lưu trữ dữ liệu lịch sử.*
 
-### Chi phí (nhiệm vụ chính)
+### Continual learning — đóng góp chính
 
-| Cấu hình | Lần chạm mẫu | So với M1b | ms/phiên TB | ms tối đa | Mẫu phải lưu |
-|---|---|---|---|---|---|
-| B2 | 45.612 | **10,2×** | 0,056 | **4,99** | 504 |
-| M1a | 5.954 | 1,3× | 0,286 | 1,40 | 0 |
-| M1b / M2 | 4.473 | 1,0× | ~0,26 | ~1,1 | 0 |
+21 drift xác nhận, **trùng khớp sự kiện thật**: 17/09/2008 (Lehman sụp 15/09, trễ **2 ngày**), 10/2011 (đỉnh vàng 1.920, bắt đầu bear market), 04/2020 (COVID), 06/2006.
 
-### Đối chiếu với năm giả thuyết đã chốt trước khi chạy
+Cửa kiểm hai điều kiện bắt được catastrophic forgetting đang xảy ra:
 
-| | Giả thuyết | Kết quả |
-|---|---|---|
-| H1 | Model thắng persistence | ❌ RelMAE < 1 nhưng p = 0,16 → *"không có bằng chứng model vượt persistence trên bộ dữ liệu này"* |
-| H2 | Online chính xác hơn retrain định kỳ | ✅ **p = 0,0099** |
-| H3 | Online rẻ hơn | ✅ 10,2× ít hơn, và không phải lưu 504 mẫu |
-| H4 | Pretrain rút ngắn khởi động | ✅ số phiên để đạt năng lực: **M2 = 2, M1a = 4, M1b = 46** |
-| H5 | Pretrain có lợi dài hạn | ❌ p = 0,787 → *"pretrain chỉ có giá trị ở giai đoạn khởi động"* |
+| Bước | Phán quyết | MAE dữ liệu mới | MAE tập thi regime cũ |
+|---|---|---|---|
+| 2099 | **từ chối: quên** | tốt hơn 8,4% | **tệ hơn 12,7%** |
+| 4627 | **từ chối: quên** | tốt hơn 3,9% | **tệ hơn 16,6%** |
+| 5811 | promote | tốt hơn 8,4% | chỉ tệ 1,1% |
 
-Kết luận viết được từ H2 + H3:
+Ablation chứng minh từng thành phần kiếm được chỗ đứng:
 
-> *Online learning cho độ chính xác ngang hoặc tốt hơn retrain định kỳ, với chi phí tính toán thấp hơn 10 lần và không cần lưu trữ dữ liệu lịch sử.*
+| Cấu hình | RelMAE |
+|---|---|
+| Đầy đủ (replay 200 + cửa kiểm) | **0,9371** |
+| Bỏ cửa kiểm quên | 0,9673 |
+| Bỏ replay, giữ cửa kiểm | 0,9369 |
+| **Bỏ cả hai** | **1,0221** ← tệ hơn baseline |
 
-Một quan sát ngoài dự kiến: **tốc độ lão hoá của B2 là −2,32%** — model của B2 *không* xấu đi giữa hai lần retrain. Theo bảng đọc đồ thị trong spec, đường phẳng nghĩa là "retrain định kỳ đã đủ", và đó vẫn là một kết quả báo cáo được.
+Replay và cửa kiểm là hai cơ chế **thay thế nhau**: có một trong hai thì an toàn, không có cái nào thì sụp.
 
----
+### Đã loại dứt điểm, có số liệu
+
+| Đã thử | Kết quả |
+|---|---|
+| Deep learning (MLP/GRU/LSTM, 5 seed) | Thua tuyến tính cả hai nhiệm vụ. TBPTT 1/5/20 không khác nhau — bộ nhớ hồi quy không đóng góp |
+| Model cây (FIMTDD, ARF, ORTO, Shrubs, GBR) | 1,08 – 2,51, tệ hơn hẳn |
+| Trải phẳng cửa sổ 20 ngày × 9 chuỗi (180 cột) | Thiết kế **tệ nhất**: 1,0403 / 0,9970 |
+| Thêm 5 chuỗi (dầu, S&P, bạc, DGS10, breakeven) | Xấu đi: 1,0170 / 0,9659 |
+| Pretrain dài hơn 6 năm | Phẳng sau 4 năm, 10 năm hơi xấu đi |
+| Đổi loss Huber → squared | Không tác dụng (δ=1,5 chưa từng kích hoạt) |
+| SOKNL (thắng trên pretrain) | Thua trên eval: 1,0006 |
+| **Hiệu chỉnh co (giữ lại)** | M2 biến động 0,9335 → **0,9284** |
 
 ## Dữ liệu
 
@@ -174,6 +184,28 @@ module-3/
 - **Chốt chặn "quá tốt"** — RelMAE < 0,90 hoặc đúng hướng > 57% thì fail build.
 
 ---
+
+## Các nghiên cứu đối chứng
+
+Mọi nghiên cứu chấm điểm **chỉ trên cửa sổ pretrain 2003–2008** (quy tắc L10). Kết quả đầy đủ trong `results/`.
+
+```bash
+python experiments/validate_detector.py      # tiêm drift giả -> chọn tham số detector
+python experiments/compare_features.py       # 5 cách biểu diễn đầu vào
+python experiments/compare_learners.py       # 12 regressor của CapyMOA
+python experiments/deep_seeds.py             # MLP/GRU/LSTM, 5 seed
+python experiments/ablate_continual.py       # replay x cửa kiểm
+python experiments/improve_volatility.py     # loss và feature cho nhiệm vụ phụ
+python experiments/sweep_offline_length.py   # độ dài pretrain và cửa sổ B2
+```
+
+## Ba lỗi đã mắc và sửa — đều đáng ghi vào mục giới hạn
+
+**1. Chuẩn hoá sai thang làm detector câm, không báo lỗi.** Xảy ra ba lần: sai số đưa vào detector đã chia cho σ₂₀ (phép chia đó triệt tiêu chính các chế độ biến động mà detector đi tìm); `error_scale` trong ablation tính theo thang return trong khi target là tỉ lệ log; và Huber δ=1,5 lớn gấp 3,5 lần thang sai số nên chưa từng kích hoạt nhánh tuyến tính.
+
+**2. "k lần báo liên tiếp" làm im detector dạng sự kiện.** ADWIN sau khi báo sẽ cắt bỏ nửa cửa sổ cũ nên theo thiết kế không thể báo liên tiếp. Điều kiện đó cho 0 drift trên 4.473 phiên trong khi ADWIN chạy độc lập tìm được 4.
+
+**3. Kết quả một seed của mạng neural là nhiễu.** LSTM-16 thắng ở một seed (0,9994) nhưng trung bình 5 seed là 1,0029 ± 0,0014 — dải chứa luôn điểm của model tuyến tính.
 
 ## Việc còn lại
 
