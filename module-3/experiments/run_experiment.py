@@ -28,6 +28,11 @@ from data_io.align import load                                     # noqa: E402
 from learners.base import LastValueForecast, ZeroForecast          # noqa: E402
 from learners.online import build_schema, make_learner, seed_linear_weights  # noqa: E402
 from learners.periodic import PeriodicRetrainLearner               # noqa: E402
+from learners.pool import WeightedPool                            # noqa: E402
+from learners.calibration import ShrinkageCalibrator               # noqa: E402
+from continual.drift import build_controller                      # noqa: E402
+from continual.replay import SegmentedReplayBuffer                # noqa: E402
+from continual.continual_learner import ContinualLearner          # noqa: E402
 from metrics import accuracy, cost, drift_response, fading, inference  # noqa: E402
 from plots import curves                                         # noqa: E402
 
@@ -109,6 +114,13 @@ def build_learners(config, frame, feature_names, args, target_fn, scale_target, 
         "M2": make_learner(kind, schema, config, "M2"),
     }
 
+    calibrate = config.get("tasks", {}).get(args.task, {}).get("calibrate", False)
+    if calibrate:
+        alpha = config["metrics"]["fading_alpha"]
+        for key in ("M1a", "M1b", "M2"):
+            learners[key] = ShrinkageCalibrator(learners[key], alpha=alpha, name=key)
+        print("  shrinkage calibration on for M1a/M1b/M2")
+
     # M2 only: seed the online weights from a batch fit on the pretrain window.
     print(f"  pretraining M2 on {config['split']['pretrain_start']} .. {pretrain_end.date()}")
     features, labels = build_pretrain_matrix(
@@ -124,8 +136,71 @@ def build_learners(config, frame, feature_names, args, target_fn, scale_target, 
         target_fn=target_fn,
     )
     coef, intercept = fit_batch_linear(features, labels, config["learner"]["huber_delta"])
-    seeded = seed_linear_weights(learners["M2"], coef, intercept)
+    m2_target = learners["M2"]
+    m2_target = getattr(m2_target, "inner", m2_target)
+    seeded = seed_linear_weights(m2_target, coef, intercept)
     print(f"    {len(labels)} samples, weights seeded: {seeded}")
+
+    # M3 - continual learning: drift triggers a candidate trained on
+    # recent window + replay, gated on both recent gain and no forgetting.
+    cl_cfg = config.get("continual", {})
+    if cl_cfg.get("enabled"):
+        buffer = SegmentedReplayBuffer(**cl_cfg.get("replay_buffer", {}))
+        learners["M3"] = ContinualLearner(
+            factory=lambda nm: make_learner(kind, schema, config, nm),
+            seed_weights=seed_linear_weights,
+            buffer=buffer,
+            name="M3",
+            recent_window=cl_cfg.get("recent_window", 500),
+            replay_samples=cl_cfg.get("replay_samples", 200),
+            delta=cl_cfg.get("delta", 0.02),
+            epsilon=cl_cfg.get("epsilon", 0.05),
+            shadow_bars=cl_cfg.get("shadow_bars", 20),
+            huber_delta=config["learner"]["huber_delta"],
+        )
+        print(f"  M3 continual: recent {cl_cfg.get('recent_window')} + replay "
+              f"{cl_cfg.get('replay_samples')}, delta {cl_cfg.get('delta')}, "
+              f"epsilon {cl_cfg.get('epsilon')}, shadow {cl_cfg.get('shadow_bars')}")
+
+    # POOL - several experts blended by faded recent error (step 6 of the spec)
+    if config.get("pool", {}).get("enabled"):
+        expert_names = config["pool"]["experts"]
+        experts = {}
+        for expert in expert_names:
+            experts[expert] = (
+                ZeroForecast(expert) if expert == "zero"
+                else make_learner(expert, schema, config, expert)
+            )
+        learners["POOL"] = WeightedPool(
+            experts,
+            eta=config["pool"].get("eta", 3.0),
+            alpha=config["metrics"]["fading_alpha"],
+        )
+        print(f"  pool: {len(experts)} experts {list(experts)}, "
+              f"eta={config['pool'].get('eta', 3.0)}")
+
+    # Error scale for the drift detectors: ADWIN's Hoeffding bound assumes a
+    # bounded stream, so errors are divided by this and clipped to [0, 1].
+    # Measured on the RAW target over the pretrain window only.
+    pretrain_frame = frame.loc[frame.index <= pretrain_end]
+    raw_prices = pretrain_frame["gold_price"].to_numpy(dtype=float)
+    if target_fn is None:
+        raw_targets = np.diff(np.log(raw_prices))
+    else:
+        raw_targets = np.array([
+            target_fn(pretrain_frame, j, j + horizon)
+            for j in range(len(pretrain_frame) - horizon)
+        ])
+    error_scale = float(3.0 * np.std(raw_targets))
+    print(f"  drift error scale (3 x std of raw target on pretrain): {error_scale:.5f}")
+
+    controllers = {}
+    if config.get("drift", {}).get("enabled"):
+        for name in learners:
+            if name == "B1":
+                continue          # a constant forecaster cannot drift
+            controllers[name] = build_controller(config, len(feature_names), error_scale)
+        print(f"  drift detection on for {list(controllers)}")
 
     learn_from = {
         "B1": frame.index[0],
@@ -133,8 +208,10 @@ def build_learners(config, frame, feature_names, args, target_fn, scale_target, 
         "M1a": frame.index[0],   # burn-in from 2003, measured from 2009
         "M1b": eval_start,       # cold start in 2009
         "M2": eval_start,        # pretrained, then online from 2009
+        "M3": frame.index[0],    # same burn-in as M1a, so the two are comparable
+        "POOL": frame.index[0],
     }
-    return learners, learn_from
+    return learners, learn_from, controllers
 
 
 def leakage_check(table: pd.DataFrame, config: dict, task: str) -> list[str]:
@@ -160,7 +237,7 @@ def leakage_check(table: pd.DataFrame, config: dict, task: str) -> list[str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--features", choices=["core", "full"], default="core")
+    parser.add_argument("--features", choices=["core", "full", "vol"], default="core")
     parser.add_argument("--learner", default=None,
                         help="passive_aggressive | sgd | fimtdd | arf_reg")
     parser.add_argument("--task", choices=["return", "volatility"], default="return")
@@ -193,7 +270,11 @@ def main() -> None:
                   "label is not observable sooner")
             horizon = aux_window
 
-    feature_names = config["features"][f"{args.features}_set"]
+    if args.features == "vol":
+        from features.online_features import VOLATILITY_FEATURES
+        feature_names = config["features"]["full_set"] + list(VOLATILITY_FEATURES)
+    else:
+        feature_names = config["features"][f"{args.features}_set"]
     eval_start = pd.Timestamp(config["split"]["eval_start"])
     alpha = config["metrics"]["fading_alpha"]
 
@@ -211,7 +292,7 @@ def main() -> None:
     )
     scale_target = config["target"]["scale_by_volatility"] and args.task == "return"
 
-    learners, learn_from = build_learners(
+    learners, learn_from, controllers = build_learners(
         config, frame, feature_names, args, target_fn, scale_target, horizon
     )
 
@@ -227,6 +308,7 @@ def main() -> None:
         learn_from=learn_from,
         scale_target=scale_target,
         target_fn=target_fn,
+        drift_controllers=controllers,
     )
     predictions = result.predictions
     print(f"  evaluated {len(predictions)} sessions "
@@ -299,6 +381,38 @@ def main() -> None:
     if not ageing.empty:
         print(f"\nDIAGNOSTIC - B2 ageing rate: {cost.ageing_rate(ageing):.2f}% "
               "(MAE, second half of retrain cycle vs first)")
+
+    if not result.drift_events.empty:
+        events = result.drift_events
+        drifts = events[events["level"] == "drift"]
+        print(f"\nDRIFT - {len(drifts)} confirmed, {len(events) - len(drifts)} warnings")
+        print(events.groupby(["config", "level"]).size().to_string())
+        if not drifts.empty:
+            print("\n  confirmed drifts:")
+            print(drifts.to_string(index=False))
+        events.to_csv(out_dir / "drift_events.csv", index=False)
+
+    m3 = learners.get("M3")
+    if m3 is not None:
+        report = m3.report()
+        print("\nM3 CONTINUAL LEARNING")
+        print(f"  candidates built {report['candidates']}, promoted "
+              f"{report['promoted']}, rejected {report['rejected']}")
+        print(f"  segments {report['segments']}, replay {report['replay_size']} samples, "
+              f"exam sets {report['exam_segments']}")
+        promotions = m3.promotions_frame()
+        if not promotions.empty:
+            print(promotions.round(4).to_string(index=False))
+            promotions.to_csv(out_dir / "m3_promotions.csv", index=False)
+            pd.DataFrame(m3.buffer.summary()).to_csv(out_dir / "m3_segments.csv", index=False)
+
+    pool = learners.get("POOL")
+    if pool is not None:
+        weights = pool.weights_frame()
+        if not weights.empty:
+            weights.to_csv(out_dir / "pool_weights.csv")
+            print("\nPOOL - final expert weights")
+            print({k: round(v, 3) for k, v in pool.weights.items()})
 
     alarms = leakage_check(table1, config, args.task)
     print("\n" + "=" * 78)
