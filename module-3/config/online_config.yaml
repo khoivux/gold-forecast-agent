@@ -36,6 +36,33 @@ data:
       series_id: "DFII10"
       kind: "fred"
       publication_lag_days: 1
+    # Them 5 chuoi con lai cua module-1/data_agent/config.py de kiem chung xem
+    # bo 4 chuoi cua spec co thieu khong. Tat ca deu mien phi, cung nguon.
+    oil:
+      name: "WTI crude oil futures"
+      ticker: "CL=F"
+      kind: "yfinance"
+      publication_lag_days: 1
+    sp500:
+      name: "S&P 500"
+      ticker: "^GSPC"
+      kind: "yfinance"
+      publication_lag_days: 1
+    silver:
+      name: "COMEX silver futures"
+      ticker: "SI=F"
+      kind: "yfinance"
+      publication_lag_days: 1
+    nominal_10y:
+      name: "US 10Y Treasury yield"
+      series_id: "DGS10"
+      kind: "fred"
+      publication_lag_days: 1
+    breakeven:
+      name: "10Y breakeven inflation"
+      series_id: "T10YIE"
+      kind: "fred"
+      publication_lag_days: 1
 
 # Moc chia -- CHOT (README muc 1.3)
 split:
@@ -175,12 +202,17 @@ tasks:
     # RelMAE tren pretrain: 1.0037 (khong thang duoc baseline -- dung nhu ky vong)
   volatility:
     learner: sgd
-    features: full
+    features: vol          # full 21 + 8 feature HAR/bat doi xung = 29
+    calibrate: true        # co lai du bao theo cov(y,yhat)/var(yhat) hoc truc tuyen
     params:
       eta0: 0.001
       learning_rate: constant
       alpha: 0.01
-    # RelMAE tren pretrain: 0.9422, dung huong 65.6% -- co tin hieu that
+    # Xac nhan tren pretrain 2005-2008:
+    #   full 21,      khong calib : 0.9422
+    #   full 21,      co calib    : 0.9345  (lambda 0.502)
+    #   full+HAR 29,  khong calib : 0.9440
+    #   full+HAR 29,  co calib    : 0.9300  (lambda 0.532)  <- chon
 
 metrics:
   fading_alpha: 0.995             # cua so hieu dung 200 phien
@@ -198,18 +230,63 @@ metrics:
     recovery_max_search: 250      # khong phuc hoi trong 250 phien -> "khong phuc hoi"
     degradation_window: 120
 
-# Vong 3 -- drift detector hai tang
+# Drift detector hai tang (Vong 3)
 drift:
-  enabled: false                  # bat o Vong 3
+  enabled: true
   error_stream: "abs"             # detector an |e|, KHONG binh phuong
+  warmup_samples: 200             # chua co tham chieu thi bao bua
+  cooldown_bars: 50               # sau moi drift, nghi -- neu khong se bao lai ngay
+  persistence_bars: 3             # tin hieu phai giu 3 phien moi tinh
+  ratio_threshold: 0.15           # R(i) > 1.15 -> canh bao som
+
+  # Tang 2 -- CAN NHAN, tre h bar. TRIGGER CHINH THUC, chi tang nay duoc bao drift.
+  # Tham so chon tu experiments/validate_detector.py (drift tiem vao du lieu
+  # tong hop), KHONG BAO GIO chon bang cach nhin doan danh gia -- quy tac L10.
+  # ADWIN: 100% phat hien buoc gay phuong sai 2x, 0 bao nham/1000 phien,
+  #        do tre trung vi 55 phien (delta=0.002 cho 87 phien, cham hon).
   adwin:
-    delta: 0.002
+    delta: 0.05
   page_hinkley:
-    # KHONG copy alpha=0.9994 tu Gama 2013 (thi nghiem tren hang tram nghin mau).
-    # Voi 4481 phien, chan troi nho cua alpha=0.999 la 4603 phien = 103% doan danh gia.
+    delta: 0.005
+    # Nguong 50 cua spec cho do tre 253 phien tren cung phep thu -> qua cham.
+    # Ha ve 25 (129 phien). Van cham hon ADWIN nen dong vai tro xac nhan phu.
+    threshold: 25
+    # Ti so hai uoc luong phai dan (Gama 2013). KHONG copy alpha=0.9994 tu bai
+    # goc: bai do thi nghiem tren hang tram nghin mau. Voi 4.481 phien, chan
+    # troi nho cua alpha=0.999 la 4.603 phien = 103% doan danh gia -> vo dung.
     alpha_1: 0.997                # 333 phien
     alpha_2: 0.98                 # 50 phien
-    threshold: 50
+
+  # Tang 1 -- KHONG can nhan, co ngay. Chi duoc PRE-ARM.
+  feature_ks:
+    enabled: true
+    window: 200
+    alpha: 0.05                   # se chia Bonferroni cho so feature
+    min_drifted_ratio: 0.30       # >=30% so cot drift moi tinh, tranh bao nham
+
+# M3 -- CONTINUAL LEARNING: drift xac nhan -> dung candidate tren
+# (cua so gan day UNION replay buffer) -> shadow -> cua kiem hai dieu kien.
+# Day moi la continual learning; chi reset model khi drift la phan ung, khong phai
+# continual learning.
+continual:
+  enabled: true
+  recent_window: 500              # phan "thich nghi" cua tap train candidate
+  replay_samples: 200             # phan "ghi nho" -- ti le 500:200 la num dieu chinh chinh
+  delta: 0.02                     # candidate phai tot hon champion 2% tren du lieu moi
+  epsilon: 0.05                   # va khong duoc tut qua 5% tren tap thi regime cu
+  shadow_bars: 20                 # chay song song 20 phien truoc khi phan xu
+  replay_buffer:
+    per_segment_quota: 500        # reservoir sampling moi segment
+    exam_fraction: 0.10           # 10% mau di vao tap thi, TACH HAN khoi train
+    exam_quota: 120
+    decay_lambda: 0.0005          # trong so giam theo tuoi...
+    weight_floor: 0.05            # ...nhung co san: regime cu khong bao gio bi xoa han
+
+# Pool co trong so theo sai so phai dan (Buoc 6 cua spec)
+pool:
+  enabled: true
+  eta: 3.0                        # 0 = trung binh deu; lon = don het vao model tot nhat
+  experts: [zero, passive_aggressive, arf_reg]
 
 # Nguong ket luan -- CHOT TRUOC KHI CHAY (README muc 8)
 thresholds:

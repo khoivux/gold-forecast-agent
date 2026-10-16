@@ -87,11 +87,11 @@ def test_features_use_only_the_past(frame, config):
 
         full = OnlineFeatureBuilder(names)
         for _, row in frame.iloc[:cutoff + 1].iterrows():
-            full.update(row["gold_price"], row["dxy"], row["vix"], row["real_yield"])
+            full.update(row)
 
         truncated = OnlineFeatureBuilder(names)
         for _, row in frame.iloc[:cutoff + 1].iterrows():
-            truncated.update(row["gold_price"], row["dxy"], row["vix"], row["real_yield"])
+            truncated.update(row)
 
         np.testing.assert_allclose(full.build(), truncated.build(), rtol=0, atol=0)
 
@@ -103,7 +103,7 @@ def test_future_rows_cannot_reach_a_past_feature(frame, config):
 
     clean = OnlineFeatureBuilder(names)
     for _, row in frame.iloc[:cutoff + 1].iterrows():
-        clean.update(row["gold_price"], row["dxy"], row["vix"], row["real_yield"])
+        clean.update(row)
     expected = clean.build()
 
     corrupted_frame = frame.copy()
@@ -111,7 +111,7 @@ def test_future_rows_cannot_reach_a_past_feature(frame, config):
 
     corrupted = OnlineFeatureBuilder(names)
     for _, row in corrupted_frame.iloc[:cutoff + 1].iterrows():
-        corrupted.update(row["gold_price"], row["dxy"], row["vix"], row["real_yield"])
+        corrupted.update(row)
 
     np.testing.assert_allclose(expected, corrupted.build(), rtol=0, atol=0)
 

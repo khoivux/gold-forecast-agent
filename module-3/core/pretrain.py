@@ -27,6 +27,7 @@ def build_pretrain_matrix(
     horizon: int,
     vol_window: int = 20,
     clip_sigma: float = 3.0,
+    builder=None,
     scale_target: bool = True,
     target_fn=None,
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -39,15 +40,16 @@ def build_pretrain_matrix(
     window = frame.loc[frame.index <= pretrain_end]
     prices = window["gold_price"].to_numpy(dtype=float)
 
-    builder = OnlineFeatureBuilder(feature_names, vol_window=vol_window)
-    standardizer = RunningStandardizer(len(feature_names), clip_sigma=clip_sigma)
+    builder = builder or OnlineFeatureBuilder(feature_names, vol_window=vol_window)
+    n_features = len(builder.names)
+    standardizer = RunningStandardizer(n_features, clip_sigma=clip_sigma)
 
     rows: list[np.ndarray] = []
     labels: list[float] = []
     pending: list[tuple[int, np.ndarray, float]] = []
 
     for step, (_, row) in enumerate(window.iterrows()):
-        builder.update(row["gold_price"], row["dxy"], row["vix"], row["real_yield"])
+        builder.update(row)
 
         # retire the sample whose label just became observable
         while pending and step - pending[0][0] >= horizon:

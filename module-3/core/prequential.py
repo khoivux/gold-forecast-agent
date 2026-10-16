@@ -42,6 +42,7 @@ class RunResult:
     stored_samples: dict[str, int] = field(default_factory=dict)
     model_age: pd.Series | None = None   # B2 only, for the ageing plot
     n_skipped_warmup: int = 0
+    drift_events: pd.DataFrame = field(default_factory=pd.DataFrame)
 
     RESERVED = ("y_true", "price")
 
@@ -61,9 +62,11 @@ def run_prequential(
     eval_start: pd.Timestamp,
     vol_window: int = 20,
     clip_sigma: float = 3.0,
+    builder=None,
     learn_from: dict[str, pd.Timestamp] | None = None,
     scale_target: bool = True,
     target_fn=None,
+    drift_controllers: dict | None = None,
 ) -> RunResult:
     """Run every learner over ``frame`` in one chronological pass.
 
@@ -78,6 +81,11 @@ def run_prequential(
         Optional per-configuration cut-off. A learner is not updated before its
         timestamp — this is what separates M1b (starts cold in 2009) from M1a
         (burns in from 2003 but is only measured from 2009).
+    drift_controllers:
+        Optional per-configuration drift controller. Each learner owns its own,
+        because drift in one learner's error stream says nothing about another's.
+        On a confirmed drift the learner's ``on_drift`` hook fires and the
+        controller is reset.
     target_fn:
         Override for the label. Receives ``(frame, j, i)`` where ``j`` is the
         emitting step and ``i`` the maturing step, and returns the raw target.
@@ -85,8 +93,11 @@ def run_prequential(
         its own.
     """
     learn_from = learn_from or {}
-    builder = OnlineFeatureBuilder(feature_names, vol_window=vol_window)
-    standardizer = RunningStandardizer(len(feature_names), clip_sigma=clip_sigma)
+    drift_controllers = drift_controllers or {}
+    drift_rows: list[dict] = []
+    builder = builder or OnlineFeatureBuilder(feature_names, vol_window=vol_window)
+    n_features = len(builder.names)
+    standardizer = RunningStandardizer(n_features, clip_sigma=clip_sigma)
     queue = DelayQueue(horizon)
 
     prices = frame["gold_price"].to_numpy(dtype=float)
@@ -103,7 +114,7 @@ def run_prequential(
     label_of = target_fn or (lambda _frame, j, i: default_target(j, i))
 
     for step, (timestamp, row) in enumerate(frame.iterrows()):
-        builder.update(row["gold_price"], row["dxy"], row["vix"], row["real_yield"])
+        builder.update(row)
 
         # --- 1. retire whatever matured at this step -------------------------
         matured = queue.pop_matured(step)
@@ -126,6 +137,25 @@ def run_prequential(
                 start = time.perf_counter()
                 learner.learn(matured.features, y_scaled)
                 update_ms[name].append((time.perf_counter() - start) * 1000.0)
+
+                controller = drift_controllers.get(name)
+                if controller is not None:
+                    # RAW-scale error, not the scaled one. Dividing the target
+                    # by sigma_20 is what makes it learnable, but it also
+                    # normalises away volatility regimes - which is precisely
+                    # what a detector watching |e| is looking for. Feeding it
+                    # the scaled error makes the stream stationary by
+                    # construction and the detector goes permanently silent.
+                    error = y_raw - record[name]
+                    state = controller.observe_error(error, step, matured.timestamp)
+                    if state.value == "drift":
+                        action = learner.on_drift()
+                        controller.acknowledge(action)
+                        drift_rows.append({
+                            "timestamp": matured.timestamp, "config": name,
+                            "detector": controller.events[-1].detector,
+                            "level": "drift", "action": action,
+                        })
 
             if matured.in_eval:
                 records.append(record)
@@ -153,6 +183,17 @@ def run_prequential(
         )
         for name, learner in learners.items():
             sample.predictions[name] = learner.predict(x)
+            controller = drift_controllers.get(name)
+            if controller is not None:
+                # Label-free tier: runs at emission time, can only pre-arm.
+                before = len(controller.events)
+                controller.observe_features(x, step, timestamp)
+                if len(controller.events) > before:
+                    event = controller.events[-1]
+                    drift_rows.append({
+                        "timestamp": timestamp, "config": name,
+                        "detector": event.detector, "level": "warning", "action": "",
+                    })
         queue.push(sample)
 
     predictions = pd.DataFrame.from_records(records)
@@ -168,4 +209,5 @@ def run_prequential(
             pd.Series(dict(ages)).sort_index() if ages else None
         ),
         n_skipped_warmup=n_skipped,
+        drift_events=pd.DataFrame(drift_rows),
     )
