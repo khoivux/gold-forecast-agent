@@ -107,8 +107,18 @@ tàn dư, cần sửa.
 | Biến động h=5 | M2 RelMAE **0,9284** [0,9026; 0,9559], p<0,0001, 8/8 chế độ, Romano–Wolf p_fwer 0,004–0,027, thắng GARCH | **Dương, vững** |
 | Return vs B1 (dự báo 0) | 12/24 cấu hình thắng có ý nghĩa | Bị lừa bởi drift ↓ |
 | Return vs **B0** (trung bình lịch sử) | **0/24** thắng có ý nghĩa | **Mọi "kỹ năng" return là drift** |
-| Online vs retrain định kỳ | B2 tệ hơn baseline có ý nghĩa (h=5 p=0,0024) | Online thắng retrain |
+| Online vs retrain **cửa sổ trượt** (B2-504) | B2 RelMAE 1,4232, quên gấp 12,5 lần | **Online thắng áp đảo** |
+| Online vs retrain **toàn bộ lịch sử** (B2-exp) | 0,9284 vs 0,9220, p=0,296 — hòa | **Hòa độ chính xác; online rẻ hơn 63 lần, không lưu dữ liệu** |
 | Continual (M3) vs online thuần (M1a) | Forgetting chênh −0,0028, p=0,684 | Không giảm quên đo được |
+| Kho model theo chế độ (gọi lại khi drift) | Giúp 2 lần (vàng, bạc), **hại** ở lần nhân rộng duy nhất (đậu tương p=0,0013) | Không nhân rộng được |
+
+**Cơ chế quên (vòng 9b):** quên do **vứt dữ liệu cũ bằng cửa sổ cứng**, không do
+fit theo lô — B2 mở rộng gần như không quên (Forgetting 0,0045), online bước hằng
+số quên vừa phải (0,0686) vì trí nhớ suy giảm theo hàm mũ.
+
+**H2 phát biểu lại:** online đạt độ chính xác ngang retrain theo lô trên toàn bộ
+lịch sử với 1/63 chi phí và không lưu dữ liệu; thắng áp đảo retrain cửa sổ trượt.
+Chi tiết từng vòng: `module-3/EXPERIMENTS.md`.
 
 B1 (dự báo lợi suất 0) **quá yếu** cho tài sản có xu hướng: vàng tăng
 $1.200 → $4.190 trong 2017–2026. Benchmark đúng theo literature (Welch &
@@ -338,4 +348,8 @@ M3 (nếu có) ─────────────────────�
 | 2026-10-20 | M3 | Thêm 4 concept `(M3 daily)` + 13 feature vào `config/concepts.yaml` |
 | 2026-10-20 | M3 | Baseline **B0** trung bình lịch sử: phát hiện mọi kỹ năng return là drift (0/24 thắng B0) |
 | 2026-10-20 | M3 | Vòng 2–5 có đăng ký trước: combination forecast, Clark–West, cổng biến động, xác nhận ngoài mẫu — đều âm |
+| 2026-10-20 | M3 | Vòng 6–8: kho model theo chế độ (gọi lại khi drift) — không nhân rộng được |
+| 2026-10-20 | M3 | Vòng 9–9b: quên do cửa sổ cứng vứt dữ liệu, không do fit theo lô |
+| 2026-10-20 | M3 | Vòng 10: H2 phát biểu lại — online ngang batch toàn lịch sử, rẻ hơn 63 lần |
+| 2026-10-20 | M3 | Thêm `module-3/EXPERIMENTS.md` — sổ thí nghiệm có commit đăng ký trước |
 | | | *(Thêm dòng mới khi có thay đổi)* |

@@ -15,8 +15,11 @@ là bằng chứng không tự hợp lý hóa sau khi thấy kết quả.
 **Nhiệm vụ lợi suất:** mọi kỹ năng so với dự báo 0 là drift; không gì thắng
 trung bình lịch sử trên MAE; tín hiệu nhỏ trên loss bình phương trượt cả hai
 lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ liệu.
-**Nhiệm vụ biến động:** dương và vững (RelMAE 0,9284). Gọi lại model chế độ
-cũ khi drift có hiệu ứng riêng, nhưng mới dựa trên 2 quyết định.
+**Nhiệm vụ biến động:** dương và vững (RelMAE 0,9284).
+**Continual learning:** quên do **vứt dữ liệu cũ bằng cửa sổ cứng**, không do
+fit theo lô (vòng 9b). Gọi lại model chế độ cũ **không nhân rộng được** (vòng 8).
+**H2 phát biểu lại:** online **ngang** retrain-trên-toàn-bộ-lịch-sử về độ chính
+xác, với **1/63 chi phí** và không lưu dữ liệu; thắng áp đảo retrain cửa sổ trượt.
 
 ---
 
@@ -63,11 +66,45 @@ bac           p=0.0273  LIB tot hon   p=0.579  khong khac
   (vàng lại lập đỉnh). **Bạc** lưu **05/2013** (sau cú sập) → gọi lại **04/2024**.
 - Giới hạn: **n = 1 lần gọi lại mỗi tài sản.**
 
+| 8 | Nhân rộng 6b trên 7 tài sản task biến động chưa thấy | ≥⅔ tài sản kích hoạt thắng & ≥2 có p<0,05 | đăng ký `9558d83` 00:52:31 → `7e394c6` | **KHÔNG KÍCH HOẠT** (1/7) — và ở đậu tương LIB **thua** NR p=0,0013 |
+| 9 | H9: quên do train lại theo lô | B2−M1a-raw Forgetting & BWT CI dưới > 0 | đăng ký `70c0598` 00:57:01 → `4d0888f` | **ỦNG HỘ** — B2-504 quên gấp 12,5 lần |
+| 9b | Do fit theo lô hay do vứt dữ liệu? (B2 cửa sổ 504 / 2016 / mở rộng) | B2-2016 vẫn quên hơn (độ bền) | đăng ký `363a87c` 00:59:09 → `1a7dc57` | **ĐỘ BỀN THẤT BẠI.** Quên do **cửa sổ cứng**; B2 mở rộng gần như không quên. **Sửa lại kết luận vòng 9** |
+
 ### Vòng 7 — bài học
 Hỏi thư viện thường xuyên hơn → **tệ hơn**. Palladium gọi lại 18 lần, nhảy
 lib0 ↔ lib1 gần như mỗi quý: so sánh MAE trên 60 phiên quá nhiễu, ngưỡng 2%
 nhỏ hơn nhiễu đó. Hai lần gọi lại có ích ở vòng 6b đều do **drift** kích hoạt,
 tức đúng lúc model đang hỏng thật. **"Khi nào hỏi" quan trọng hơn "giữ cái gì".**
+
+### Vòng 9 → 9b — một kết luận bị sửa
+```
+             RelMAE    Forgetting
+M1a-raw      0.9364     +0.0686     online, buoc hang so
+B2-504       1.2359     +0.8557     vut moi thu cu hon 2 nam
+B2-2016      0.9300     +0.0319     vut cu hon 8 nam    -> quen IT hon online
+B2-exp       0.9222     +0.0045     khong vut gi        -> gan nhu khong quen
+```
+Vòng 9 kết luận "học online là lời giải cho quên". **Sai.** Online chỉ tốt hơn
+cửa sổ **ngắn**. Quên đến từ việc **vứt bỏ dữ liệu**; online có trí nhớ mềm
+suy giảm theo hàm mũ nên nó quên vừa phải — nhiều hơn batch giữ toàn bộ lịch sử.
+
+---
+
+## H2 — online vs retrain định kỳ (nhiệm vụ biến động)
+
+| # | Giả thuyết | Tiêu chí | Commit | Phán quyết |
+|---|---|---|---|---|
+| 10 | M2 (online tốt nhất) vs B2 cửa sổ mở rộng, thiết lập chính | p<0,05 một trong hai chiều; ổn định trên bạc | đăng ký `0cecfce` 01:01:25 → `33a043c` | **HÒA về độ chính xác** (p=0,296; bạc cùng chiều p=0,090) → phân quyết theo chi phí |
+
+```
+vang         RelMAE   vs M2      mau cham   ms max   luu tru
+M2           0.9284              4,469        2.5        0
+B2-exp       0.9220   p=0.296  283,097      221.5    5,910
+B2-504       1.4232   p=0.000   47,628      365.0      504
+```
+**H2 phát biểu lại:** online đạt độ chính xác **ngang** retrain theo lô trên
+toàn bộ lịch sử, với **1/63** số mẫu phải tính, độ trễ xấu nhất nhỏ hơn 89 lần,
+và **không lưu dữ liệu**; còn retrain **cửa sổ trượt** thì quên và thua áp đảo.
 
 ---
 
@@ -83,6 +120,8 @@ tức đúng lúc model đang hỏng thật. **"Khi nào hỏi" quan trọng hơ
 | Ngưỡng tercile lấy từ lịch sử dự báo (2009) thay vì RV ngày (2003) | vòng 3 |
 | WTI giá âm 4/2020 → bị loại khỏi holdout, lẽ ra phải lường trước | vòng 4 |
 | Nghi LIB thắng nhờ bỏ reset Polyak — sai, nhánh đối chứng bác bỏ | vòng 6b |
+| Kể câu chuyện "vàng gọi lại model 2011" như bằng chứng — nhân rộng đi ngược | vòng 8 |
+| "Online là lời giải cho quên" — sai, quên do cửa sổ cứng | vòng 9b |
 
 ---
 
@@ -97,5 +136,9 @@ python experiments/forecast_vol_gate.py        # vong 5
 python experiments/regime_library.py           # vong 6
 python experiments/regime_library_control.py   # vong 6b
 python experiments/regime_library_periodic.py  # vong 7
+python experiments/regime_library_replicate.py # vong 8
+python experiments/forgetting_mechanism.py     # vong 9
+python experiments/forgetting_window.py        # vong 9b
+python experiments/h2_volatility.py            # vong 10
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.
