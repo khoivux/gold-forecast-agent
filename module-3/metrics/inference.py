@@ -206,3 +206,64 @@ def romano_wolf_stepdown(
         remaining.remove(name)
 
     return pd.DataFrame(rows).set_index("config")
+
+
+def clark_west(y: np.ndarray, f_benchmark: np.ndarray, f_model: np.ndarray,
+               newey_west_lag: int = 5) -> dict[str, float]:
+    """MSPE-adjusted test for nested models (Clark & West 2007).
+
+    The standard test in the return-predictability literature whenever the
+    benchmark is the historical mean, which is the case it was built for.
+    Diebold-Mariano is undersized there: under the null the larger model only
+    adds noise to a forecast the smaller one already makes, so its MSPE is
+    expected to be *higher* even when the extra predictors are worthless, and
+    the plain comparison is biased toward the benchmark. Clark-West removes
+    that bias by adding back the term ``(f_benchmark - f_model)^2``:
+
+        f_t = (y - f0)^2 - [ (y - f1)^2 - (f0 - f1)^2 ]
+
+    One-sided t-test that the mean of ``f_t`` is positive. Newey-West variance
+    because the series is autocorrelated whenever the horizon exceeds one.
+
+    **Stated plainly, because it was added after the DM results came back
+    negative:** this is not a new test chosen for being kinder. Welch & Goyal
+    (2008), Campbell & Thompson (2008) and Rapach, Strauss & Zhou (2010) all
+    report it against exactly this benchmark, and leaving it out would hold the
+    models to a stricter standard than the literature they are compared with.
+    Both are reported side by side; neither replaces the other.
+    """
+    y = np.asarray(y, dtype=float)
+    f0 = np.asarray(f_benchmark, dtype=float)
+    f1 = np.asarray(f_model, dtype=float)
+    adjusted = (y - f0) ** 2 - ((y - f1) ** 2 - (f0 - f1) ** 2)
+    n = len(adjusted)
+    if n < 10:
+        return {"cw_stat": float("nan"), "p_value": float("nan")}
+
+    mean = float(np.mean(adjusted))
+    centred = adjusted - mean
+    variance = float(np.mean(centred * centred))
+    for lag in range(1, min(newey_west_lag, n - 1) + 1):
+        bartlett = 1.0 - lag / (newey_west_lag + 1.0)
+        variance += 2.0 * bartlett * float(np.mean(centred[lag:] * centred[:-lag]))
+    if variance <= 0:
+        return {"cw_stat": float("nan"), "p_value": float("nan")}
+
+    stat = mean / np.sqrt(variance / n)
+    return {"cw_stat": float(stat),
+            "p_value": float(1.0 - stats.norm.cdf(stat))}
+
+
+def r2_oos_vs(y: np.ndarray, f_benchmark: np.ndarray,
+              f_model: np.ndarray) -> float:
+    """Campbell-Thompson out-of-sample R^2 against any benchmark.
+
+    ``1 - MSE(model) / MSE(benchmark)``. With the historical mean as the
+    benchmark this is the headline statistic of the equity-premium literature,
+    so it is the number that makes a result here comparable with theirs.
+    """
+    y = np.asarray(y, dtype=float)
+    denominator = float(np.mean((y - np.asarray(f_benchmark, dtype=float)) ** 2))
+    if denominator <= 0:
+        return float("nan")
+    return 1.0 - float(np.mean((y - np.asarray(f_model, dtype=float)) ** 2)) / denominator
