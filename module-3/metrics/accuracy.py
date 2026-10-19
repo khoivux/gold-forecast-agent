@@ -130,9 +130,17 @@ def proxy_noise_ceiling(y_true: pd.Series, proxy_df: int) -> dict[str, float]:
         Var(log s) ~ 1 / (2 df)
 
     With ``df = 4`` that is 0.125 against a target variance of 0.250 — **half
-    the target is unpredictable by construction**. An R^2 of 13% is therefore
-    about a quarter of the signal that exists, not a quarter of nothing, and
-    reporting R^2 without this ceiling makes the result unreadable.
+    the target is unpredictable by construction**, and reporting R^2 without
+    this ceiling makes the result unreadable.
+
+    Compare the ceiling with an R^2 measured against the target's MEAN, not
+    against zero: the ceiling is a statement about variance around the mean.
+    This docstring once said the volatility model's R^2_oos of 13% was "about a
+    quarter of the signal that exists". That 13% was measured against the zero
+    forecast, and this target does not average zero (a five-return standard
+    deviation is biased low against a twenty-return one), so part of it was
+    the mean. Against the sample mean the model's R^2 is 6.7% — about an
+    eighth of the ceiling (experiments/final_metrics.py).
 
     The bound is conservative in the direction that favours the model: returns
     are fat-tailed, so the true sampling variance exceeds the Gaussian

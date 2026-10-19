@@ -6,7 +6,7 @@ which failed. They are the two parameters of a single forecast:
     y_{t+5} ~ D( mu_hat , sigma_hat^2 )
               ^^^^^^^^   ^^^^^^^^^^^^
               direction  magnitude
-              no skill   real skill (~26% of the attainable ceiling)
+              no skill   real skill (~1/8 of the attainable R^2 ceiling)
 
 A forecast that cannot say which way gold moves but can say how far it moves is
 not a failure. It is an interval, and an interval is a complete, usable,
