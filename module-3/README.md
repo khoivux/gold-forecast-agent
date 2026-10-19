@@ -47,6 +47,8 @@ Dữ liệu **5.975 phiên, 2003-01-03 → 2026-10-15**, 9 chuỗi. Đoạn đá
 
 Nhưng M2 và M1a **thực chất hoà** (DM p = 0,787 và 0,171), và trên nhiệm vụ return **không cấu hình nào thắng baseline có ý nghĩa** (KTC của M2 là [0,9940 – 1,0012], DM p = 0,198). Thắng lợi chắc chắn duy nhất là nhiệm vụ biến động: M2 0,9284, KTC [0,9026 – 0,9559], p < 0,0001.
 
+> **Cập nhật 20/10 — mọi "kỹ năng" return là drift.** Baseline B1 (`ŷ = 0`) giả định tài sản không có xu hướng, trong khi vàng tăng $1.200 → $4.190 trong 2017–2026. Thêm baseline **B0 = trung bình lịch sử nhân quả** — cái Welch & Goyal (2008) và Campbell & Thompson (2008) thực sự dùng — thì trên 3 tài sản × 4 thiết kế × 2 mô hình: **12/24 thắng B1 có ý nghĩa, 0/24 thắng B0**. Ô tốt nhất (vàng h=5, M1a) hơn B1 0,0131 điểm % nhưng hơn B0 chỉ 0,0013 (p=0,81): ~90% là drift. Sáu vòng đăng ký trước sau đó (combination forecast của Rapach–Strauss–Zhou, momentum dài của Moskowitz–Ooi–Pedersen, nhãn không gối nhau, cổng biến động, xác nhận trên bạch kim/palladium/đồng) đều **không thắng được B0**. Power tính trước cho thấy hiệu ứng cỡ R²oos 0,4% nằm ở trần phát hiện của 18 năm dữ liệu ngày. Chi tiết: [`EXPERIMENTS.md`](EXPERIMENTS.md).
+
 ### ⚠️ Sửa lại H2 — phát hiện từ quét độ dài cửa sổ
 
 Cửa sổ retrain của B2 cực nhạy: trên nhiệm vụ biến động, 1 năm cho 1,7364 còn 8 năm cho 0,9412. Chạy lại toàn bộ với cửa sổ 8 năm:
@@ -61,6 +63,10 @@ Kết luận "online thắng retrain định kỳ có ý nghĩa thống kê" tr�
 Kết luận đúng, theo kịch bản spec đã chuẩn bị cho trường hợp H2 trượt:
 
 > *Online learning cho độ chính xác tương đương retrain định kỳ trên nhiệm vụ biến động và tốt hơn có ý nghĩa trên nhiệm vụ return, với chi phí tính toán thấp hơn ~40 lần và không cần lưu trữ dữ liệu lịch sử.*
+
+**Cập nhật 20/10 (vòng 10–11, đăng ký trước):** quét B2 theo cửa sổ {504, 2016, mở rộng} × tần suất retrain {21, 63, 252} — **không cấu hình nào chính xác hơn M2 có ý nghĩa** (Romano–Wolf, p_fwer ≥ 0,63). Cấu hình batch rẻ nhất mà ngang ngửa (cửa sổ mở rộng, retrain hằng năm: 0,9216 vs M2 0,9284, p=0,295) đắt gấp **13 lần** M1a, độ trễ xấu nhất gấp **130 lần**, và phải lưu toàn bộ lịch sử. Đồ thị: `results/figures/G3_cost_frontier_volatility.png`. Phát biểu H2 chính xác:
+
+> *Online đạt độ chính xác ngang retrain theo lô trên **toàn bộ lịch sử** (không khác biệt có ý nghĩa) với chi phí nhỏ hơn 1–2 bậc và không lưu dữ liệu; và thắng áp đảo retrain **cửa sổ trượt**, vốn quên.*
 
 ### Continual learning — đóng góp chính
 
@@ -84,6 +90,13 @@ Ablation chứng minh từng thành phần kiếm được chỗ đứng:
 | **Bỏ cả hai** | **1,0221** ← tệ hơn baseline |
 
 Replay và cửa kiểm là hai cơ chế **thay thế nhau**: có một trong hai thì an toàn, không có cái nào thì sụp.
+
+**Cập nhật 20/10 — đọc ablation này cùng hai kết quả sau:**
+
+1. *Ma trận chế độ 8×8* (bootstrap ghép đôi): M3 **không giảm quên** so với online thuần M1a (chênh −0,0028, p=0,684), và M1a chuyển giao sang chế độ mới **tốt hơn** (p=0,026).
+2. *Vòng 9b:* quên đến từ việc **vứt dữ liệu cũ bằng cửa sổ cứng**, không từ việc fit theo lô — B2 cửa sổ 2 năm quên 0,856, B2 cửa sổ mở rộng gần như không quên (0,0045), online bước hằng số ở giữa (0,069).
+
+Hai kết quả đó và ablation trên là **cùng một cơ chế**. Candidate của M3 được fit trên 500 mẫu gần nhất — một cửa sổ cứng. Bỏ replay và cửa kiểm thì candidate chỉ còn cửa sổ đó, nên nó quên, nên 1,0221. Replay và cửa kiểm *cần thiết cho thiết kế retrain của M3*, nhưng chúng dọn rủi ro mà chính việc retrain trên cửa sổ cứng sinh ra — và M3 không vượt được online thuần. Một kho model theo chế độ (gọi lại thay vì train lại, vòng 6–8) cũng **không nhân rộng được**. Chi tiết: [`EXPERIMENTS.md`](EXPERIMENTS.md).
 
 ### Đã loại dứt điểm, có số liệu
 
@@ -209,14 +222,15 @@ python experiments/sweep_offline_length.py   # độ dài pretrain và cửa s�
 
 ## Việc còn lại
 
-**Vòng 3 (chưa làm):**
-- [ ] Drift detector hai tầng: KSWIN trên feature + ADWIN/Page-Hinkley trên `|e|` — `config.drift` đã có sẵn tham số, `drift.enabled: false`
-- [ ] Kiểm chứng detector bằng drift giả (đo độ trễ phát hiện ↔ tỉ lệ báo nhầm)
-- [ ] Pool model có trọng số theo sai số phai dần + đồ thị trọng số theo thời gian (nguyên liệu cho XAI)
-- [ ] Ma trận chế độ 8×8 + forgetting measure
-- [ ] Thêm `h = 5`, `h = 20` cho nhiệm vụ chính
-- [ ] B2 ở 4 tần suất retrain để G3 thành đường biên thật, không phải điểm rời
-- [ ] FIMT-DD và ARF-Reg vào bảng so sánh (`make_learner` đã hỗ trợ)
+**Vòng 3 — đã xong (cập nhật 20/10):**
+- [x] Drift detector hai tầng (ADWIN/Page-Hinkley trên `|e|` + KS trên feature) — đang bật
+- [x] Kiểm chứng detector bằng drift giả (`experiments/validate_detector.py`)
+- [x] Pool model có trọng số theo sai số phai dần
+- [x] Ma trận chế độ 8×8 + forgetting measure, CI bootstrap ghép đôi
+- [x] `h = 5, 10, 20` cho nhiệm vụ chính; tuần/tháng không gối nhãn
+- [x] B2 ở 3 cửa sổ × 3 tần suất — G3 thành đường biên thật (vòng 11)
+- [x] FIMT-DD và ARF-Reg vào bảng so sánh
+- [ ] 5 seed cho M3 và POOL — đang chạy (vòng 12)
 
 **Cần chốt với nhóm:**
 - [ ] Interface với Module 2: nhận SHAP + metrics, trả signal promote + REST `drift-status` (xem `docs/architecture/system_architecture_and_data_flow.md`)
