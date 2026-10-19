@@ -100,3 +100,43 @@ class LastValueForecast(BaseLearner):
 
     def learn(self, x: np.ndarray, y: float) -> None:
         self._last = float(y)
+
+
+class CausalMeanForecast(BaseLearner):
+    """B0 — predict the average return seen so far. The drift baseline.
+
+    "Tomorrow equals today" (B1, ``y_hat = 0``) is the right null for an asset
+    with no trend. It is the wrong null for one that has trended for a decade,
+    and gold went from about $1,200 in 2017 to $4,190 in 2026. Over such a
+    stretch any learner that merely picks up "gold tends to rise" beats B1, and
+    the win says nothing about timing.
+
+    That is not hypothetical here. Every positive return result in this project
+    so far appeared only in the second half of the evaluation period — the
+    trending half — and module-2's synthetic data showed exactly this failure
+    mode: a constant equal to the drift beat every one of its six models.
+
+    So the real question is not "does the model beat zero" but "does the model
+    beat the drift". This learner answers the second one with nothing but the
+    past: the running mean of the labels that have matured, so it cannot know
+    the 2017-2026 drift before it has happened.
+
+    ``alpha`` below 1 fades the mean and lets it track a changing drift, which
+    makes it a *stronger* opponent; the default 1.0 is the expanding mean, which
+    is the stricter test of the models only in the sense that it is the most
+    standard (Welch & Goyal 2008 use the historical mean as the benchmark).
+    """
+
+    def __init__(self, name: str = "B0", alpha: float = 1.0):
+        super().__init__(name)
+        self.alpha = float(alpha)
+        self._sum = 0.0
+        self._n = 0.0
+
+    def predict(self, x: np.ndarray) -> float:
+        return self._sum / self._n if self._n > 0 else 0.0
+
+    def learn(self, x: np.ndarray, y: float) -> None:
+        self._sum = float(y) + self.alpha * self._sum
+        self._n = 1.0 + self.alpha * self._n
+        self.samples_touched += 1

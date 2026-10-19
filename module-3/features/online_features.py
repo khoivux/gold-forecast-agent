@@ -31,8 +31,8 @@ from collections import deque
 
 import numpy as np
 
-MAX_RETURNS = 60
-MAX_PRICES = 52
+MAX_RETURNS = 260
+MAX_PRICES = 260
 # 253 rather than 22 so a 252-session change is available: that is what turns
 # a CPI index level into a year-on-year inflation rate, which is the only
 # stationary thing a price index offers.
@@ -205,6 +205,11 @@ class OnlineFeatureBuilder:
                 "rsi_14", "gold_silver_ratio_diff_5")):
             need = max(need, 31)
         for name in self.names:
+            # Any mom_k / vol_k / dist_ma_k, at whatever k, needs k+1 periods.
+            if name != "vol_ratio_5_20":
+                for prefix in ("mom_", "vol_", "dist_ma_"):
+                    if name.startswith(prefix) and name[len(prefix):].isdigit():
+                        need = max(need, int(name[len(prefix):]) + 1)
             if name in ("vol_60", "drawdown_60", "log_vol_60"):
                 need = max(need, 61)
             elif name == "dist_ma_50":
@@ -237,15 +242,15 @@ class OnlineFeatureBuilder:
         if name.startswith("ret_lag_"):
             k = int(name.rsplit("_", 1)[1])
             return rets[-k] if len(rets) >= k else 0.0
-        if name in ("mom_5", "mom_20"):
+        if name.startswith("mom_"):
             k = int(name.rsplit("_", 1)[1])
             return float(np.sum(rets[-k:])) if len(rets) >= k else 0.0
-        if name in ("dist_ma_20", "dist_ma_50"):
+        if name.startswith("dist_ma_"):
             k = int(name.rsplit("_", 1)[1])
             if len(prices) < k:
                 return 0.0
             return prices[-1] / float(np.mean(prices[-k:])) - 1.0
-        if name in ("vol_5", "vol_20", "vol_60"):
+        if name.startswith("vol_") and name != "vol_ratio_5_20":
             return _std(rets[-int(name.rsplit("_", 1)[1]):])
         if name == "vol_ratio_5_20":
             vol20 = _std(rets[-20:])
