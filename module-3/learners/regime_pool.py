@@ -94,7 +94,8 @@ class RegimeLibraryLearner(BaseLearner):
     def __init__(self, inner: BaseLearner,
                  seed_weights: Callable[[BaseLearner, np.ndarray, float], bool],
                  name: str = "LIB", window: int = 60, capacity: int = 8,
-                 margin: float = 0.02, check_every: int | None = None):
+                 margin: float = 0.02, check_every: int | None = None,
+                 switch_test: str = "margin", alpha: float = 0.05):
         super().__init__(name)
         self.inner = inner
         self.seed_weights = seed_weights
@@ -109,6 +110,17 @@ class RegimeLibraryLearner(BaseLearner):
         # so the library keeps its meaning of one model per regime. ``None``
         # reproduces round 6 exactly.
         self.check_every = int(check_every) if check_every else None
+        # Added for round 8. Round 7 showed that a fixed 2% margin on a
+        # 60-session MAE is far inside the sampling noise of that MAE:
+        # palladium recalled 18 times, swinging between two models almost
+        # every quarter. "dm" replaces the margin with a one-sided
+        # Diebold-Mariano test on the comparison window, so a library model
+        # is recalled only when it is SIGNIFICANTLY better. "margin"
+        # reproduces rounds 6 and 7 exactly.
+        if switch_test not in ("margin", "dm"):
+            raise ValueError(f"switch_test must be 'margin' or 'dm', not {switch_test!r}")
+        self.switch_test = switch_test
+        self.alpha = float(alpha)
 
         self.library: list[Archived] = []
         self._recent: deque[tuple[np.ndarray, float]] = deque(maxlen=self.window)
@@ -167,7 +179,15 @@ class RegimeLibraryLearner(BaseLearner):
         mae_best = mae_active
         if scores:
             best_key = min(scores, key=scores.get)
-            if scores[best_key] < mae_active * (1.0 - self.margin):
+            if self.switch_test == "dm":
+                k = int(best_key[3:])
+                cand = self.library[k]
+                d = (np.abs(y - (X @ cand.coef + cand.intercept))
+                     - np.abs(y - (X @ coef + intercept)))
+                wins = self._dm_one_sided(d) < self.alpha
+            else:
+                wins = scores[best_key] < mae_active * (1.0 - self.margin)
+            if wins:
                 k = int(best_key[3:])
                 model = self.library[k]
                 if self.seed_weights(self.inner, model.coef.copy(),
@@ -181,6 +201,22 @@ class RegimeLibraryLearner(BaseLearner):
             trigger=trigger,
         ))
         return f"library:{chosen}"
+
+    @staticmethod
+    def _dm_one_sided(d: np.ndarray, lag: int = 5) -> float:
+        """p-value that the mean loss differential is negative (candidate better)."""
+        from scipy import stats
+        n = len(d)
+        if n < 10:
+            return 1.0
+        m = float(np.mean(d))
+        c = d - m
+        v = float(np.mean(c * c))
+        for k in range(1, min(lag, n - 1) + 1):
+            v += 2.0 * (1.0 - k / (lag + 1.0)) * float(np.mean(c[k:] * c[:-k]))
+        if v <= 0:
+            return 1.0
+        return float(stats.norm.cdf(m / np.sqrt(v / n)))
 
     def _archive(self, coef: np.ndarray, intercept: float) -> None:
         if len(self.library) >= self.capacity:
