@@ -34,10 +34,11 @@ sys.path.insert(0, str(ROOT))
 warnings.filterwarnings("ignore")
 
 from capymoa.regressor import (                                     # noqa: E402
-    AdaptiveRandomForestRegressor, FIMTDD, KNNRegressor, ORTO,
-    PassiveAggressiveRegressor, SGDRegressor, SOKNL, ShrubsRegressor,
+    ARFFIMTDD, AdaptiveRandomForestRegressor, FIMTDD, KNNRegressor, ORTO,
+    PassiveAggressiveRegressor, SGDRegressor, SOKNL, SOKNLBT, ShrubsRegressor,
     StochasticGradientTree, StreamingGradientBoostedRegression,
 )
+from learners.kalman import KalmanLinearLearner                     # noqa: E402
 from core.prequential import run_prequential                        # noqa: E402
 from data_io.align import load                                      # noqa: E402
 from features.online_features import OnlineFeatureBuilder, VOLATILITY_FEATURES  # noqa: E402
@@ -77,6 +78,18 @@ def candidates(schema, polyak: float, huber_delta: float):
     yield "StochasticGradTree", CapyMOALearner("c", StochasticGradientTree(schema=schema), schema)
     yield "StreamingGBR", CapyMOALearner("c", StreamingGradientBoostedRegression(
         schema=schema), schema)
+
+    # Completing the CapyMOA sweep: the base tree ARF builds on, and the
+    # bounded-tree variant of SOKNL.
+    yield "ARFFIMTDD", CapyMOALearner("c", ARFFIMTDD(schema=schema), schema)
+    yield "SOKNLBT", CapyMOALearner("c", SOKNLBT(schema=schema), schema)
+
+    # The classical statistical counterpart: same hypothesis class as the
+    # linear online learners, but the update is derived from a stated model of
+    # coefficient drift rather than tuned.
+    n_features = schema.get_num_attributes()
+    for q in (1e-6, 1e-5, 1e-4):
+        yield f"Kalman q={q:g}", KalmanLinearLearner(n_features, q=q, r=1.0)
 
 
 def main() -> None:

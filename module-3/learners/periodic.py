@@ -16,7 +16,7 @@ import warnings
 from collections import deque
 
 import numpy as np
-from sklearn.linear_model import HuberRegressor
+from sklearn.linear_model import HuberRegressor, Ridge
 
 from .base import BaseLearner
 
@@ -44,6 +44,7 @@ class PeriodicRetrainLearner(BaseLearner):
         epochs: int = 1,
         huber_delta: float = 1.5,
         alpha: float = 1e-4,
+        model: str = "huber",
     ):
         super().__init__(name)
         self.window = int(window)
@@ -51,6 +52,10 @@ class PeriodicRetrainLearner(BaseLearner):
         self.epochs = int(epochs)
         self.huber_delta = float(huber_delta)
         self.alpha = float(alpha)
+        # Which batch learner to refit. "huber" is the pre-registered choice;
+        # the gradient boosters exist so the periodic-retrain opponent can be
+        # given a fair fight rather than a deliberately weak one.
+        self.model_kind = str(model)
 
         self._buffer: deque[tuple[np.ndarray, float]] = deque(maxlen=self.window)
         self._since_retrain = 0
@@ -100,11 +105,30 @@ class PeriodicRetrainLearner(BaseLearner):
         self.last_retrain_step = self._step
         return "forced_retrain"
 
+    def _build(self):
+        if self.model_kind == "lightgbm":
+            import lightgbm as lgb
+            return lgb.LGBMRegressor(
+                n_estimators=200, learning_rate=0.05, num_leaves=15,
+                min_child_samples=40, subsample=0.8, subsample_freq=1,
+                colsample_bytree=0.8, reg_lambda=1.0, verbose=-1, n_jobs=1,
+            )
+        if self.model_kind == "xgboost":
+            import xgboost as xgb
+            return xgb.XGBRegressor(
+                n_estimators=200, learning_rate=0.05, max_depth=3,
+                min_child_weight=10, subsample=0.8, colsample_bytree=0.8,
+                reg_lambda=1.0, verbosity=0, n_jobs=1,
+            )
+        if self.model_kind == "ridge":
+            return Ridge(alpha=1.0)
+        return HuberRegressor(epsilon=self.huber_delta, alpha=self.alpha, max_iter=2000)
+
     def _refit(self) -> None:
         features = np.vstack([row for row, _ in self._buffer])
         targets = np.array([label for _, label in self._buffer], dtype=float)
 
-        model = HuberRegressor(epsilon=self.huber_delta, alpha=self.alpha, max_iter=2000)
+        model = self._build()
         try:
             with warnings.catch_warnings():
                 # Not converging inside the budget is acceptable: the partial
