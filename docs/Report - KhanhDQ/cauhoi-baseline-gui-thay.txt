@@ -3,7 +3,7 @@ CÂU HỎI GỬI THẦY — VỀ VIỆC CHỌN BASELINE VÀ Ý NGHĨA CỦA MÔ 
 Người hỏi: KhanhDQ (Member 3 — Online & Continual Learning)
 Đề tài: Ứng dụng Online Continual Learning và Explainable AI trong AI Agent
         dự đoán giá vàng
-Ngày: 20/10/2026 (cập nhật lần 2: thêm mục 3.3 và câu 4)
+Ngày: 20/10/2026 (cập nhật lần 3: thêm mục 3.3, câu 4; sửa mục 8)
 ===============================================================================
 
 
@@ -341,10 +341,22 @@ Dữ liệu bổ sung:
     vàng/bạc, RSI, MACD, Bollinger width
   → tất cả đều KHÔNG giúp. Lớp dữ liệu tin tức/địa chính trị còn làm tệ hơn.
 
-Kết luận VỮNG duy nhất của nhiệm vụ lợi suất:
-  Không phải "online thắng persistence", mà là "online thắng RETRAIN ĐỊNH KỲ".
-  Mô hình retrain định kỳ ở h=5 có MAE 1,8656% so với baseline 1,8013%,
-  p = 0,0024 — tệ hơn baseline một cách có ý nghĩa, và tệ hơn online rõ rệt.
+Về so sánh online với retrain định kỳ (em đã kiểm lại ngày 20/10):
+  Ban đầu em kết luận "online thắng retrain định kỳ", vì mô hình retrain định
+  kỳ ở h=5 có MAE 1,8656% so với baseline 1,8013% (p = 0,0024).
+  Nhưng mô hình retrain đó chỉ train trên 2 NĂM dữ liệu gần nhất. Em kiểm tra
+  thì thấy chính cái cửa sổ cứng 2 năm (vứt bỏ mọi dữ liệu cũ hơn) làm nó quên
+  thảm họa. Khi cho mô hình retrain dùng TOÀN BỘ lịch sử:
+
+      h=5        MAE      so với online (M1a)
+      online     1,7882%
+      retrain    1,7962%  p = 0,18   → HÒA
+      (2 năm)    1,8656%  p = 0,0001 → thua
+
+  Nên kết luận đúng là hẹp hơn: online thắng retrain CỬA SỔ TRƯỢT (vì cửa sổ
+  ngắn gây quên), còn so với retrain trên toàn bộ lịch sử thì HÒA về độ chính
+  xác. Trên nhiệm vụ biến động em ra kết quả tương tự, và ở đó online rẻ hơn
+  13 lần trở lên, không phải lưu dữ liệu.
 
 
 9. CÁC HƯỚNG ĐÃ THỬ THÊM (20/10) VÀ KẾT QUẢ
