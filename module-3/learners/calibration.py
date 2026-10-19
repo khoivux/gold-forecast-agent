@@ -90,6 +90,17 @@ class ShrinkageCalibrator(BaseLearner):
     def stored_samples(self) -> int:
         return self.inner.stored_samples
 
+    def get_state(self):
+        """Inner weights scaled by the current lambda — what it predicts with."""
+        getter = getattr(self.inner, "get_state", None)
+        if getter is None:
+            return None
+        state = getter()
+        if state is None:
+            return None
+        coef, intercept = state
+        return (self.lam * coef, self.lam * intercept)
+
     def on_drift(self) -> str:
         """Reset the calibration along with the model: the old ratio no longer holds."""
         self._cov = self._var = 0.0

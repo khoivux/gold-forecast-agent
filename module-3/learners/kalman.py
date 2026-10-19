@@ -85,6 +85,9 @@ class KalmanLinearLearner(BaseLearner):
 
         self.samples_touched += 1
 
+    def get_state(self):
+        return (self.beta.copy(), 0.0)
+
     @property
     def coefficient_uncertainty(self) -> np.ndarray:
         """Posterior standard deviation of each coefficient."""

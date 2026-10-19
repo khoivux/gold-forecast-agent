@@ -43,6 +43,10 @@ class RunResult:
     model_age: pd.Series | None = None   # B2 only, for the ageing plot
     n_skipped_warmup: int = 0
     drift_events: pd.DataFrame = field(default_factory=pd.DataFrame)
+    # For the continual-learning matrix: a copy of each learner's parameters at
+    # chosen dates, and the samples deliberately withheld from training.
+    snapshots: dict = field(default_factory=dict)
+    exam_samples: list = field(default_factory=list)
 
     RESERVED = ("y_true", "price")
 
@@ -67,6 +71,8 @@ def run_prequential(
     scale_target: bool = True,
     target_fn=None,
     drift_controllers: dict | None = None,
+    snapshot_dates: list | None = None,
+    holdout_every: int | None = None,
 ) -> RunResult:
     """Run every learner over ``frame`` in one chronological pass.
 
@@ -81,6 +87,16 @@ def run_prequential(
         Optional per-configuration cut-off. A learner is not updated before its
         timestamp — this is what separates M1b (starts cold in 2009) from M1a
         (burns in from 2003 but is only measured from 2009).
+    snapshot_dates:
+        Dates at which to record each learner's parameters. Used to build the
+        regime-transfer matrix: one snapshot per regime boundary gives "what the
+        model knew after regime i".
+    holdout_every:
+        Score but do **not** learn from every n-th matured sample, and record it
+        instead. Those samples become the per-regime exam sets, which is what
+        makes a forgetting measurement meaningful — measuring retention on data
+        the model trained on would show nothing. Applied identically to every
+        configuration, so the comparison stays fair.
     drift_controllers:
         Optional per-configuration drift controller. Each learner owns its own,
         because drift in one learner's error stream says nothing about another's.
@@ -95,6 +111,10 @@ def run_prequential(
     learn_from = learn_from or {}
     drift_controllers = drift_controllers or {}
     drift_rows: list[dict] = []
+    snapshot_dates = sorted(pd.Timestamp(d) for d in (snapshot_dates or []))
+    snapshots: dict[str, dict] = {name: {} for name in learners}
+    exam_samples: list[dict] = []
+    next_snapshot = 0
     builder = builder or OnlineFeatureBuilder(feature_names, vol_window=vol_window)
     n_features = len(builder.names)
     standardizer = RunningStandardizer(n_features, clip_sigma=clip_sigma)
@@ -123,6 +143,19 @@ def run_prequential(
             sigma = matured.volatility if matured.volatility > 1e-12 else 1.0
             y_scaled = y_raw / sigma if scale_target else y_raw
 
+            # Withheld sample: it is scored, recorded as exam data, and never
+            # learned from by anyone.
+            is_holdout = (
+                holdout_every is not None and matured.step % holdout_every == 0
+            )
+            if is_holdout:
+                exam_samples.append({
+                    "timestamp": matured.timestamp,
+                    "features": matured.features,
+                    "y_scaled": y_scaled,
+                    "y_raw": y_raw,
+                })
+
             record = {
                 "timestamp": matured.timestamp,
                 "y_true": y_raw,
@@ -132,6 +165,8 @@ def run_prequential(
                 y_hat_scaled = matured.predictions[name]
                 record[name] = y_hat_scaled * sigma if scale_target else y_hat_scaled
 
+                if is_holdout:
+                    continue
                 if timestamps[matured.step] < learn_from.get(name, timestamps[0]):
                     continue
                 start = time.perf_counter()
@@ -196,6 +231,14 @@ def run_prequential(
                     })
         queue.push(sample)
 
+        while next_snapshot < len(snapshot_dates) and timestamp >= snapshot_dates[next_snapshot]:
+            marker = snapshot_dates[next_snapshot]
+            for name, learner in learners.items():
+                getter = getattr(learner, "get_state", None)
+                if getter is not None:
+                    snapshots[name][marker] = getter()
+            next_snapshot += 1
+
     predictions = pd.DataFrame.from_records(records)
     if not predictions.empty:
         predictions = predictions.set_index("timestamp").sort_index()
@@ -210,4 +253,6 @@ def run_prequential(
         ),
         n_skipped_warmup=n_skipped,
         drift_events=pd.DataFrame(drift_rows),
+        snapshots=snapshots,
+        exam_samples=exam_samples,
     )

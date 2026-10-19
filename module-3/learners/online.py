@@ -97,6 +97,18 @@ class PolyakLinearLearner(CapyMOALearner):
         value = float(np.dot(self._coef_bar, np.asarray(x, dtype=float)) + self._intercept_bar)
         return value if np.isfinite(value) else 0.0
 
+    def get_state(self):
+        """Current averaged weights, as a plain pair of arrays.
+
+        A full deep copy is not possible here: the CapyMOA object wraps Java
+        state through JPype. The averaged coefficients are what the learner
+        actually predicts with, so they are the complete description of what it
+        knows at this instant.
+        """
+        if self._coef_bar is None:
+            return None
+        return (self._coef_bar.copy(), float(self._intercept_bar))
+
     def on_drift(self) -> str:
         """Collapse the averaged weights onto the live ones.
 

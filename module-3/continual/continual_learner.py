@@ -151,6 +151,11 @@ class ContinualLearner(BaseLearner):
     def stored_samples(self) -> int:
         return len(self._recent) + len(self.buffer)
 
+    def get_state(self):
+        """Whatever the current champion knows. The challenger is not yet in use."""
+        getter = getattr(self.champion, "get_state", None)
+        return getter() if getter is not None else None
+
     # ------------------------------------------------------------ drift hook
 
     def on_drift(self) -> str:
