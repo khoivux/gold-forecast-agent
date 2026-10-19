@@ -240,7 +240,8 @@ def main() -> None:
     parser.add_argument("--features", choices=["core", "full", "vol"], default="core")
     parser.add_argument("--learner", default=None,
                         help="passive_aggressive | sgd | fimtdd | arf_reg")
-    parser.add_argument("--task", choices=["return", "volatility"], default="return")
+    parser.add_argument("--task", choices=["return", "return_h5", "volatility"],
+                        default="return")
     parser.add_argument("--horizon", type=int, default=None)
     args = parser.parse_args()
 
@@ -258,7 +259,7 @@ def main() -> None:
             config["learner"]["params"][args.learner] = dict(task_cfg["params"])
 
     args.learner = args.learner or config["learner"]["default"]
-    horizon = args.horizon or config["target"]["horizon"]
+    horizon = args.horizon or task_cfg.get("horizon") or config["target"]["horizon"]
 
     if args.task == "volatility":
         # The label looks `window` sessions ahead, so it is not observable until
@@ -290,7 +291,8 @@ def main() -> None:
         volatility_target(config["target"]["aux_task"]["window"])
         if args.task == "volatility" else None
     )
-    scale_target = config["target"]["scale_by_volatility"] and args.task == "return"
+    scale_target = (config["target"]["scale_by_volatility"]
+                    and args.task != "volatility")
 
     learners, learn_from, controllers = build_learners(
         config, frame, feature_names, args, target_fn, scale_target, horizon
@@ -316,7 +318,7 @@ def main() -> None:
 
     # ---------------------------------------------------------------- tables
     table1 = accuracy.summarise(predictions, config_names=result.config_names)
-    if args.task != "return":
+    if args.task == "volatility":
         # The auxiliary target is a log volatility ratio, not a price move:
         # a direction on it is meaningless and a dollar error is nonsense.
         table1 = table1.drop(columns=["direction_pct", "mae_usd"], errors="ignore")

@@ -71,6 +71,26 @@ def direction_accuracy(y_true: pd.Series, y_pred: pd.Series) -> float:
     return 100.0 * float(np.mean(hit))
 
 
+def direction_base_rate(y_true: pd.Series) -> float:
+    """Score of the trivial rule "always predict the majority sign".
+
+    Without this column a directional accuracy is unreadable. In a rising
+    market "always up" scores well above 50%, so a model at 63% can be *worse*
+    than doing nothing while looking impressive — which is exactly what
+    happened here: on the S&P 500 at h=10 the model reached 63.06% against a
+    base rate of 63.73%.
+
+    Cheung & Kwon (arXiv:2607.12248) document the same failure in equities.
+    Report ``direction_pct - direction_base_rate`` as the skill; the raw
+    percentage on its own means nothing.
+    """
+    mask = y_true != 0
+    if mask.sum() == 0:
+        return float("nan")
+    share_up = float(np.mean(y_true[mask] > 0))
+    return 100.0 * max(share_up, 1.0 - share_up)
+
+
 def mae_usd(y_true: pd.Series, y_pred: pd.Series, price: pd.Series) -> float:
     """Mean absolute error in dollars per ounce.
 
@@ -104,6 +124,14 @@ def summarise(
             "direction_pct": (
                 float("nan") if name == baseline
                 else direction_accuracy(y_true, predictions[name])
+            ),
+            # Raw directional accuracy is meaningless without the base rate;
+            # see direction_base_rate.
+            "direction_base": direction_base_rate(y_true),
+            "direction_skill": (
+                float("nan") if name == baseline
+                else direction_accuracy(y_true, predictions[name])
+                - direction_base_rate(y_true)
             ),
         }
         if price is not None:

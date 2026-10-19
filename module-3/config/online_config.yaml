@@ -200,6 +200,17 @@ tasks:
       max_step_size: 0.001
       epsilon: 0.5
     # RelMAE tren pretrain: 1.0037 (khong thang duoc baseline -- dung nhu ky vong)
+  # Horizon 5 phien -- tu tuong quan cua return o h=5 la -0.0583, VUOT nguong
+  # y nghia 0.0293, trong khi o h=1 thi khong. Tune rieng tren pretrain
+  # (experiments/tune_horizon.py --horizon 5): RelMAE 0.9946, dung huong 55.31%.
+  return_h5:
+    learner: passive_aggressive
+    features: core
+    horizon: 5
+    params:
+      max_step_size: 0.001
+      epsilon: 1.0
+
   volatility:
     learner: sgd
     features: vol          # full 21 + 8 feature HAR/bat doi xung = 29
