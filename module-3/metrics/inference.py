@@ -125,8 +125,12 @@ def romano_wolf_stepdown(
     block_length: int = 20,
     n_resamples: int = 2000,
     seed: int = 42,
+    loss: str = "abs",
 ) -> pd.DataFrame:
     """Family-wise error control across several configurations at once.
+
+    ``loss`` is "abs" (the project's pre-registered MAE) or "sq" (squared
+    error, which is what Clark-West and the R^2_oos literature are about).
 
     A Diebold-Mariano p-value controls the error rate of *one* comparison. This
     project makes many: six configurations, two tasks, four horizons, eight
@@ -153,12 +157,13 @@ def romano_wolf_stepdown(
     and ``p_fwer`` — the family-wise adjusted p-value, which is the one to read.
     """
     y_true = predictions["y_true"]
-    base = np.abs((y_true - predictions[baseline]).to_numpy(dtype=float))
+    lossf = (np.abs if loss == "abs" else np.square)
+    base = lossf((y_true - predictions[baseline]).to_numpy(dtype=float))
 
     # d_t < 0 means the candidate beats the baseline, so test against -d_bar.
     diffs, stats_obs = {}, {}
     for name in candidates:
-        d = np.abs((y_true - predictions[name]).to_numpy(dtype=float)) - base
+        d = lossf((y_true - predictions[name]).to_numpy(dtype=float)) - base
         diffs[name] = d
         se = np.std(d, ddof=1) / np.sqrt(len(d))
         stats_obs[name] = -float(np.mean(d)) / se if se > 0 else 0.0
