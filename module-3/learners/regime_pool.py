@@ -67,6 +67,7 @@ class RecallEvent:
     mae_best: float
     library_size: int
     scores: dict = field(default_factory=dict)
+    trigger: str = "drift"
 
 
 class RegimeLibraryLearner(BaseLearner):
@@ -93,13 +94,21 @@ class RegimeLibraryLearner(BaseLearner):
     def __init__(self, inner: BaseLearner,
                  seed_weights: Callable[[BaseLearner, np.ndarray, float], bool],
                  name: str = "LIB", window: int = 60, capacity: int = 8,
-                 margin: float = 0.02):
+                 margin: float = 0.02, check_every: int | None = None):
         super().__init__(name)
         self.inner = inner
         self.seed_weights = seed_weights
         self.window = int(window)
         self.capacity = int(capacity)
         self.margin = float(margin)
+        # Added for round 7. Drift is confirmed only two or three times per
+        # run, so a library that consults itself only on drift recalled a
+        # model ONCE per asset in round 6 — evidence about one decision, not
+        # about the mechanism. With ``check_every`` set, the library is also
+        # consulted on a fixed schedule. Archiving still happens only on drift,
+        # so the library keeps its meaning of one model per regime. ``None``
+        # reproduces round 6 exactly.
+        self.check_every = int(check_every) if check_every else None
 
         self.library: list[Archived] = []
         self._recent: deque[tuple[np.ndarray, float]] = deque(maxlen=self.window)
@@ -116,6 +125,9 @@ class RegimeLibraryLearner(BaseLearner):
         self.inner.learn(x, y)
         self._step += 1
         self.samples_touched = self.inner.samples_touched
+        if (self.check_every and self.library
+                and self._step % self.check_every == 0):
+            self._consult(trigger="schedule", archive=False)
 
     @property
     def stored_samples(self) -> int:
@@ -127,6 +139,9 @@ class RegimeLibraryLearner(BaseLearner):
     # ------------------------------------------------------------ drift
 
     def on_drift(self) -> str:
+        return self._consult(trigger="drift", archive=True)
+
+    def _consult(self, trigger: str, archive: bool) -> str:
         state = self.inner.get_state()
         if state is None or len(self._recent) < max(10, self.window // 3):
             return "library:insufficient"
@@ -143,8 +158,9 @@ class RegimeLibraryLearner(BaseLearner):
         scores = {f"lib{k}": mae(m.coef, m.intercept)
                   for k, m in enumerate(self.library)}
 
-        # 1. archive the regime that just ended
-        self._archive(coef.copy(), float(intercept))
+        # 1. archive the regime that just ended (on drift only)
+        if archive:
+            self._archive(coef.copy(), float(intercept))
 
         # 2-3. recall the best library model if it clearly beats the active one
         chosen = "active"
@@ -162,6 +178,7 @@ class RegimeLibraryLearner(BaseLearner):
         self.events.append(RecallEvent(
             step=self._step, chosen=chosen, mae_active=mae_active,
             mae_best=mae_best, library_size=len(self.library), scores=scores,
+            trigger=trigger,
         ))
         return f"library:{chosen}"
 
@@ -179,7 +196,8 @@ class RegimeLibraryLearner(BaseLearner):
     def report(self) -> dict:
         recalls = [e for e in self.events if e.chosen != "active"]
         return {
-            "drifts": len(self.events),
+            "drifts": sum(e.trigger == "drift" for e in self.events),
+            "checks": sum(e.trigger == "schedule" for e in self.events),
             "recalls": len(recalls),
             "library_size": len(self.library),
             "mean_gain_on_recall": (
