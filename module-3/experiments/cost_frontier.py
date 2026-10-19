@@ -138,7 +138,9 @@ def plot(table: pd.DataFrame, path: Path) -> None:
                    color=ONLINE if online else BATCH,
                    edgecolor=SURFACE, linewidth=2, zorder=4)
         label = r["arm"] + (f"  ↑ {r['rel_mae']:.3f}" if off_scale else "")
-        ax.annotate(label, (r["samples_touched"], y), xytext=(6, -3 if online else 4),
+        # M2 sits on the start of the frontier line; drop its label below it.
+        dy = -12 if r["arm"] == "M2" else (-3 if online else 4)
+        ax.annotate(label, (r["samples_touched"], y), xytext=(6, dy),
                     textcoords="offset points", fontsize=8, color=INK, zorder=5)
 
     ax.set_xscale("log")
@@ -160,8 +162,19 @@ def plot(table: pd.DataFrame, path: Path) -> None:
                Line2D([], [], marker="s", ls="", color=BATCH, markersize=8,
                       label="Retrain định kỳ B2[cửa sổ/tần suất]"),
                Line2D([], [], color=INK2, lw=1, alpha=0.55, label="Biên Pareto")]
-    ax.legend(handles=handles, loc="upper right", frameon=False, fontsize=8.5,
-              labelcolor=INK)
+    # The upper-right corner holds the off-scale rolling-window points, so the
+    # legend goes into the empty band between the baseline and the cluster.
+    ax.legend(handles=handles, loc="center right", bbox_to_anchor=(1.0, 0.62),
+              frameon=False, fontsize=8.5, labelcolor=INK)
+
+    # Without this the frontier line reads as "batch is more accurate". It is
+    # not, by any test run here, and the figure must say so on its face.
+    batch_best = table[table["family"] == "batch"]["p_fwer_vs_M2"].min()
+    ax.text(0.99, 0.035,
+            "Không cấu hình B2 nào chính xác hơn M2 có ý nghĩa "
+            f"(Romano–Wolf, p_fwer ≥ {batch_best:.2f})",
+            transform=ax.transAxes, ha="right", va="bottom", fontsize=8.5,
+            color=INK2)
     fig.tight_layout()
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, facecolor=SURFACE)
