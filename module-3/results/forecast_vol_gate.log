@@ -1,0 +1,20 @@
+  vang       n= 4469  cong A (RV qua khu) R2oos +0.426% CW 0.0397 | cong B (vol DU BAO) R2oos +0.366% CW 0.0632 | trung 88%
+  bac        n= 4469  cong A (RV qua khu) R2oos +0.331% CW 0.0522 | cong B (vol DU BAO) R2oos +0.348% CW 0.0550 | trung 86%
+  bach kim   n= 4469  cong A (RV qua khu) R2oos +0.271% CW 0.0174 | cong B (vol DU BAO) R2oos +0.140% CW 0.0777 | trung 83%
+  palladium  n= 4469  cong A (RV qua khu) R2oos +0.560% CW 0.0305 | cong B (vol DU BAO) R2oos +0.467% CW 0.0584 | trung 82%
+  dong       n= 4469  cong A (RV qua khu) R2oos -0.496% CW 0.8520 | cong B (vol DU BAO) R2oos -0.641% CW 0.9387 | trung 88%
+  S&P 500    n= 4469  cong A (RV qua khu) R2oos -0.551% CW 0.6134 | cong B (vol DU BAO) R2oos -0.526% CW 0.7064 | trung 86%
+
+================================================================================================
+  PHAN QUYET THEO TIEU CHI DA DANG KY
+================================================================================================
+  Cong B tot hon cong A ve R2oos: 1 / 4 kim loai quy (can >= 3)
+  Clark-West GOP 4 kim loai quy, cong B: t = 2.11, p = 0.0176  (can < 0.05)  [4469 ngay chung]
+  -> THAT BAI
+
+  Doi chung (khong thuoc gia thuyet):
+  asset   r2_A   r2_B  cw_p_B
+   dong -0.496 -0.641  0.9387
+S&P 500 -0.551 -0.526  0.7064
+
+Wrote -> results/forecast_vol_gate.csv
