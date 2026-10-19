@@ -106,6 +106,25 @@ B2-504       1.4232   p=0.000   47,628      365.0      504
 toàn bộ lịch sử, với **1/63** số mẫu phải tính, độ trễ xấu nhất nhỏ hơn 89 lần,
 và **không lưu dữ liệu**; còn retrain **cửa sổ trượt** thì quên và thua áp đảo.
 
+| 11 | Có B2 nào (3 cửa sổ × 3 tần suất) chính xác hơn M2? | Romano–Wolf p_fwer<0,05 | đăng ký `adeee22` 01:06:07 → `9357d38` | **KHÔNG** (p_fwer ≥ 0,63). Online nằm trên biên; B2 ngang ngửa rẻ nhất đắt gấp 13× M1a. Hình G3 |
+| 13 | "Online thắng retrain" trên task return có phải artefact cửa sổ 2 năm? | M1a thắng B2-exp/63 p<0,05 ở h=5 | đăng ký `f23356d` 01:13:26 → `ce2c094` | **ARTEFACT** (p=0,176). Chỉ B2 cửa sổ 2 năm thua. Đã sửa mục 8 file gửi thầy |
+
+---
+
+## Độ bền theo seed (vòng 12)
+
+Đăng ký `fbb5506` 01:11:08. M3 và POOL có thành phần ngẫu nhiên; mọi số trước đây là 1 seed.
+
+```
+               M1a (tat dinh)   M3 qua 5 seed            POOL qua 5 seed
+bien dong        0.9332        0.9367 x4, 0.9611 x1     0.9403 - 0.9442
+return h=1       0.9977        0.9977 x4, 1.0011 x1     0.9977 - 0.9989
+thang M1a:                       0/5 ca hai task          0/5 ca hai task
+```
+**BỀN:** không cải thiện M1a ở seed nào. Và M3 có **đuôi rủi ro**: ở 1/5 seed
+mỗi task, cửa kiểm thăng hạng một model tồi (biến động 0,9611; return 1,0011 —
+tệ hơn baseline). Cơ chế continual không bao giờ giúp, thỉnh thoảng gây hại.
+
 ---
 
 ## Những lỗi của chính tôi mà quy trình bắt được
@@ -122,6 +141,7 @@ và **không lưu dữ liệu**; còn retrain **cửa sổ trượt** thì quên
 | Nghi LIB thắng nhờ bỏ reset Polyak — sai, nhánh đối chứng bác bỏ | vòng 6b |
 | Kể câu chuyện "vàng gọi lại model 2011" như bằng chứng — nhân rộng đi ngược | vòng 8 |
 | "Online là lời giải cho quên" — sai, quên do cửa sổ cứng | vòng 9b |
+| "Kết luận vững duy nhất của task return" trong file gửi thầy — artefact cửa sổ 2 năm | vòng 13 |
 
 ---
 
@@ -140,5 +160,8 @@ python experiments/regime_library_replicate.py # vong 8
 python experiments/forgetting_mechanism.py     # vong 9
 python experiments/forgetting_window.py        # vong 9b
 python experiments/h2_volatility.py            # vong 10
+python experiments/cost_frontier.py            # vong 11 (+ hinh G3)
+python experiments/seed_robustness.py          # vong 12
+python experiments/h2_return.py                # vong 13
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.
