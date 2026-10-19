@@ -116,7 +116,10 @@ def build_learners(config, frame, feature_names, args, target_fn, scale_target, 
 
     calibrate = config.get("tasks", {}).get(args.task, {}).get("calibrate", False)
     if calibrate:
-        alpha = config["metrics"]["fading_alpha"]
+        # The calibration's own fading factor, tuned in round 19, separate from
+        # the reporting metric's fading_alpha so tuning one never moves the other.
+        alpha = config.get("tasks", {}).get(args.task, {}).get(
+            "calibration_alpha", config["metrics"]["fading_alpha"])
         for key in ("M1a", "M1b", "M2"):
             learners[key] = ShrinkageCalibrator(learners[key], alpha=alpha, name=key)
         print("  shrinkage calibration on for M1a/M1b/M2")
@@ -257,6 +260,9 @@ def main() -> None:
             config["learner"] = dict(config["learner"])
             config["learner"]["params"] = dict(config["learner"]["params"])
             config["learner"]["params"][args.learner] = dict(task_cfg["params"])
+        if "polyak" in task_cfg:
+            config["learner"] = dict(config["learner"])
+            config["learner"]["polyak"] = float(task_cfg["polyak"])
 
     args.learner = args.learner or config["learner"]["default"]
     horizon = args.horizon or task_cfg.get("horizon") or config["target"]["horizon"]
@@ -321,7 +327,10 @@ def main() -> None:
     if args.task == "volatility":
         # The auxiliary target is a log volatility ratio, not a price move:
         # a direction on it is meaningless and a dollar error is nonsense.
-        table1 = table1.drop(columns=["direction_pct", "mae_usd"], errors="ignore")
+        # mae_bps too: it exponentiates the target as a log-return, and on a log
+        # volatility ratio a bad forecast (B2) blows it up to billions.
+        table1 = table1.drop(columns=["direction_pct", "mae_usd", "mae_bps"],
+                             errors="ignore")
 
     baseline_errors = result.errors("B1")
     bootstrap_cfg = config["metrics"]["bootstrap"]

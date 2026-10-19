@@ -283,6 +283,14 @@ tasks:
     learner: sgd
     features: vol          # full 21 + 8 feature HAR/bat doi xung = 29
     calibrate: true        # co lai du bao theo cov(y,yhat)/var(yhat) hoc truc tuyen
+    # Vong 19 (2026-10-20): tinh chinh DONG THOI tren pretrain, chon ben (top 25%
+    # o ca 2005-07 lan 2008), danh gia 1 lan: 0.9284 -> 0.9233, p=0.0165.
+    # Truoc do Polyak dung chung 0.95 va alpha hieu chuan dung chung voi
+    # metrics.fading_alpha (0.995). Tach rieng de doi hieu chuan ma KHONG doi
+    # thuoc do bao cao. Giu duoc tren bac (p=0.07), khong giu tren bach kim /
+    # palladium -> day la tinh chinh cho VANG, khong phai cai tien chung.
+    polyak: 0.98
+    calibration_alpha: 0.99
     params:
       eta0: 0.001
       learning_rate: constant

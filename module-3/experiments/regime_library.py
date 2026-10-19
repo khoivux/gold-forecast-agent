@@ -80,6 +80,8 @@ def task_setup(task: str, config: dict):
     tcfg = cfg["tasks"][task]
     kind = tcfg["learner"]
     cfg["learner"]["params"][kind] = dict(tcfg.get("params", {}))
+    if "polyak" in tcfg:                       # per-task override (round 19)
+        cfg["learner"]["polyak"] = float(tcfg["polyak"])
     if tcfg.get("features") == "vol":
         names = cfg["features"]["full_set"] + list(VOLATILITY_FEATURES)
     else:

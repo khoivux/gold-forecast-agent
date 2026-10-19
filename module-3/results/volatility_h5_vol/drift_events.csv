@@ -152,6 +152,6 @@ timestamp,config,detector,level,action
 2026-04-21,M1a,adwin,drift,reset_calibration+reset_polyak_average
 2026-04-21,POOL,adwin,drift,reset_weakest:passive_aggressive
 2026-04-22,M1b,adwin,drift,reset_calibration+reset_polyak_average
-2026-04-22,M2,adwin,drift,reset_calibration+reset_polyak_average
+2026-06-02,M2,feature_ks,warning,
 2026-06-02,M3,feature_ks,warning,
 2026-07-23,M3,adwin,drift,candidate_2_shadow
