@@ -1,0 +1,50 @@
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.29724
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+====================================================================================
+  bien dong h=5
+====================================================================================
+  STATIC  RelMAE 0.9309
+  M2-raw  RelMAE 0.9320   vs STATIC p=0.8913 te hon
+  M2      RelMAE 0.9284   vs STATIC p=0.7283 tot hon
+  RelMAE theo nam:  2009:0.881/0.892  2012:0.901/0.905  2015:0.932/0.960  2018:0.921/0.887  2021:0.918/0.864  2024:1.018/1.089   (STATIC/M2-raw)
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1480 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 0.03847
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+====================================================================================
+  return h=1
+====================================================================================
+  STATIC  RelMAE 1.0005
+  M2-raw  RelMAE 0.9975   vs STATIC p=0.0282 tot hon
+  M2      RelMAE 0.9975   vs STATIC p=0.0282 tot hon
+  RelMAE theo nam:  2009:0.994/0.992  2012:1.004/1.004  2015:1.030/1.007  2018:1.016/1.006  2021:0.999/0.999  2024:0.989/0.996   (STATIC/M2-raw)
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1476 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 0.03847
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+====================================================================================
+  return h=5
+====================================================================================
+  STATIC  RelMAE 1.0046
+  M2-raw  RelMAE 0.9972   vs STATIC p=0.0184 tot hon
+  M2      RelMAE 0.9972   vs STATIC p=0.0184 tot hon
+  RelMAE theo nam:  2009:0.976/0.977  2012:1.052/1.051  2015:1.094/1.063  2018:1.045/1.008  2021:1.013/0.998  2024:0.970/0.975   (STATIC/M2-raw)
+
+====================================================================================
+  PHAN QUYET (PRIMARY: bien dong, M2-raw vs STATIC)
+====================================================================================
+  M2-raw - STATIC mean diff +0.00045, p=0.8913  -> THAT BAI
+
+Wrote -> results/offline_vs_online.csv

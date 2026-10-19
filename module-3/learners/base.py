@@ -270,3 +270,32 @@ class IgnoreDrift(BaseLearner):
 
     def on_drift(self) -> str:
         return "ignored"
+
+
+class Frozen(BaseLearner):
+    """A learner that never learns after construction — the offline model.
+
+    The comparison this thesis's title implies is "a model trained once,
+    offline, then deployed" against "the same model that keeps learning
+    online". Every configuration in the project so far either learns online
+    (M1a, M2, M3) or retrains on a schedule (B2); none stands still. Wrapping a
+    seeded learner in this class gives the train-once model, identical to the
+    online one in every way except that ``learn`` does nothing.
+    """
+
+    def __init__(self, inner: BaseLearner, name: str | None = None):
+        super().__init__(name or f"FROZEN({inner.name})")
+        self.inner = inner
+
+    def predict(self, x: np.ndarray) -> float:
+        return self.inner.predict(x)
+
+    def learn(self, x: np.ndarray, y: float) -> None:
+        return None
+
+    def get_state(self):
+        getter = getattr(self.inner, "get_state", None)
+        return getter() if getter is not None else None
+
+    def on_drift(self) -> str:
+        return "frozen"
