@@ -77,8 +77,10 @@ def main() -> None:
     parser.add_argument("--horizon", type=int, default=5)
     parser.add_argument("--learner", default="logistic",
                         help="logistic | pa_classifier | arf_class | hat")
-    parser.add_argument("--features", choices=["core", "full", "vol"],
-                        default="core")
+    parser.add_argument(
+        "--features", choices=["core", "full", "vol", "m1", "core+m1"],
+        default="core",
+        help="m1 = chi lop thong tin moi tu module-1; core+m1 = ca hai")
     parser.add_argument("--calibrate", action="store_true",
                         help="wrap every model in online Platt scaling")
     args = parser.parse_args()
@@ -94,6 +96,8 @@ def main() -> None:
 
     if args.features == "vol":
         names = config["features"]["full_set"] + list(VOLATILITY_FEATURES)
+    elif args.features == "core+m1":
+        names = config["features"]["core_set"] + config["features"]["m1_set"]
     else:
         names = config["features"][f"{args.features}_set"]
 
@@ -248,7 +252,8 @@ def main() -> None:
     print(curve.round(4).to_string(index=False) if not curve.empty else "  (flat)")
 
     suffix = "_cal" if args.calibrate else ""
-    out = ROOT / "results" / f"direction_h{horizon}_{args.features}{suffix}"
+    tag = args.features.replace("+", "")
+    out = ROOT / "results" / f"direction_h{horizon}_{tag}{suffix}"
     out.mkdir(parents=True, exist_ok=True)
     table.to_csv(out / "table1_direction.csv")
     rw.to_csv(out / "table6_romano_wolf.csv")

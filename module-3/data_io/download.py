@@ -75,6 +75,9 @@ def _get(url: str, attempts: int = 3) -> bytes:
         raise RuntimeError(f"GET failed (urllib and curl): {url}") from error or last
 
 
+_GPR_CACHE = "data/raw/_gpr_daily.xls"
+
+
 def _clean(series: pd.Series, name: str) -> pd.Series:
     series = pd.to_numeric(series, errors="coerce").dropna()
     series.index = pd.DatetimeIndex(series.index).tz_localize(None).normalize()
@@ -88,6 +91,53 @@ def fetch_fred(series_id: str, name: str) -> pd.Series:
     raw = _get(FRED_CSV.format(series_id=series_id))
     frame = pd.read_csv(io.BytesIO(raw), parse_dates=[0], index_col=0)
     return _clean(frame.iloc[:, 0], name)
+
+
+GPR_DAILY_URL = "https://www.matteoiacoviello.com/gpr_files/data_gpr_daily_recent.xls"
+
+
+def fetch_gpr(column: str, name: str) -> pd.Series:
+    """One column of the daily Geopolitical Risk index (Caldara & Iacoviello 2022).
+
+    Taken from module-1, which already had this wired up — the only
+    alternative-data source in the team that is a single public file rather
+    than a metered API, and the one information class this project's features
+    were missing entirely. Everything here so far is price or macro: gold,
+    dollar, yields, equity, oil. GPR is built from newspaper text, so it is a
+    genuinely different channel rather than another transform of the same
+    prices, and gold is the asset the safe-haven story is about.
+
+    Daily coverage runs from 1985, which spans the whole evaluation period.
+    ``GPRD_THREAT`` and ``GPRD_ACT`` are reported separately because the paper
+    finds threats move asset prices more than realised acts do — an act is
+    usually already priced by the time it happens.
+
+    **A limitation that must be stated in the report:** this series is
+    *revised*. The authors rebuild history when the index is updated, so the
+    value in today's file is not the value an observer would have seen in 2018.
+    ``publication_lag_days`` handles release timing; it cannot handle revision.
+    Every other series in this project is point-in-time; this one is not, and a
+    result that depends on it carries that caveat.
+
+    The workbook is downloaded once and cached, so three configured columns
+    cost one request.
+    """
+    cache = Path(_GPR_CACHE)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    if not cache.exists():
+        cache.write_bytes(_get(GPR_DAILY_URL))
+
+    frame = pd.read_excel(cache)
+    lookup = {str(c).strip().upper(): c for c in frame.columns}
+    key = column.strip().upper()
+    if key not in lookup:
+        raise ValueError(f"column {column!r} not in GPR workbook: {list(frame.columns)}")
+
+    # DAY is an integer yyyymmdd.
+    index = pd.to_datetime(frame[lookup["DAY"]].astype("Int64").astype(str),
+                           format="%Y%m%d", errors="coerce")
+    out = pd.Series(frame[lookup[key]].to_numpy(), index=index)
+    return _clean(out.dropna(), name)
 
 
 def fetch_yfinance(ticker: str, name: str, start: str) -> pd.Series:
@@ -164,6 +214,8 @@ def download_all(
             data = fetch_yfinance(spec["ticker"], name, start)
         elif kind == "fred":
             data = fetch_fred(spec["series_id"], name)
+        elif kind == "gpr":
+            data = fetch_gpr(spec["column"], name)
         elif kind == "lbma":
             data = fetch_lbma(spec["url"], spec.get("value_index", 0), name)
         else:

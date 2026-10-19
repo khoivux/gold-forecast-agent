@@ -40,7 +40,7 @@ warnings.filterwarnings("ignore")
 from core.prequential import run_prequential                        # noqa: E402
 from data_io.align import load                                      # noqa: E402
 from features.online_features import (                              # noqa: E402
-    FlattenedWindowBuilder, OnlineFeatureBuilder, available_features,
+    M1_FEATURES, FlattenedWindowBuilder, OnlineFeatureBuilder, available_features,
 )
 from learners.base import ZeroForecast                              # noqa: E402
 from learners.online import build_schema, make_learner              # noqa: E402
@@ -54,6 +54,25 @@ FLAT_SERIES = ["gold", "dxy", "vix", "real_yield", "oil", "sp500",
 def designs(config, columns):
     yield "core", OnlineFeatureBuilder(config["features"]["core_set"])
     yield "full", OnlineFeatureBuilder(config["features"]["full_set"])
+    # The feature classes module-1 and module-2 carry and this project did not.
+    # "m1-only" isolates them so a gain cannot be credited to the core features
+    # it would otherwise be bundled with.
+    yield "core+m1", OnlineFeatureBuilder(
+        config["features"]["core_set"] + list(M1_FEATURES))
+    yield "m1-only", OnlineFeatureBuilder(list(M1_FEATURES))
+    # Rui ro dia chinh tri ve mat ly thuyet tac dong len BIEN DONG manh hon
+    # len huong: mot cu soc lam gia dao manh hon, nhung khong noi dao chieu nao.
+    from features.online_features import VOLATILITY_FEATURES
+    yield "vol+m1", OnlineFeatureBuilder(
+        config["features"]["full_set"] + list(VOLATILITY_FEATURES) + list(M1_FEATURES))
+    yield "vol+gpr", OnlineFeatureBuilder(
+        config["features"]["full_set"] + list(VOLATILITY_FEATURES)
+        + ["gpr_ratio_30", "gpr_diff_1", "gpr_diff_5", "gpr_threat_minus_act"])
+    yield "vol-base", OnlineFeatureBuilder(
+        config["features"]["full_set"] + list(VOLATILITY_FEATURES))
+    yield "core+gpr", OnlineFeatureBuilder(
+        config["features"]["core_set"]
+        + ["gpr_ratio_30", "gpr_diff_1", "gpr_diff_5", "gpr_threat_minus_act"])
     yield "extended", OnlineFeatureBuilder(available_features(columns))
     for lookback in (10, 20):
         yield f"flat-{lookback}", FlattenedWindowBuilder(FLAT_SERIES, lookback=lookback)
