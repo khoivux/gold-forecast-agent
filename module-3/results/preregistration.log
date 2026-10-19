@@ -1,0 +1,109 @@
+# Nhat ky dang ky truoc (pre-registration log)
+#
+# Vong 1-14: tieu chi duoc khoa bang commit git rieng truoc khi chay (xem
+# EXPERIMENTS.md, cot "dang ky"). Tu vong 15, theo yeu cau cua chu repo, khong
+# commit tung vong nua: tieu chi ghi vao file nay TRUOC khi chay, kem thoi gian
+# he thong, va toan bo duoc commit mot lan o cuoi. Bang chung nay YEU HON commit
+# (file sua duoc), nhung giu duoc thu tu thoi gian.
+
+=== VONG 15 -- ghi luc 2026-10-20 01:19:25 +0700 -- TRUOC khi viet script va chay ===
+Gia thuyet: hieu ung mua thu cua vang (Baur 2013, RIBAF 27(1):1-11; mau 1980-2010):
+  loi suat log theo thang o thang 9 va 11 cao hon cac thang con lai.
+Kiem tren 2011-01 .. 2026-09 (cac thang tron, NGOAI mau cua Baur). Bo thang
+10/2026 vi du lieu dung 15/10.
+CHI kiem gia thuyet cua Baur. KHONG kiem "hieu ung mua dong" cua Potrykus &
+Augustynowicz (2024) vi mau ho trung gan het voi mau nay -> khong con ngoai mau.
+PRIMARY: hoi quy r_m = a + b*autumn_m, sai so chuan HAC (lag 3), kiem mot phia b>0.
+  DAT neu p < 0.05.
+Power tinh truoc: 70% neu hieu ung that 2%/thang, 49% neu 1.5%, 29% neu 1%.
+PHU (bao cao, khong thuoc tieu chi): bo du bao nhan qua B0 + beta_hat*autumn
+  (beta uoc luong mo rong tu 2003) so voi B0, Clark-West va DM; va ket qua
+  trong mau 2003-2010 (trung mau Baur) de doi chieu.
+
+--- KET QUA VONG 15 (ghi 2026-10-20 01:20:34 +0700) ---
+NGOAI mau 2011-2026: b = -2.65%/thang, t = -2.82, p mot phia = 0.9976 -> KHONG NHAN RONG DUOC; hieu ung DAO NGUOC.
+Trong mau 2003-2010: b = +4.40%/thang, t = +3.38, p = 0.0004.
+Bo du bao theo Baur ngoai mau: R2oos vs B0 -7.08%, MAE te hon B0 p=0.018.
+
+=== VONG 16 -- ghi luc 2026-10-20 01:20:34 +0700 -- TRUOC khi viet script va chay ===
+Cau hoi: khi mot quy luat da hoc bi gay (hieu ung mua thu dao nguoc sau 2010),
+hoc online co HAN CHE THIET HAI khong? (Khong hoi tao tin hieu -- khong co.)
+Ba bo du bao loi suat thang, theo nhom thang (9,11) vs con lai, so voi B0:
+  STATIC   : trung binh theo nhom uoc luong tren 2003-2010, dong bang tu 2011
+  EXPANDING: trung binh theo nhom mo rong (= CAL cua vong 15)
+  FADING   : trung binh theo nhom mo dan, alpha = 0.97 moi thang (~33 thang),
+             KHONG tinh chinh -- chon truoc, khong thu gia tri khac.
+Danh gia 2011-01 .. 2026-09, MSE so voi B0 (Clark-West) va MAE (DM).
+PRIMARY: thiet hai cua FADING (MSE - MSE_B0) NHO HON thiet hai cua STATIC,
+  kiem bang DM tren loss binh phuong FADING vs STATIC, mot phia, p < 0.05.
+PHU: FADING co thang B0 khong (du doan: khong).
+
+--- KET QUA VONG 16 (ghi 2026-10-20 01:21:49 +0700) ---
+STATIC R2oos -27.28% (MAE te hon B0 p=0.0005); EXPANDING -7.08% (p=0.018); FADING -2.11% (~B0).
+FADING vs STATIC loss binh phuong p mot phia = 0.0011 -> DAT.
+
+=== VONG 17 -- ghi luc 2026-10-20 01:21:49 +0700 -- TRUOC khi viet script va chay ===
+Cau hoi: so voi mot model OFFLINE train MOT LAN tren 2003-2008 roi dong bang,
+hoc online mua duoc bao nhieu? (Phep so sanh ten de tai ham y, chua co trong bang.)
+Ba nhanh, cung khoi tao bang cung mot lan fit lo Huber tren cua so pretrain:
+  STATIC  : trong so do, khong bao gio cap nhat
+  M2-raw  : trong so do, hoc online tu 2009, KHONG hieu chuan
+  M2      : production (hoc online + hieu chuan)
+Task: bien dong h=5 (PRIMARY), return h=1 va h=5 (PHU). Vang, danh gia 2009 tro di.
+PRIMARY: tren bien dong, M2-raw thang STATIC voi DM p < 0.05.
+  (STATIC va M2-raw chi khac nhau o viec co hoc online hay khong.)
+PHU: cung so sanh tren return; va duong sai so mo dan theo thoi gian cua STATIC
+  vs M2-raw (STATIC co xuong cap dan khi xa 2008 khong).
+
+--- KET QUA VONG 17 (ghi 2026-10-20 01:24:12 +0700) ---
+PRIMARY bien dong: STATIC 0.9309 vs M2-raw 0.9320, p=0.89 -> THAT BAI (hoa; STATIC nhinh hon).
+PHU return: h=1 M2-raw 0.9975 vs STATIC 1.0005 p=0.028; h=5 0.9972 vs 1.0046 p=0.018 -> online thang.
+Dien giai: quan he bien dong ON DINH (model 2008 dung duoc 17 nam); quan he return TROI
+(model dong bang roi duoi baseline, online giu o baseline) -> loi ich online = han che thiet hai.
+
+=== VONG 18 -- ghi luc 2026-10-20 01:26:30 +0700 -- TRUOC khi viet script va chay ===
+Cau hoi (noi CL voi XAI): khi loi giai thich cua mo hinh bien dong thay doi giua
+cac che do thi truong, do DU LIEU thay doi hay do MO HINH doi trong so?
+Giai thich: dong gop chinh xac cua mo hinh tuyen tinh a_j(t) = w_j(t) * x_j(t),
+x da chuan hoa nhan qua trong prequential (moc = trung binh qua khu) -> day la
+gia tri Shapley chinh xac, khong xap xi. Gop |a_j| theo concept trong
+module-2/config/concepts.yaml (owner M3), chuan hoa thanh ty phan moi phien,
+trung binh theo 8 che do da dang ky -> ma tran concept x che do.
+Hai mo hinh, CUNG x: online M2-raw (w_t thay doi) va STATIC (w dong bang 2008).
+Ty phan khong phu thuoc he so hieu chuan lambda (lambda nhan deu moi feature).
+PRIMARY: tuong quan Pearson giua hai ma tran ty phan (lam phang).
+  >= 0.90 -> thay doi giai thich do DU LIEU (khop vong 17: quan he on dinh)
+  <  0.90 -> mo hinh doi y dong gop dang ke
+PHU (mo ta): concept troi nhat moi che do; hinh nhiet hai ma tran.
+
+--- KET QUA VONG 18 (ghi 2026-10-20 01:28:01 +0700) ---
+Tuong quan online vs dong bang = 0.996 -> DAT (giai thich doi do du lieu).
+NHUNG nghi artefact: Market Momentum (10 feature) chiem 40-55% giai thich mo hinh BIEN DONG.
+
+=== VONG 18b -- ghi luc 2026-10-20 01:28:01 +0700 -- TRUOC khi viet script va chay ===
+Nghi van: ty phan |w_j*x_j| gop theo concept bi lech ve concept NHIEU feature,
+vi tong tri tuyet doi cua nhieu dong gop nho, nhieu tang theo so phan tu.
+Kiem bang ABLATION: dua feature cua concept c ve moc (x_j = 0, tuc trung binh qua
+khu) va do MAE tang them (so voi B1). Do = do chinh xac phu thuoc vao concept.
+PRIMARY: concept dung DAU theo ty phan |attribution| (Market Momentum) co dung
+DAU theo ablation khong?
+  KHONG -> ty phan |attribution| gop theo concept la GAY HIEU NHAM; bao cho
+           nhom (module-2 gop SHAP theo concept cung bi).
+  CO    -> ty phan do dang tin.
+PHU: xep hang day du theo ca hai cach; ty phan chia cho so feature cua concept;
+  tuong quan hang Spearman giua hai cach xep.
+
+--- KET QUA VONG 18b (ghi 2026-10-20 01:30:40 +0700) ---
+Dung dau theo |attribution|: Market Momentum (49.0%); theo ablation: Volatility Persistence
+(RelMAE +0.169 khi bo, vs +0.021 cua Market Momentum) -> TY PHAN |attribution| GAY HIEU NHAM.
+Hau nghiem: Shapley NHOM (cong co dau trong concept roi moi lay |.|) khop ablation, Spearman 0.96 vs 0.86.
+Kiem code module-2: context_engine.py da dung cach DUNG (cong co dau). Loi la cua vong 18 (cua toi).
+
+=== VONG 18c -- ghi luc 2026-10-20 01:30:40 +0700 -- TRUOC khi chay lai ===
+Tinh lai vong 18 bang Shapley nhom (cong co dau trong concept, roi |.|). Tieu chi GIU NGUYEN:
+tuong quan hai ma tran concept x che do (online vs dong bang 2008) >= 0.90 -> do du lieu.
+
+--- KET QUA VONG 18c (ghi 2026-10-20 01:31:42 +0700) ---
+Shapley nhom: Volatility Persistence dan dau o CA 8 che do (32-41%).
+Tuong quan online vs dong bang = 0.975 -> DAT, giai thich doi chu yeu do du lieu.
+Chi tiet: online tang ty phan Safe-Haven (VIX) len 12% o R5-R6 (COVID) vs 5-6% o model dong bang.

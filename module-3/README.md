@@ -68,6 +68,27 @@ Kết luận đúng, theo kịch bản spec đã chuẩn bị cho trường hợ
 
 > *Online đạt độ chính xác ngang retrain theo lô trên **toàn bộ lịch sử** (không khác biệt có ý nghĩa) với chi phí nhỏ hơn 1–2 bậc và không lưu dữ liệu; và thắng áp đảo retrain **cửa sổ trượt**, vốn quên.*
 
+### Cập nhật 20/10 — vai trò thật của học online (vòng 14–17)
+
+| Vòng | Kết quả |
+|---|---|
+| 15 | Hiệu ứng mùa thu của vàng (Baur 2013, *RIBAF*) **đảo ngược** ngoài mẫu: tháng 9+11 từ +4,40%/tháng (2003–2010, t=3,38) thành **−2,65%** (2011–2026, t=−2,82). Một quy luật đã qua bình duyệt bị concept drift phá |
+| 16 | Cùng quy luật đó: model **đóng băng** R²oos **−27,3%**, model **online trí nhớ suy giảm** −2,1% (≈ baseline), p=0,0011. Online bỏ niềm tin vào quy luật sau ~3 năm |
+| 17 | Model train **một lần** năm 2008 rồi đóng băng: trên biến động **ngang** online suốt 17 năm (0,9309 vs 0,9320, p=0,89); trên return **rơi dưới baseline** còn online giữ ở baseline (p≈0,02) |
+| 14 | Tổ hợp online + batch toàn lịch sử (Complementary Learning Systems): **bằng** thành phần tốt hơn, thắng thành phần tệ hơn trên cả 4 kim loại quý — bảo hiểm, không vượt cả hai |
+
+> **Lợi ích đo được của học online ở bài toán này là *hạn chế thiệt hại khi concept drift*.** Nó không tạo ra tín hiệu. Nơi quan hệ trôi (lợi suất, quy luật mùa vụ), online đứng ở baseline trong khi model đóng băng rơi xuống dưới. Nơi quan hệ ổn định (biến động), model train năm 2008 chính xác ngang online — và thứ duy nhất làm hỏng là vứt bỏ dữ liệu.
+
+### Cập nhật 20/10 — XAI: giải thích mô hình biến động theo concept (vòng 18)
+
+Đóng góp `w_j·x_j` trên feature đã chuẩn hóa nhân quả là giá trị Shapley **chính xác** của mô hình tuyến tính. Gộp theo `concepts.yaml`:
+
+- **Volatility Persistence** (các thành phần HAR) dẫn đầu ở **cả 8 chế độ** (32–41%) — khớp ablation: bỏ nó thì RelMAE tăng 0,169, tệ hơn baseline.
+- Lời giải thích đổi giữa các chế độ **chủ yếu do dữ liệu**: tương quan bản đồ concept × chế độ giữa model online và model đóng băng 2008 là **0,975**. Ngoại lệ: trong COVID (R5–R6) model online tăng tỷ phần VIX lên 12% so với 5–6% của model đóng băng.
+- **Bẫy phương pháp đã bắt được:** cộng `|w_j·x_j|` từng feature rồi gộp theo concept làm concept nhiều feature phình lên — xếp Market Momentum (10 feature) đầu với 49%, trong khi ablation chỉ ra nó gần như không quan trọng. Phải **cộng có dấu trong concept rồi mới lấy trị tuyệt đối** (Shapley nhóm). `module-2/xai/context_engine.py` đã làm đúng cách này.
+
+Hình: `results/figures/explain_regimes.png`.
+
 ### Continual learning — đóng góp chính
 
 21 drift xác nhận, **trùng khớp sự kiện thật**: 17/09/2008 (Lehman sụp 15/09, trễ **2 ngày**), 10/2011 (đỉnh vàng 1.920, bắt đầu bear market), 04/2020 (COVID), 06/2006.

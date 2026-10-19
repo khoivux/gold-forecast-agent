@@ -3,7 +3,7 @@ CÂU HỎI GỬI THẦY — VỀ VIỆC CHỌN BASELINE VÀ Ý NGHĨA CỦA MÔ 
 Người hỏi: KhanhDQ (Member 3 — Online & Continual Learning)
 Đề tài: Ứng dụng Online Continual Learning và Explainable AI trong AI Agent
         dự đoán giá vàng
-Ngày: 20/10/2026 (cập nhật lần 3: thêm mục 3.3, câu 4; sửa mục 8)
+Ngày: 20/10/2026 (cập nhật lần 4: thêm mục 3.3, câu 4; sửa mục 8; thêm 9.5–9.6)
 ===============================================================================
 
 
@@ -379,6 +379,28 @@ commit git riêng có timestamp, để không tự hợp lý hóa kết quả sa
     tự gọi lại model tháng 4/2011 vào tháng 1/2026, lúc vàng lại lập đỉnh.
     → Nhưng chỉ có 1 lần gọi lại mỗi tài sản, và không lặp lại được trên tài
       sản mới. Em ghi nhận là một quan sát, chưa phải kết luận.
+
+(5) Một quy luật dự báo ĐÃ CÔNG BỐ trên chính giá vàng bị đảo ngược:
+    Baur (2013, Research in International Business and Finance) tìm thấy vàng
+    có lợi suất dương bất thường vào tháng 9 và tháng 11 (mẫu 1980-2010). Em
+    kiểm tra lại trên 2011-2026 — hoàn toàn ngoài mẫu của ông:
+        2003-2010 (trùng mẫu Baur):  tháng 9+11 hơn các tháng khác +4,40%/tháng
+        2011-2026 (ngoài mẫu):       tháng 9+11 KÉM các tháng khác  −2,65%/tháng
+    Ai làm theo phát hiện này từ 2011 thì dự báo tệ hơn cả trung bình lịch sử.
+    (Kết quả khớp với lần kiểm lại của Potrykus & Augustynowicz 2024.)
+    Em nghĩ đây là một ví dụ thật về concept drift, rất hợp để mở đầu đồ án.
+
+(6) Vai trò thật của học online trong bài toán của em: em so một mô hình train
+    MỘT LẦN trên 2003-2008 rồi đóng băng với cùng mô hình đó học online.
+      • Nhiệm vụ biến động: HÒA — mô hình 2008 dùng tốt suốt 17 năm, vì quan hệ
+        biến động ổn định.
+      • Nhiệm vụ lợi suất: mô hình đóng băng tụt XUỐNG DƯỚI baseline, mô hình
+        online giữ được ở mức baseline (p ≈ 0,02).
+      • Với quy luật mùa thu ở mục (5): mô hình đóng băng mất 27%, mô hình
+        online có trí nhớ suy giảm chỉ mất 2% (gần bằng baseline).
+    Nên em định phát biểu: học online KHÔNG tạo ra tín hiệu dự báo, nhưng nó
+    HẠN CHẾ THIỆT HẠI khi quy luật đã học bị thay đổi. Thầy thấy cách phát biểu
+    này có ổn cho đồ án không ạ?
 
 Em cảm ơn thầy ạ.
 

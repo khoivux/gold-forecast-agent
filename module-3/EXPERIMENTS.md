@@ -6,7 +6,10 @@ là bằng chứng không tự hợp lý hóa sau khi thấy kết quả.
 
 > **Trung thực về quy trình:** vòng 1–3 *không* có commit đăng ký riêng —
 > tiêu chí được viết trong docstring và commit cùng kết quả. Chúng là thăm dò.
-> Từ vòng 4 trở đi mới là đăng ký trước đúng nghĩa.
+> Vòng 4–14 đăng ký bằng commit riêng trước khi chạy. Từ vòng 15, theo yêu cầu
+> không commit từng vòng, tiêu chí được ghi vào `results/preregistration.log`
+> (có giờ hệ thống) trước khi viết script — bằng chứng yếu hơn commit vì file
+> sửa được, nhưng giữ được thứ tự.
 
 ---
 
@@ -19,7 +22,11 @@ lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ li�
 **Continual learning:** quên do **vứt dữ liệu cũ bằng cửa sổ cứng**, không do
 fit theo lô (vòng 9b). Gọi lại model chế độ cũ **không nhân rộng được** (vòng 8).
 **H2 phát biểu lại:** online **ngang** retrain-trên-toàn-bộ-lịch-sử về độ chính
-xác, với **1/63 chi phí** và không lưu dữ liệu; thắng áp đảo retrain cửa sổ trượt.
+xác, với chi phí nhỏ hơn 1–2 bậc và không lưu dữ liệu; thắng áp đảo retrain cửa sổ trượt.
+**Vai trò thật của học online (vòng 16–17):** *hạn chế thiệt hại khi concept drift*.
+Nơi quan hệ trôi (lợi suất, quy luật mùa vụ), online đứng ở baseline còn model
+đóng băng rơi xuống dưới. Nơi quan hệ ổn định (biến động), model train năm 2008
+chính xác ngang online suốt 17 năm.
 
 ---
 
@@ -109,6 +116,60 @@ và **không lưu dữ liệu**; còn retrain **cửa sổ trượt** thì quên
 | 11 | Có B2 nào (3 cửa sổ × 3 tần suất) chính xác hơn M2? | Romano–Wolf p_fwer<0,05 | đăng ký `adeee22` 01:06:07 → `9357d38` | **KHÔNG** (p_fwer ≥ 0,63). Online nằm trên biên; B2 ngang ngửa rẻ nhất đắt gấp 13× M1a. Hình G3 |
 | 13 | "Online thắng retrain" trên task return có phải artefact cửa sổ 2 năm? | M1a thắng B2-exp/63 p<0,05 ở h=5 | đăng ký `f23356d` 01:13:26 → `ce2c094` | **ARTEFACT** (p=0,176). Chỉ B2 cửa sổ 2 năm thua. Đã sửa mục 8 file gửi thầy |
 
+| 14 | Complementary Learning Systems: tổ hợp online (M2) + batch toàn lịch sử | CLS-avg thắng M2 p<0,05 trên vàng & MAE thấp hơn M2 ≥3/4 tài sản | đăng ký `c3abab1` 01:16:48 | **ĐẠT** — nhưng đọc kỹ: CLS **bằng** thành phần tốt hơn và thắng thành phần tệ hơn trên cả 4 tài sản; là bảo hiểm, không vượt cả hai |
+
+### Vòng 14 — tổ hợp là bảo hiểm, không phải phép màu
+```
+            thanh phan tot hon   CLS vs M2        CLS vs B2-exp
+vang        B2-exp               thang p=0.012    ~ (p=0.67)
+bac         B2-exp               thang p=0.0008   ~ (p=0.96)
+bach kim    M2                   ~ (p=0.96)       thang p=0.000
+palladium   M2                   ~ (p=0.17)       thang p=0.010
+```
+Sai số hai thành phần tương quan 0,977 — lợi ích không đến từ giảm phương sai mà
+từ việc không phải đoán trước bên nào tốt hơn trên tài sản nào.
+
+---
+
+## Hiệu ứng mùa thu và giá trị của học online (vòng 15–17)
+
+Đăng ký: `results/preregistration.log`.
+
+| # | Giả thuyết | Phán quyết |
+|---|---|---|
+| 15 | Hiệu ứng mùa thu của vàng (Baur 2013, *RIBAF*; mẫu 1980–2010) nhân rộng được 2011–2026 | **KHÔNG — ĐẢO NGƯỢC.** Trong mẫu 2003–2010 b=+4,40%/tháng (t=3,38); ngoài mẫu b=**−2,65%** (t=−2,82). Dự báo theo Baur tệ hơn B0 có ý nghĩa. Khớp Potrykus & Augustynowicz (2024) |
+| 16 | Học online hạn chế thiệt hại khi quy luật đã học bị gãy | **ĐẠT** — FADING −2,1% vs STATIC −27,3% (p=0,0011). Online bỏ niềm tin vào phần bù mùa thu sau ~3 năm |
+| 17 | Online thắng model offline train-một-lần (2008, đóng băng) | **Chính: THẤT BẠI** trên biến động (0,9320 vs 0,9309, p=0,89). **Phụ:** trên return online thắng (p≈0,02) vì model đóng băng rơi dưới baseline |
+
+```
+vong 16 -- "phan bu mua thu" ma moi model tin, %/thang
+         STATIC    EXPANDING   FADING
+2011     +3.57      +3.06      +2.57
+2014     +4.22      +1.87      -1.53
+2020     +4.30      +0.13      -3.02
+```
+
+---
+
+## XAI — giải thích mô hình biến động theo concept (vòng 18)
+
+Đăng ký: `results/preregistration.log`. Đóng góp của mô hình tuyến tính `w_j·x_j`
+trên feature đã chuẩn hóa nhân quả là giá trị Shapley chính xác; gộp theo
+`module-2/config/concepts.yaml` (đã bổ sung 8 feature HAR/semivol còn thiếu).
+
+| # | Câu hỏi | Phán quyết |
+|---|---|---|
+| 18 | Giải thích đổi giữa các chế độ là do dữ liệu hay do model đổi ý? | Tương quan online vs đóng băng 0,996 — **nhưng phương pháp gộp sai**, xem 18b |
+| 18b | Tỷ phần `Σ\|w_j·x_j\|` theo concept có đáng tin? (kiểm bằng ablation) | **KHÔNG.** Xếp Market Momentum (10 feature) đầu với 49%; ablation cho Volatility Persistence đầu (+0,169 RelMAE khi bỏ, so với +0,021). Cộng **có dấu** trong concept rồi mới `\|·\|` (Shapley nhóm) khớp ablation, Spearman 0,96 vs 0,86. Code của **module-2 đã làm đúng**; lỗi là của vòng 18 |
+| 18c | Tính lại 18 bằng Shapley nhóm | **ĐẠT** — tương quan 0,975: giải thích đổi chủ yếu do **dữ liệu**. Volatility Persistence dẫn đầu cả 8 chế độ |
+
+```
+Safe-Haven Demand (VIX)     R4      R5 COVID   R6
+model online               7.5%     12.2%     12.1%     <- phan "model doi y"
+model dong bang 2008       4.2%      5.5%      6.1%
+```
+Hình: `results/figures/explain_regimes.png`.
+
 ---
 
 ## Độ bền theo seed (vòng 12)
@@ -142,6 +203,10 @@ tệ hơn baseline). Cơ chế continual không bao giờ giúp, thỉnh thoản
 | Kể câu chuyện "vàng gọi lại model 2011" như bằng chứng — nhân rộng đi ngược | vòng 8 |
 | "Online là lời giải cho quên" — sai, quên do cửa sổ cứng | vòng 9b |
 | "Kết luận vững duy nhất của task return" trong file gửi thầy — artefact cửa sổ 2 năm | vòng 13 |
+| Đọc nhanh vòng 14 là "CLS thắng" — thực ra bằng thành phần tốt hơn | vòng 14 |
+| Gộp đóng góp theo concept bằng `Σ\|·\|` — đưa concept nhiều feature lên đầu | vòng 18b |
+| 8 feature HAR/semivol chưa có concept (vi phạm `AGENTS.md` từ phiên trước) | vòng 18 |
+| Nghi module-2 dính lỗi gộp — kiểm code thì họ làm đúng | vòng 18b |
 
 ---
 
@@ -163,5 +228,11 @@ python experiments/h2_volatility.py            # vong 10
 python experiments/cost_frontier.py            # vong 11 (+ hinh G3)
 python experiments/seed_robustness.py          # vong 12
 python experiments/h2_return.py                # vong 13
+python experiments/complementary.py            # vong 14
+python experiments/autumn_effect.py            # vong 15
+python experiments/drift_damage.py             # vong 16
+python experiments/offline_vs_online.py        # vong 17
+python experiments/explain_regimes.py          # vong 18 / 18c (+ hinh)
+python experiments/explain_ablation.py         # vong 18b
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.

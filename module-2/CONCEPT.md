@@ -112,6 +112,11 @@ tàn dư, cần sửa.
 | Continual (M3) vs online thuần (M1a) | Forgetting chênh −0,0028, p=0,684 | Không giảm quên đo được |
 | Kho model theo chế độ (gọi lại khi drift) | Giúp 2 lần (vàng, bạc), **hại** ở lần nhân rộng duy nhất (đậu tương p=0,0013) | Không nhân rộng được |
 
+| Online vs model **train một lần** năm 2008 (đóng băng) | Biến động: hòa (p=0,89). Return: online thắng p≈0,02 | **Online hạn chế thiệt hại khi quan hệ trôi** |
+| Quy luật mùa thu của vàng (Baur 2013) | Đảo ngược ngoài mẫu; online chặn thiệt hại −2% vs đóng băng −27% | Concept drift ngoài đời thực |
+
+| XAI mô hình biến động theo concept | Volatility Persistence dẫn đầu cả 8 chế độ; giải thích đổi do dữ liệu (tương quan 0,975) | Lưu ý: gộp SHAP **có dấu** trong concept, không `Σ\|SHAP\|` |
+
 **Cơ chế quên (vòng 9b):** quên do **vứt dữ liệu cũ bằng cửa sổ cứng**, không do
 fit theo lô — B2 mở rộng gần như không quên (Forgetting 0,0045), online bước hằng
 số quên vừa phải (0,0686) vì trí nhớ suy giảm theo hàm mũ.
@@ -352,4 +357,7 @@ M3 (nếu có) ─────────────────────�
 | 2026-10-20 | M3 | Vòng 9–9b: quên do cửa sổ cứng vứt dữ liệu, không do fit theo lô |
 | 2026-10-20 | M3 | Vòng 10: H2 phát biểu lại — online ngang batch toàn lịch sử, rẻ hơn 63 lần |
 | 2026-10-20 | M3 | Thêm `module-3/EXPERIMENTS.md` — sổ thí nghiệm có commit đăng ký trước |
+| 2026-10-20 | M3 | Vòng 14–17: tổ hợp CLS, hiệu ứng mùa thu đảo ngược, online vs offline đóng băng |
+| 2026-10-20 | M3 | Thêm 2 concept `(M3 daily)`: Volatility Persistence, Downside Risk (8 feature HAR/semivol trước đó chưa có concept) |
+| 2026-10-20 | M3 | Vòng 18: XAI theo concept cho mô hình biến động; ghi nhận phải gộp SHAP **có dấu** trong concept (context_engine.py đã đúng) |
 | | | *(Thêm dòng mới khi có thay đổi)* |
