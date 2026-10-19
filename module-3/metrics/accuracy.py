@@ -1,0 +1,177 @@
+"""Accuracy metrics — group A of the spec, plus the headline RelMAE.
+
+One rule governs this file: **every metric is computed on the raw log-return**,
+whatever scale the learner trained on, and **the loss used to measure is MAE**,
+whatever loss the learner optimised. That is what makes the five configurations
+comparable at all.
+
+Why RelMAE and not MASE
+-----------------------
+MASE (Hyndman & Koehler, 2006) divides by the naive error measured *in sample*,
+a constant taken from the training period. Three things break here:
+
+* the pretrain window contains the 2008 crisis, so its naive error is far larger
+  than the evaluation period's — a model that merely matches the baseline scores
+  about 0.67 and looks 33% better than it is;
+* a fixed denominator makes per-regime columns incomparable, since each regime
+  has its own volatility;
+* computing it over the whole series reaches outside the evaluation window.
+
+RelMAE puts the baseline error in the denominator over the *same* sessions in
+the *same* order. MASE exists to compare across series with different units;
+this project is one series and several models, which is a different question.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+BASELINE_FREE = ("direction_pct",)  # metrics the baseline cannot have
+
+
+def mae(errors: pd.Series) -> float:
+    return float(np.mean(np.abs(errors)))
+
+
+def rmse(errors: pd.Series) -> float:
+    return float(np.sqrt(np.mean(np.square(errors))))
+
+
+def rel_mae(errors: pd.Series, baseline_errors: pd.Series) -> float:
+    """MAE(model) / MAE(baseline), both on the same sessions, same order."""
+    denominator = mae(baseline_errors)
+    if denominator <= 0:
+        return float("nan")
+    return mae(errors) / denominator
+
+
+def theil_u2(errors: pd.Series, baseline_errors: pd.Series) -> float:
+    denominator = rmse(baseline_errors)
+    if denominator <= 0:
+        return float("nan")
+    return rmse(errors) / denominator
+
+
+def direction_accuracy(y_true: pd.Series, y_pred: pd.Series) -> float:
+    """Percent of sessions with the right sign.
+
+    Sessions where ``y_true == 0`` are dropped from the denominator: there is no
+    direction to get right. The baseline predicts exactly 0 every session, so it
+    has no direction at all — its cell is reported as "-" and the reference
+    point is 50% (a coin flip), not the baseline.
+
+    This doubles as a leakage alarm. Above ~57% on daily gold returns, stop and
+    look for a bug before celebrating.
+    """
+    mask = y_true != 0
+    if mask.sum() == 0:
+        return float("nan")
+    hit = np.sign(y_pred[mask]) == np.sign(y_true[mask])
+    return 100.0 * float(np.mean(hit))
+
+
+def direction_base_rate(y_true: pd.Series) -> float:
+    """Score of the trivial rule "always predict the majority sign".
+
+    Without this column a directional accuracy is unreadable. In a rising
+    market "always up" scores well above 50%, so a model at 63% can be *worse*
+    than doing nothing while looking impressive — which is exactly what
+    happened here: on the S&P 500 at h=10 the model reached 63.06% against a
+    base rate of 63.73%.
+
+    Cheung & Kwon (arXiv:2607.12248) document the same failure in equities.
+    Report ``direction_pct - direction_base_rate`` as the skill; the raw
+    percentage on its own means nothing.
+    """
+    mask = y_true != 0
+    if mask.sum() == 0:
+        return float("nan")
+    share_up = float(np.mean(y_true[mask] > 0))
+    return 100.0 * max(share_up, 1.0 - share_up)
+
+
+def mae_usd(y_true: pd.Series, y_pred: pd.Series, price: pd.Series) -> float:
+    """Mean absolute error in dollars per ounce.
+
+    ``P_t * exp(y_hat)`` is the implied forecast price; the realised price is
+    ``P_t * exp(y_true)``. Always print the baseline's value next to it — on its
+    own the number says more about where gold is trading than about the model.
+    """
+    predicted = price * np.exp(y_pred)
+    realised = price * np.exp(y_true)
+    return float(np.mean(np.abs(predicted - realised)))
+
+
+def summarise(
+    predictions: pd.DataFrame, baseline: str = "B1", config_names: list[str] | None = None
+) -> pd.DataFrame:
+    """Table 1 of the report, minus the confidence interval and the DM p-value."""
+    reserved = {"y_true", "price"}
+    names = config_names or [c for c in predictions.columns if c not in reserved]
+    y_true = predictions["y_true"]
+    price = predictions.get("price")
+    baseline_errors = y_true - predictions[baseline]
+
+    rows = []
+    for name in names:
+        errors = y_true - predictions[name]
+        row = {
+            "config": name,
+            "rel_mae": rel_mae(errors, baseline_errors),
+            "mae_pct": 100.0 * mae(errors),
+            "theil_u2": theil_u2(errors, baseline_errors),
+            "direction_pct": (
+                float("nan") if name == baseline
+                else direction_accuracy(y_true, predictions[name])
+            ),
+            # Raw directional accuracy is meaningless without the base rate;
+            # see direction_base_rate.
+            "direction_base": direction_base_rate(y_true),
+            "direction_skill": (
+                float("nan") if name == baseline
+                else direction_accuracy(y_true, predictions[name])
+                - direction_base_rate(y_true)
+            ),
+        }
+        if price is not None:
+            row["mae_usd"] = mae_usd(y_true, predictions[name], price)
+        rows.append(row)
+
+    return pd.DataFrame(rows).set_index("config")
+
+
+def rel_mae_by_regime(
+    predictions: pd.DataFrame, regimes: list[dict], baseline: str = "B1"
+) -> pd.DataFrame:
+    """Table 4 — RelMAE inside each market regime.
+
+    The denominator is recomputed **within each regime**. With a shared
+    denominator the columns would track how volatile each period was rather than
+    how the model did.
+    """
+    reserved = {"y_true", "price"}
+    names = [c for c in predictions.columns if c not in reserved]
+    index = predictions.index
+
+    rows = {}
+    counts = {}
+    for regime in regimes:
+        start = pd.Timestamp(regime["start"])
+        end = pd.Timestamp(regime["end"]) if regime["end"] else index.max()
+        mask = (index >= start) & (index <= end)
+        label = f"R{regime['id']}"
+        counts[label] = int(mask.sum())
+        if mask.sum() == 0:
+            rows[label] = {name: float("nan") for name in names}
+            continue
+
+        window = predictions.loc[mask]
+        base_err = window["y_true"] - window[baseline]
+        rows[label] = {
+            name: rel_mae(window["y_true"] - window[name], base_err) for name in names
+        }
+
+    table = pd.DataFrame(rows)
+    table.loc["n_sessions"] = pd.Series(counts)
+    return table

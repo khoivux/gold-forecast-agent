@@ -1,0 +1,224 @@
+# Module 3 — Online + Continual Learning
+
+Phần Member 3 của đề tài: learner online, phát hiện drift, và so sánh online learning với retrain định kỳ trên dữ liệu giá vàng theo ngày.
+
+Đặc tả gốc: [`docs/Report - KhanhDQ/README.md`](../docs/Report%20-%20KhanhDQ/README.md) (bản chốt 2026-10-16).
+Mọi quyết định trong tài liệu đó đã được chốt; code ở đây bám theo nó, và các hằng số nằm trong [`config/online_config.yaml`](config/online_config.yaml) chứ không hardcode.
+
+---
+
+## Chạy
+
+```bash
+pip install -r requirements.txt     # CẦN JDK 11+ và JAVA_HOME cho CapyMOA
+python build_dataset.py             # tải + căn dữ liệu, chạy một lần
+python experiments/run_experiment.py                  # nhiệm vụ chính: log-return, h=1
+python experiments/run_experiment.py --task volatility  # nhiệm vụ phụ: biến động
+python -m pytest tests/ -q          # 13 test chống rò rỉ
+```
+
+Tinh chỉnh tham số (chỉ chạy trên cửa sổ pretrain, không bao giờ chạm đoạn đánh giá):
+
+```bash
+python experiments/tune_pretrain.py --learner passive_aggressive
+python experiments/tune_pretrain.py --task volatility --learner sgd --features full
+```
+
+---
+
+## Kết quả hiện tại
+
+Dữ liệu **5.975 phiên, 2003-01-03 → 2026-10-15**, 9 chuỗi. Đoạn đánh giá 2009 → nay, **4.473 phiên**.
+
+### Bảng 1 — cả hai nhiệm vụ
+
+| Cấu hình | Return h=1 | Biến động h=5 | Lần chạm mẫu |
+|---|---|---|---|
+| B1 persistence | 1,0000 | 1,0000 | 0 |
+| B2 retrain quý, cửa sổ 2 năm | 1,0050 | 1,4232 | 10× |
+| B2 retrain quý, cửa sổ 8 năm | 1,0014 | 0,9315 | ~42× |
+| M1a online + burn-in | 0,9977 | 0,9332 | 1,3× |
+| M1b online, khởi động trắng | 0,9977 | 0,9426 | 1,0× |
+| **M2 pretrain + online** | **0,9975** | **0,9284** | **1,0×** |
+| M3 continual learning | 0,9977 | 0,9367 | 1,0× |
+| POOL 3 chuyên gia | 0,9978 | 0,9425 | 4,0× |
+
+**M2 là phương án tốt nhất** trên cả hai nhiệm vụ, đồng thời rẻ nhất, và đạt năng lực nhanh nhất (2 phiên so với M1a 4, M1b 46).
+
+Nhưng M2 và M1a **thực chất hoà** (DM p = 0,787 và 0,171), và trên nhiệm vụ return **không cấu hình nào thắng baseline có ý nghĩa** (KTC của M2 là [0,9940 – 1,0012], DM p = 0,198). Thắng lợi chắc chắn duy nhất là nhiệm vụ biến động: M2 0,9284, KTC [0,9026 – 0,9559], p < 0,0001.
+
+### ⚠️ Sửa lại H2 — phát hiện từ quét độ dài cửa sổ
+
+Cửa sổ retrain của B2 cực nhạy: trên nhiệm vụ biến động, 1 năm cho 1,7364 còn 8 năm cho 0,9412. Chạy lại toàn bộ với cửa sổ 8 năm:
+
+| | B2 (2 năm, đã đăng ký trước) | B2 (8 năm) | M1a | DM p |
+|---|---|---|---|---|
+| Return | 1,0050 | 1,0014 | 0,9977 | **0,0008** ✅ H2 giữ |
+| Biến động | 1,4232 | **0,9315** | 0,9332 | **0,8592** ❌ H2 đổ |
+
+Kết luận "online thắng retrain định kỳ có ý nghĩa thống kê" trên nhiệm vụ biến động **là sản phẩm của việc B2 bị cho cửa sổ quá ngắn**. Báo cáo phải trình cả hai cấu hình: 504 phiên là giá trị đã đăng ký trước (bảng chính), 2016 phiên là phân tích độ nhạy. Đổi mặc định sang 2016 sau khi đã xem kết quả chính là chọn hậu nghiệm — đúng cái quy tắc L10 cấm.
+
+Kết luận đúng, theo kịch bản spec đã chuẩn bị cho trường hợp H2 trượt:
+
+> *Online learning cho độ chính xác tương đương retrain định kỳ trên nhiệm vụ biến động và tốt hơn có ý nghĩa trên nhiệm vụ return, với chi phí tính toán thấp hơn ~40 lần và không cần lưu trữ dữ liệu lịch sử.*
+
+### Continual learning — đóng góp chính
+
+21 drift xác nhận, **trùng khớp sự kiện thật**: 17/09/2008 (Lehman sụp 15/09, trễ **2 ngày**), 10/2011 (đỉnh vàng 1.920, bắt đầu bear market), 04/2020 (COVID), 06/2006.
+
+Cửa kiểm hai điều kiện bắt được catastrophic forgetting đang xảy ra:
+
+| Bước | Phán quyết | MAE dữ liệu mới | MAE tập thi regime cũ |
+|---|---|---|---|
+| 2099 | **từ chối: quên** | tốt hơn 8,4% | **tệ hơn 12,7%** |
+| 4627 | **từ chối: quên** | tốt hơn 3,9% | **tệ hơn 16,6%** |
+| 5811 | promote | tốt hơn 8,4% | chỉ tệ 1,1% |
+
+Ablation chứng minh từng thành phần kiếm được chỗ đứng:
+
+| Cấu hình | RelMAE |
+|---|---|
+| Đầy đủ (replay 200 + cửa kiểm) | **0,9371** |
+| Bỏ cửa kiểm quên | 0,9673 |
+| Bỏ replay, giữ cửa kiểm | 0,9369 |
+| **Bỏ cả hai** | **1,0221** ← tệ hơn baseline |
+
+Replay và cửa kiểm là hai cơ chế **thay thế nhau**: có một trong hai thì an toàn, không có cái nào thì sụp.
+
+### Đã loại dứt điểm, có số liệu
+
+| Đã thử | Kết quả |
+|---|---|
+| Deep learning (MLP/GRU/LSTM, 5 seed) | Thua tuyến tính cả hai nhiệm vụ. TBPTT 1/5/20 không khác nhau — bộ nhớ hồi quy không đóng góp |
+| Model cây (FIMTDD, ARF, ORTO, Shrubs, GBR) | 1,08 – 2,51, tệ hơn hẳn |
+| Trải phẳng cửa sổ 20 ngày × 9 chuỗi (180 cột) | Thiết kế **tệ nhất**: 1,0403 / 0,9970 |
+| Thêm 5 chuỗi (dầu, S&P, bạc, DGS10, breakeven) | Xấu đi: 1,0170 / 0,9659 |
+| Pretrain dài hơn 6 năm | Phẳng sau 4 năm, 10 năm hơi xấu đi |
+| Đổi loss Huber → squared | Không tác dụng (δ=1,5 chưa từng kích hoạt) |
+| SOKNL (thắng trên pretrain) | Thua trên eval: 1,0006 |
+| **Hiệu chỉnh co (giữ lại)** | M2 biến động 0,9335 → **0,9284** |
+
+## Dữ liệu
+
+Cùng nguồn với module-1 để hai module không bất đồng về "giá vàng là giá nào".
+
+| Chuỗi | Nguồn | Mã | Publication lag |
+|---|---|---|---|
+| Vàng | yfinance | `GC=F` | 0 |
+| DXY | yfinance | `DX-Y.NYB` | 1 ngày |
+| VIX | yfinance | `^VIX` | 1 ngày |
+| Lãi suất thực 10Y | FRED (CSV, không cần API key) | `DFII10` | 1 ngày |
+
+**Về publication lag:** hợp đồng vàng COMEX chốt lúc 13:30 ET, trước khi VIX đóng cửa (16:15 ET) và trước khi FRED công bố lợi suất. Dùng giá trị ngày `t` của các chuỗi đó để dự đoán return từ `t` sang `t+1` là rò rỉ. Lùi một ngày mất một ngày thông tin và làm pipeline an toàn với mọi cách neo thời điểm.
+
+**Căn lịch:** lịch giao dịch của vàng là lịch chuẩn; các chuỗi khác `ffill`. Inner join sẽ mất ~9% số phiên vì LBMA/ICE nghỉ theo lịch Anh còn FRED theo lịch Mỹ. **Không bao giờ interpolate** — nội suy lấy trung bình trước-sau tức là kéo số liệu ngày mai về hôm nay.
+
+**LBMA PM fix** (đấu giá 15:00 London) có dấu thời gian tốt hơn futures close và lịch sử từ 1968. Hàm `data_io.download.fetch_lbma` vẫn còn để tham khảo, nhưng từ 10/2026 endpoint trả 403 cho client không phải trình duyệt nên không nối vào pipeline.
+
+---
+
+## Cấu trúc
+
+```
+module-3/
+├── config/online_config.yaml   # MỌI hằng số: mốc chia, 8 chế độ, α, ngưỡng, tham số model
+├── build_dataset.py            # tải + căn dữ liệu -> data/processed/gold_daily.csv
+├── data_io/
+│   ├── download.py             # yfinance + FRED (+ LBMA để tham khảo), có retry/cache
+│   └── align.py                # lịch vàng làm chuẩn, ffill, áp publication lag
+├── features/online_features.py # bộ tạo feature CÓ TRẠNG THÁI (deque) — tạo trong vòng lặp
+├── core/
+│   ├── normalizer.py           # Welford running stats + fading mean
+│   ├── delay_queue.py          # hàng đợi trễ h — chốt chặn chống rò rỉ
+│   ├── prequential.py          # vòng lặp chính, 5 cấu hình một lượt
+│   └── pretrain.py             # fit batch cho M2
+├── learners/
+│   ├── base.py                 # interface + B1 (ZeroForecast)
+│   ├── online.py               # CapyMOA + Polyak averaging + seed trọng số M2
+│   └── periodic.py             # B2 retrain định kỳ
+├── metrics/
+│   ├── accuracy.py             # RelMAE, MAE%, MAE USD, đúng hướng, Theil U, theo chế độ
+│   ├── fading.py               # L̃t, Q_t^α, thời gian đạt năng lực
+│   ├── inference.py            # block bootstrap KTC + Diebold–Mariano
+│   ├── drift_response.py       # thời gian phục hồi, độ sụt tối đa
+│   └── cost.py                 # D1/D2/D3 + đồ thị lão hoá B2
+├── plots/curves.py             # G1, G2, G3
+├── experiments/
+│   ├── run_experiment.py       # chạy 5 cấu hình, xuất 5 bảng + 4 đồ thị
+│   └── tune_pretrain.py        # tinh chỉnh CHỈ trên cửa sổ pretrain
+└── tests/test_leakage.py       # 13 test
+```
+
+---
+
+## Bốn quyết định thiết kế đáng chú ý
+
+**1. B1 không dùng `NoChange` của CapyMOA.** `NoChange` dự đoán *nhãn trước đó*; với target là log-return thì đó là return của hôm qua, một baseline khác hẳn và tệ hơn. Spec yêu cầu "giá mai = giá nay", tức `ŷ = 0`. Đã tự viết `ZeroForecast`.
+
+**2. Không dùng `prequential_evaluation` có sẵn.** Hàm đó train ngay sau khi predict, đúng khi nhãn có ngay. Ở đây nhãn của phiên `t` là `ln(P_{t+h}/P_t)`, chưa tồn tại. `core/delay_queue.py` là chốt chặn cấu trúc.
+
+**3. Target biến động là *tỉ lệ log* so với biến động hiện tại**, không phải mức tuyệt đối:
+`y = ln( σ(t+1..t+5) / σ(t-19..t) )`. Lý do: nó không thứ nguyên và quanh 0 nên dùng chung được toàn bộ máy móc của nhiệm vụ chính; và quan trọng hơn, nó làm baseline có nghĩa — "dự đoán 0" trở thành "biến động giữ nguyên", đúng là persistence. Nếu để mức tuyệt đối, baseline thành "dự đoán biến động bằng 0" và model nào cũng thắng.
+
+**4. Horizon tự nâng cho nhiệm vụ biến động.** Nhãn nhìn tới 5 phiên nên không quan sát được trước `t+5`; chạy với `h=1` là train trên dữ liệu chưa tồn tại. Runner tự nâng `h` lên 5 và in ra cảnh báo.
+
+---
+
+## Hai cái bẫy đã gặp và cách xử lý
+
+**PassiveAggressive mặc định phá hỏng kết quả.** Với `max_step_size=1.0`, model dự đoán ở thang gấp 3,2 lần thực tế và cho RelMAE 2,81 — tệ hơn baseline gần ba lần. Tinh chỉnh trên cửa sổ pretrain cho thấy RelMAE giảm đơn điệu khi bước học nhỏ lại; chốt ở `max_step_size=0.001, epsilon=0.5`.
+
+**SGD mặc định đông cứng giữa chừng.** scikit-learn dùng `learning_rate="invscaling"`, eta giảm dần theo số mẫu. Sau vài nghìn phiên eta ≈ 0, model ngừng học, và kết quả trông như bằng chứng rằng online learning vô dụng. Bắt buộc `learning_rate="constant"`.
+
+---
+
+## Chống rò rỉ
+
+13 test trong `tests/test_leakage.py`, tất cả chạy trên dữ liệu thật:
+
+- **Feature chỉ dùng quá khứ** — cắt bỏ toàn bộ dữ liệu sau `t`, vector feature tại `t` phải không đổi; nhân 1000 lần mọi dòng sau `t`, vẫn không đổi.
+- **Bộ chuẩn hoá nhân quả** — transform trước, update sau; một outlier ở phiên 150 không được làm đổi cách chuẩn hoá phiên 50.
+- **Hàng đợi trễ** — mẫu phát ở bước `j` không bao giờ được giải phóng trước `j+h`, kiểm với `h ∈ {1, 5, 20}`.
+- **Không có backward fill** — mọi giá trị ngoại sinh trong bảng đã căn phải trùng với một quan sát có thật của nguồn.
+- **Phép thử dịch target** — lệch nhãn một phiên thì sai số phải xấu đi.
+- **Chốt chặn "quá tốt"** — RelMAE < 0,90 hoặc đúng hướng > 57% thì fail build.
+
+---
+
+## Các nghiên cứu đối chứng
+
+Mọi nghiên cứu chấm điểm **chỉ trên cửa sổ pretrain 2003–2008** (quy tắc L10). Kết quả đầy đủ trong `results/`.
+
+```bash
+python experiments/validate_detector.py      # tiêm drift giả -> chọn tham số detector
+python experiments/compare_features.py       # 5 cách biểu diễn đầu vào
+python experiments/compare_learners.py       # 12 regressor của CapyMOA
+python experiments/deep_seeds.py             # MLP/GRU/LSTM, 5 seed
+python experiments/ablate_continual.py       # replay x cửa kiểm
+python experiments/improve_volatility.py     # loss và feature cho nhiệm vụ phụ
+python experiments/sweep_offline_length.py   # độ dài pretrain và cửa sổ B2
+```
+
+## Ba lỗi đã mắc và sửa — đều đáng ghi vào mục giới hạn
+
+**1. Chuẩn hoá sai thang làm detector câm, không báo lỗi.** Xảy ra ba lần: sai số đưa vào detector đã chia cho σ₂₀ (phép chia đó triệt tiêu chính các chế độ biến động mà detector đi tìm); `error_scale` trong ablation tính theo thang return trong khi target là tỉ lệ log; và Huber δ=1,5 lớn gấp 3,5 lần thang sai số nên chưa từng kích hoạt nhánh tuyến tính.
+
+**2. "k lần báo liên tiếp" làm im detector dạng sự kiện.** ADWIN sau khi báo sẽ cắt bỏ nửa cửa sổ cũ nên theo thiết kế không thể báo liên tiếp. Điều kiện đó cho 0 drift trên 4.473 phiên trong khi ADWIN chạy độc lập tìm được 4.
+
+**3. Kết quả một seed của mạng neural là nhiễu.** LSTM-16 thắng ở một seed (0,9994) nhưng trung bình 5 seed là 1,0029 ± 0,0014 — dải chứa luôn điểm của model tuyến tính.
+
+## Việc còn lại
+
+**Vòng 3 (chưa làm):**
+- [ ] Drift detector hai tầng: KSWIN trên feature + ADWIN/Page-Hinkley trên `|e|` — `config.drift` đã có sẵn tham số, `drift.enabled: false`
+- [ ] Kiểm chứng detector bằng drift giả (đo độ trễ phát hiện ↔ tỉ lệ báo nhầm)
+- [ ] Pool model có trọng số theo sai số phai dần + đồ thị trọng số theo thời gian (nguyên liệu cho XAI)
+- [ ] Ma trận chế độ 8×8 + forgetting measure
+- [ ] Thêm `h = 5`, `h = 20` cho nhiệm vụ chính
+- [ ] B2 ở 4 tần suất retrain để G3 thành đường biên thật, không phải điểm rời
+- [ ] FIMT-DD và ARF-Reg vào bảng so sánh (`make_learner` đã hỗ trợ)
+
+**Cần chốt với nhóm:**
+- [ ] Interface với Module 2: nhận SHAP + metrics, trả signal promote + REST `drift-status` (xem `docs/architecture/system_architecture_and_data_flow.md`)
+- [ ] `AGENTS.md` quy ước dữ liệu theo **giờ**, còn đặc tả Member 3 chốt theo **ngày** — module-3 đang theo spec ngày
+- [ ] Tài liệu nhóm ghi "River (hoặc CapyMOA)", spec Member 3 ưu tiên CapyMOA — module-3 đang dùng CapyMOA
