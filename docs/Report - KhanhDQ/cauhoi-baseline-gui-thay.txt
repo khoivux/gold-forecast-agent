@@ -263,7 +263,22 @@ Em làm thêm một nhiệm vụ phụ: dự báo BIẾN ĐỘNG thay vì dự b
     Thắng baseline ở CẢ 8/8 chế độ thị trường (8 chế độ này em đăng ký trước
     khi xem bất kỳ kết quả nào)
     Sống sót qua hiệu chỉnh Romano-Wolf (p_fwer = 0,004 – 0,027)
-    R²_oos = +13,1%
+
+    [Kiểm lại 20/10] Nhãn này có trung bình KHÁC 0 (độ lệch chuẩn ước lượng từ
+    5 quan sát bị chệch xuống so với từ 20 quan sát), nên baseline "trung bình
+    lịch sử" thắng baseline "dự báo 0" có ý nghĩa (p < 0,0001). So với baseline
+    mạnh hơn đó, mô hình VẪN thắng nhưng ít hơn:
+        MAE mô hình / MAE trung bình lịch sử = 0,9578   KTC [0,9345 ; 0,9820]
+        p = 0,0002 (Diebold-Mariano), Clark-West p < 0,0001
+        R² (so với trung bình mẫu) = +6,7%
+    Tức khoảng 40% phần "hơn baseline 0" chỉ là độ chệch của nhãn.
+
+    [Tinh chỉnh siêu tham số] Em tinh chỉnh đồng thời learning rate, hệ số làm
+    trơn Polyak và hệ số hiệu chuẩn, CHỈ trên giai đoạn 2003-2008, và chỉ chọn
+    cấu hình đứng tốp ở CẢ giai đoạn yên (2005-07) lẫn khủng hoảng (2008). Đánh
+    giá đúng một lần trên 2009-2026: 0,9284 → 0,9233 (p = 0,017). Cấu hình mới
+    giữ được trên bạc nhưng không giữ trên bạch kim/palladium, nên em coi đây là
+    tinh chỉnh cho vàng chứ không phải cải tiến chung của mô hình.
 
 Và nó thắng cả họ GARCH, vốn là chuẩn mực của bài toán dự báo biến động:
     GARCH(1,1) / GJR-GARCH / EGARCH thô:  1,0529 – 1,0558  (tệ hơn baseline)
@@ -274,7 +289,9 @@ bằng chỉ 5 quan sát, nên một phần lớn phương sai của nhãn là n
 mà KHÔNG mô hình nào dự được:
     Var(nhãn) = 0,2497
     Var(nhiễu ước lượng) ≈ 1/(2·df) = 0,125 với df = 4
-    → trần R² ≈ 50%, nên 13,1% là lấy được khoảng 1/4 lượng tín hiệu thực có.
+    → trần R² ≈ 50%, nên R² 6,7% là lấy được khoảng 1/8 lượng tín hiệu thực có.
+      (Bản trước em ghi "13,1%, khoảng 1/4" — con số đó so với baseline 0 nên
+      bị thổi phồng bởi độ chệch của nhãn; em đã đính chính.)
 
 
 7. BỐN CÂU HỎI CỤ THỂ EM MUỐN THẦY CHO Ý KIẾN

@@ -43,6 +43,8 @@ Dữ liệu **5.975 phiên, 2003-01-03 → 2026-10-15**, 9 chuỗi. Đoạn đá
 | M3 continual learning | 0,9977 | 0,9367 | 1,0× |
 | POOL 3 chuyên gia | 0,9978 | 0,9425 | 4,0× |
 
+> **Cập nhật 20/10 — tinh chỉnh đồng thời (vòng 19):** Polyak 0,95 → 0,98 và α hiệu chuẩn 0,995 → 0,99 (chọn bền trên pretrain, đánh giá một lần) đưa M2 biến động từ **0,9284 → 0,9233** (p=0,0165; so với trung bình lịch sử B0: 0,9525). Giữ được trên bạc, không giữ trên bạch kim/palladium — đây là tinh chỉnh cho vàng. Bảng trên là cấu hình đăng ký ban đầu.
+
 **M2 là phương án tốt nhất** trên cả hai nhiệm vụ, đồng thời rẻ nhất, và đạt năng lực nhanh nhất (2 phiên so với M1a 4, M1b 46).
 
 Nhưng M2 và M1a **thực chất hoà** (DM p = 0,787 và 0,171), và trên nhiệm vụ return **không cấu hình nào thắng baseline có ý nghĩa** (KTC của M2 là [0,9940 – 1,0012], DM p = 0,198). Thắng lợi chắc chắn duy nhất là nhiệm vụ biến động: M2 0,9284, KTC [0,9026 – 0,9559], p < 0,0001.

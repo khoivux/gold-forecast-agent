@@ -18,7 +18,7 @@ là bằng chứng không tự hợp lý hóa sau khi thấy kết quả.
 **Nhiệm vụ lợi suất:** mọi kỹ năng so với dự báo 0 là drift; không gì thắng
 trung bình lịch sử trên MAE; tín hiệu nhỏ trên loss bình phương trượt cả hai
 lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ liệu.
-**Nhiệm vụ biến động:** dương và vững (RelMAE 0,9284).
+**Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.**
 **Continual learning:** quên do **vứt dữ liệu cũ bằng cửa sổ cứng**, không do
 fit theo lô (vòng 9b). Gọi lại model chế độ cũ **không nhân rộng được** (vòng 8).
 **H2 phát biểu lại:** online **ngang** retrain-trên-toàn-bộ-lịch-sử về độ chính
@@ -172,6 +172,25 @@ Hình: `results/figures/explain_regimes.png`.
 
 ---
 
+## Tinh chỉnh siêu tham số đồng thời (vòng 19)
+
+Đăng ký: `results/preregistration.log`. Lần tinh chỉnh trước chọn learning rate trên
+21 feature **không hiệu chuẩn**, lưới 1 điểm/thập phân, rồi thêm HAR + hiệu chuẩn với
+learning rate giữ nguyên; Polyak và α hiệu chuẩn chưa bao giờ được tinh chỉnh.
+
+- 45 cấu hình: eta0 {0,0005…0,005} × Polyak {0,90; 0,95; 0,98} × α hiệu chuẩn {0,99; 0,995; 0,998}
+- **Chọn bền** chỉ trên pretrain: phải top 25% ở **cả** 2005–2007 và 2008. Cấu hình
+  hiện tại hạng 3 ở giai đoạn yên nhưng hạng 12 ở 2008 → không đủ điều kiện.
+- Đánh giá đúng 1 lần: **0,9284 → 0,9233** (vs B0 0,9578 → 0,9525), p=0,0165 → **ĐỔI**.
+- Chuyển giao pretrain → 2009–2026: Spearman **+0,88**. Tốt nhất nếu nhìn trước: 0,9207
+  → quy trình lấy được ~2/3 khoảng cải thiện tối đa.
+- **19b (hậu kiểm):** giữ trên bạc (p=0,07), **không** giữ trên bạch kim/palladium →
+  tinh chỉnh cho vàng, không phải cải tiến chung.
+- Áp dụng: `tasks.volatility.polyak: 0.98`, `calibration_alpha: 0.99` — α hiệu chuẩn được
+  tách khỏi `metrics.fading_alpha` để không làm đổi thước đo báo cáo.
+
+---
+
 ## Độ bền theo seed (vòng 12)
 
 Đăng ký `fbb5506` 01:11:08. M3 và POOL có thành phần ngẫu nhiên; mọi số trước đây là 1 seed.
@@ -207,6 +226,9 @@ tệ hơn baseline). Cơ chế continual không bao giờ giúp, thỉnh thoản
 | Gộp đóng góp theo concept bằng `Σ\|·\|` — đưa concept nhiều feature lên đầu | vòng 18b |
 | 8 feature HAR/semivol chưa có concept (vi phạm `AGENTS.md` từ phiên trước) | vòng 18 |
 | Nghi module-2 dính lỗi gộp — kiểm code thì họ làm đúng | vòng 18b |
+| "R² 13,1%, lấy được 1/4 tín hiệu" — đo so với dự báo 0; so với trung bình là 6,7%, ~1/8 | bảng chốt M2 |
+| Siêu tham số chọn trên cấu hình cũ (21 feature, không hiệu chuẩn) rồi giữ nguyên | vòng 19 |
+| Cột `mae_bps` hiện trên task biến động (nổ tới 2,66 tỷ) | vòng 19 |
 
 ---
 
@@ -234,5 +256,8 @@ python experiments/drift_damage.py             # vong 16
 python experiments/offline_vs_online.py        # vong 17
 python experiments/explain_regimes.py          # vong 18 / 18c (+ hinh)
 python experiments/explain_ablation.py         # vong 18b
+python experiments/final_metrics.py            # bang chot M2, ca B1 lan B0
+python experiments/tune_joint_volatility.py    # vong 19
+python experiments/tune_transfer.py            # vong 19b
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.

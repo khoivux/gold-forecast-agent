@@ -107,3 +107,37 @@ tuong quan hai ma tran concept x che do (online vs dong bang 2008) >= 0.90 -> do
 Shapley nhom: Volatility Persistence dan dau o CA 8 che do (32-41%).
 Tuong quan online vs dong bang = 0.975 -> DAT, giai thich doi chu yeu do du lieu.
 Chi tiet: online tang ty phan Safe-Haven (VIX) len 12% o R5-R6 (COVID) vs 5-6% o model dong bang.
+
+=== VONG 19 -- ghi luc 2026-10-20 01:59:02 +0700 -- TRUOC khi viet script va chay ===
+Tinh chinh DONG THOI mo hinh bien dong dang dung (SGD, 29 feature, hieu chuan co ngot).
+Lan truoc: eta0 chon tren 21 feature KHONG hieu chuan, luoi 1 diem/thap phan; Polyak va
+alpha hieu chuan chua bao gio tinh chinh.
+Luoi (45): eta0 {0.0005, 0.001, 0.002, 0.003, 0.005} x Polyak {0.90, 0.95, 0.98}
+           x alpha hieu chuan {0.99, 0.995, 0.998}. alpha L2 co dinh 0.01 (luoi cu: khong anh huong).
+Cau hinh hien tai (0.001, 0.95, 0.995) nam trong luoi.
+CHON (chi tren pretrain; model kieu M1a khong seed, hoc tu 2003, cham tu 2005):
+  1. xep hang MAE rieng trong 2005-01..2007-12 (yen) va 2008-01..2008-12 (khung hoang)
+  2. du dieu kien = nam trong top 25% (hang <= 11/45) o CA HAI giai doan
+  3. trong so du dieu kien, chon hang trung binh thap nhat; hoa -> gan cau hinh hien tai nhat
+  4. khong co cau hinh du dieu kien -> GIU cau hinh hien tai
+DANH GIA (dung 1 lan, 2009-2026, kieu M2: seed tu fit lo pretrain, hoc tu 2009):
+  PRIMARY: M2-tuned vs M2-hien-tai, DM. DOI cau hinh chi khi M2-tuned tot hon voi p < 0.05;
+  nguoc lai GIU cau hinh hien tai (khac biet nam trong nhieu).
+PHU (hau kiem kha nang chuyen giao, KHONG dung de chon): chay ca 45 cau hinh tren 2009-2026,
+  tuong quan hang Spearman giua hang pretrain va hang danh gia. Gan 0 -> tinh chinh tren
+  pretrain cho mo hinh nay ve ban chat vo nghia.
+
+--- KET QUA VONG 19 (ghi 2026-10-20 02:05:32 +0700) ---
+Du dieu kien 4/45. Chon eta 0.001, Polyak 0.98, alpha 0.99. Hien tai: hang yen 3, khung hoang 12 -> khong du dieu kien.
+Danh gia 1 lan: 0.9284 -> 0.9233 vs B1 (0.9578 -> 0.9525 vs B0), DM p=0.0165 -> DOI.
+Chuyen giao: Spearman pretrain vs 2009-2026 = +0.88. Tot nhat neu nhin truoc: 0.9207.
+
+=== VONG 19b (HAU KIEM, khong doi quyet dinh) -- ghi luc 2026-10-20 02:05:32 +0700 ===
+Tham so chinh tren VANG co giu duoc tren bac / bach kim / palladium khong?
+So M2 cau hinh cu vs M2 cau hinh moi, task bien dong, DM. Chi bao cao.
+
+--- KET QUA VONG 19b (hau kiem, ghi 2026-10-20 02:09:59 +0700) ---
+vang 0.9284->0.9233 p=0.017 | bac 0.9249->0.9182 p=0.074 | bach kim 0.9478->0.9481 p=0.88 | palladium 0.9357->0.9380 p=0.18
+-> giu tren bac, KHONG giu tren bach kim/palladium: tinh chinh cho VANG, khong phai cai tien chung.
+Ap dung vao config: tasks.volatility.polyak 0.98, calibration_alpha 0.99 (tach khoi metrics.fading_alpha).
+Pipeline chinh chay lai: M2 = 0.9233, KTC [0.8985, 0.9498] -> khop.
