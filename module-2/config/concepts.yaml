@@ -416,3 +416,101 @@ concepts:
         positive: "Tỉ số biến động 5/20 là {value:.2f} — thị trường đang nóng lên"
         negative: "Tỉ số biến động 5/20 là {value:.2f} — thị trường đang nguội đi"
         unit: ratio
+
+  # --- Them 2026-10-20 (M3): lop feature lay tu module-1/module-2 ------------
+  # Do bang experiments/compare_features.py + run_direction.py tren module-3:
+  # KHONG cai thien task return, bien dong, hay huong (ket qua am, da commit).
+  # Giu lai trong ban do concept de XAI giai thich duoc khi chung xuat hien.
+
+  Geopolitical Risk (M3 daily):
+    description: "Rui ro dia chinh tri tu bao chi (GPR daily, Caldara-Iacoviello 2022) — chuoi DUOC HIEU DINH, khong point-in-time"
+    positive_direction: gold_bullish
+    owner: M3
+    features:
+      - gpr_ratio_30
+      - gpr_diff_1
+      - gpr_diff_5
+      - gpr_threat_minus_act
+    evidence_templates:
+      gpr_ratio_30:
+        positive: "Rui ro dia chinh tri gap {value:.2f} lan muc binh thuong 30 ngay"
+        negative: "Rui ro dia chinh tri chi bang {value:.2f} lan muc binh thuong 30 ngay"
+        unit: ratio
+      gpr_diff_1:
+        positive: "Chi so GPR tang {value:+.1f} diem trong 1 phien"
+        negative: "Chi so GPR giam {value:+.1f} diem trong 1 phien"
+        unit: index_point
+      gpr_diff_5:
+        positive: "Chi so GPR tang {value:+.1f} diem trong 5 phien"
+        negative: "Chi so GPR giam {value:+.1f} diem trong 5 phien"
+        unit: index_point
+      gpr_threat_minus_act:
+        positive: "De doa dia chinh tri vuot hanh dong thuc te {value:+.1f} diem"
+        negative: "Hanh dong thuc te vuot de doa {value:+.1f} diem"
+        unit: index_point
+
+  Rates & Inflation (M3 daily):
+    description: "Do doc duong cong lai suat 10Y-2Y va lam phat CPI yoy (CPI tre cong bo 15 ngay)"
+    positive_direction: neutral
+    owner: M3
+    features:
+      - yield_curve_slope
+      - yield_curve_slope_diff_5
+      - cpi_ret_252
+    evidence_templates:
+      yield_curve_slope:
+        positive: "Duong cong lai suat 10Y-2Y doc {value:+.2f} diem %"
+        negative: "Duong cong lai suat 10Y-2Y dao nguoc {value:+.2f} diem %"
+        unit: percentage_point
+      yield_curve_slope_diff_5:
+        positive: "Do doc duong cong tang {value:+.2f} diem % trong 5 phien"
+        negative: "Do doc duong cong giam {value:+.2f} diem % trong 5 phien"
+        unit: percentage_point
+      cpi_ret_252:
+        positive: "Lam phat CPI 12 thang {value:+.2%}"
+        negative: "Lam phat CPI 12 thang {value:+.2%}"
+        unit: log_return
+
+  Cross-Asset (M3 daily):
+    description: "Vang so voi bac, dong luc va bien dong cua USD"
+    positive_direction: neutral
+    owner: M3
+    features:
+      - gold_silver_ratio_diff_5
+      - dxy_momentum_7d
+      - dxy_vol_14
+    evidence_templates:
+      gold_silver_ratio_diff_5:
+        positive: "Ty le vang/bac tang {value:+.2%} trong 5 phien — vang manh hon bac"
+        negative: "Ty le vang/bac giam {value:+.2%} trong 5 phien — bac manh hon vang"
+        unit: log_return
+      dxy_momentum_7d:
+        positive: "DXY tang {value:+.2%} trong 7 phien"
+        negative: "DXY giam {value:+.2%} trong 7 phien"
+        unit: log_return
+      dxy_vol_14:
+        positive: "Bien dong DXY 14 phien {value:.2%}"
+        negative: "Bien dong DXY 14 phien {value:.2%}"
+        unit: percentage
+
+  Technical (M3 daily):
+    description: "RSI/MACD/Bollinger cua module-2, CHUAN HOA LAI de khong mang muc gia (vang $900 -> $4.190)"
+    positive_direction: neutral
+    owner: M3
+    features:
+      - rsi_14
+      - macd_diff
+      - bb_width_20
+    evidence_templates:
+      rsi_14:
+        positive: "RSI 14 phien lech {value:+.2f} so voi trung tinh — nghieng ve mua"
+        negative: "RSI 14 phien lech {value:+.2f} so voi trung tinh — nghieng ve ban"
+        unit: centred_ratio
+      macd_diff:
+        positive: "MACD tren duong tin hieu {value:+.3%} gia"
+        negative: "MACD duoi duong tin hieu {value:+.3%} gia"
+        unit: share_of_price
+      bb_width_20:
+        positive: "Dai Bollinger rong {value:.2%} gia — bien dong mo rong"
+        negative: "Dai Bollinger hep {value:.2%} gia — bien dong nen lai"
+        unit: share_of_price
