@@ -76,8 +76,15 @@ class PeriodicRetrainLearner(BaseLearner):
 
     def predict(self, x: np.ndarray) -> float:
         if self._model is None:
-            return 0.0
-        value = float(self._model.predict(np.asarray(x, dtype=float).reshape(1, -1))[0])
+            # Uninformative, and the right value differs by task: a probability
+            # knows nothing at 0.5, a return forecast knows nothing at 0.
+            return 0.5 if self.model_kind == "logistic" else 0.0
+        row = np.asarray(x, dtype=float).reshape(1, -1)
+        if self.model_kind == "logistic":
+            proba = self._model.predict_proba(row)[0]
+            value = float(proba[-1]) if len(proba) > 1 else 0.5
+            return value if np.isfinite(value) else 0.5
+        value = float(self._model.predict(row)[0])
         return value if np.isfinite(value) else 0.0
 
     def learn(self, x: np.ndarray, y: float) -> None:
@@ -122,6 +129,13 @@ class PeriodicRetrainLearner(BaseLearner):
             )
         if self.model_kind == "ridge":
             return Ridge(alpha=1.0)
+        if self.model_kind == "logistic":
+            # B2 for the direction task. A Huber fit on a 0/1 label is a linear
+            # probability model whose output leaves [0, 1], so the periodic
+            # opponent gets a logistic fit instead - the same courtesy the
+            # gradient boosters got.
+            from sklearn.linear_model import LogisticRegression
+            return LogisticRegression(C=1.0, max_iter=2000)
         return HuberRegressor(epsilon=self.huber_delta, alpha=self.alpha, max_iter=2000)
 
     def _refit(self) -> None:

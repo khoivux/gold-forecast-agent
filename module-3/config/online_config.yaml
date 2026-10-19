@@ -211,6 +211,21 @@ tasks:
       max_step_size: 0.001
       epsilon: 1.0
 
+  # Task huong: muc tieu Bernoulli 1{y_{t+h} > 0}, loss phan loai, dau ra la
+  # XAC SUAT. Khong phai hoi quy roi lay sign() -- vi khi hoi quy len y thi loss
+  # bi |y| (sd 0.024, gan nhu toan nhieu) chi phoi, con thu can chi la 1 bit.
+  # Baseline B1 = ty le tang quan sat duoc tinh den t-1 (NHAN QUA, khong phai
+  # 55.2% cua toan mau -- dung so do la nhin truoc).
+  direction:
+    learner: logistic
+    features: core
+    horizon: 5
+    params:
+      loss: log_loss
+      learning_rate: constant
+      eta0: 0.001
+      alpha: 0.01
+
   volatility:
     learner: sgd
     features: vol          # full 21 + 8 feature HAR/bat doi xung = 29

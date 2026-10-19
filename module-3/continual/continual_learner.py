@@ -92,6 +92,7 @@ class ContinualLearner(BaseLearner):
         shadow_bars: int = 20,
         huber_delta: float = 1.5,
         min_candidate_samples: int = 100,
+        batch_fit: Callable | None = None,
     ):
         super().__init__(name)
         self.factory = factory
@@ -105,6 +106,11 @@ class ContinualLearner(BaseLearner):
         self.shadow_bars = int(shadow_bars)
         self.huber_delta = float(huber_delta)
         self.min_candidate_samples = int(min_candidate_samples)
+        # How a candidate is fitted from (recent window UNION replay). Defaults
+        # to the robust regression the regression tasks use; the direction task
+        # passes a logistic fit instead, since a Huber fit on a 0/1 label would
+        # produce a linear probability model that leaves [0, 1].
+        self.batch_fit = batch_fit or self._huber_fit
 
         self.champion = factory(f"{name}:champion")
         self.challenger: BaseLearner | None = None
@@ -170,16 +176,12 @@ class ContinualLearner(BaseLearner):
             return "insufficient_data"
 
         try:
-            model = HuberRegressor(epsilon=self.huber_delta, alpha=1e-4, max_iter=2000)
-            import warnings
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
-                model.fit(features, labels, sample_weight=weights)
-        except (ValueError, FloatingPointError):
+            coef, intercept = self.batch_fit(features, labels, weights)
+        except (ValueError, FloatingPointError, np.linalg.LinAlgError):
             return "candidate_fit_failed"
 
         candidate = self.factory(f"{self.name}:candidate{self.n_candidates}")
-        if not self.seed_weights(candidate, np.ravel(model.coef_), float(model.intercept_)):
+        if not self.seed_weights(candidate, np.ravel(coef), float(intercept)):
             return "seed_failed"
 
         self.challenger = candidate
@@ -187,6 +189,17 @@ class ContinualLearner(BaseLearner):
         self._shadow_champion.clear()
         self._shadow_candidate.clear()
         return f"candidate_{self.n_candidates - 1}_shadow"
+
+    def _huber_fit(self, features: np.ndarray, labels: np.ndarray,
+                   weights: np.ndarray) -> tuple[np.ndarray, float]:
+        """The default candidate fitter: robust linear regression."""
+        import warnings
+
+        model = HuberRegressor(epsilon=self.huber_delta, alpha=1e-4, max_iter=2000)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            model.fit(features, labels, sample_weight=weights)
+        return np.ravel(model.coef_), float(model.intercept_)
 
     def _candidate_dataset(self):
         """Recent window UNION replay sample, with age-decayed weights."""
