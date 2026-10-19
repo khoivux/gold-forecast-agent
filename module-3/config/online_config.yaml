@@ -240,6 +240,14 @@ metrics:
     recovery_hold: 10             # va giu duoc 10 phien lien tiep
     recovery_max_search: 250      # khong phuc hoi trong 250 phien -> "khong phuc hoi"
     degradation_window: 120
+    # Nhom C dung rieng mot alpha NGAN hon alpha bao cao (0.995).
+    # Ly do: hoi phuc duoc do trong 10 phien, nhung duong L_t voi bo nho 200
+    # phien khong the nhay trong 10 phien -> dieu kien <=1.1*L_base thoa ngay
+    # tai k=0 va metric bi ghim ve 0 cho MOI cau hinh. Thang thoi gian cua bo
+    # do phai khop thang thoi gian cua cau hoi.
+    response_alpha: 0.95          # bo nho ~20 phien
+    jump_threshold: 1.5           # moc = L_t > 1.5x trung binh 60 phien truoc
+    jump_min_gap: 120
 
 # Drift detector hai tang (Vong 3)
 drift:

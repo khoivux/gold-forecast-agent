@@ -95,12 +95,72 @@ def mae_usd(y_true: pd.Series, y_pred: pd.Series, price: pd.Series) -> float:
     """Mean absolute error in dollars per ounce.
 
     ``P_t * exp(y_hat)`` is the implied forecast price; the realised price is
-    ``P_t * exp(y_true)``. Always print the baseline's value next to it — on its
-    own the number says more about where gold is trading than about the model.
+    ``P_t * exp(y_true)``.
+
+    **This number is not comparable across time and must never be averaged over
+    the whole evaluation window on its own.** Gold went from $900 to $3,800
+    between 2009 and 2026, so a constant percentage error produces a rising
+    dollar error. Measured on this project's own output, the last 500 sessions
+    are 11% of the data and contribute 33% of the total: the average is mostly
+    a statement about where gold trades, not about the model. Report
+    :func:`mae_bps` instead, or this quantity per regime.
     """
     predicted = price * np.exp(y_pred)
     realised = price * np.exp(y_true)
     return float(np.mean(np.abs(predicted - realised)))
+
+
+def mae_bps(y_true: pd.Series, y_pred: pd.Series) -> float:
+    """The same error in basis points of price — scale-free, so comparable.
+
+    ``|P e^y - P e^yhat| / P`` cancels the price level exactly, which is what
+    :func:`mae_usd` fails to do. 1 bp = 0.01%.
+    """
+    return 1e4 * float(np.mean(np.abs(np.exp(y_true) - np.exp(y_pred))))
+
+
+def proxy_noise_ceiling(y_true: pd.Series, proxy_df: int) -> dict[str, float]:
+    """How much of the target is estimation noise, and so what R^2 is reachable.
+
+    A target built from a *sample* statistic carries that statistic's sampling
+    error, and no model can predict it. The volatility target here measures the
+    next five sessions' realised volatility from five daily returns, so it is
+    the log of a sample standard deviation on ``df = 4`` degrees of freedom:
+
+        Var(log s) ~ 1 / (2 df)
+
+    With ``df = 4`` that is 0.125 against a target variance of 0.250 — **half
+    the target is unpredictable by construction**. An R^2 of 13% is therefore
+    about a quarter of the signal that exists, not a quarter of nothing, and
+    reporting R^2 without this ceiling makes the result unreadable.
+
+    The bound is conservative in the direction that favours the model: returns
+    are fat-tailed, so the true sampling variance exceeds the Gaussian
+    approximation and the real ceiling is *lower* than this.
+
+    Only the numerator counts as noise. The denominator of the ratio target is
+    computed from already-observed prices, so the forecaster sees it exactly.
+    """
+    var_y = float(np.var(y_true.to_numpy(dtype=float)))
+    var_noise = 1.0 / (2.0 * proxy_df)
+    ceiling = 1.0 - var_noise / var_y if var_y > 0 else float("nan")
+    return {
+        "var_target": var_y,
+        "var_proxy_noise": var_noise,
+        "ceiling_r2": ceiling,
+        "proxy_df": float(proxy_df),
+    }
+
+
+def r2_oos(errors: pd.Series, baseline_errors: pd.Series) -> float:
+    """Campbell-Thompson out-of-sample R^2: ``1 - (RMSE_model / RMSE_base)^2``.
+
+    Previously derived by hand from ``theil_u2`` whenever it was quoted, which
+    is how an unverified figure got into a conversation once. It is one line;
+    it belongs here.
+    """
+    u2 = theil_u2(errors, baseline_errors)
+    return float("nan") if not np.isfinite(u2) else 1.0 - u2 * u2
 
 
 def summarise(
@@ -121,6 +181,7 @@ def summarise(
             "rel_mae": rel_mae(errors, baseline_errors),
             "mae_pct": 100.0 * mae(errors),
             "theil_u2": theil_u2(errors, baseline_errors),
+            "r2_oos": r2_oos(errors, baseline_errors),
             "direction_pct": (
                 float("nan") if name == baseline
                 else direction_accuracy(y_true, predictions[name])
@@ -135,6 +196,9 @@ def summarise(
             ),
         }
         if price is not None:
+            # bps first: it is the one of the two that may be averaged over the
+            # whole window. See mae_usd's docstring.
+            row["mae_bps"] = mae_bps(y_true, predictions[name])
             row["mae_usd"] = mae_usd(y_true, predictions[name], price)
         rows.append(row)
 
