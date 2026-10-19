@@ -234,3 +234,39 @@ class ResidualOnDrift(BaseLearner):
 
     def on_drift(self) -> str:
         return f"residual+{self.inner.on_drift()}"
+
+
+class IgnoreDrift(BaseLearner):
+    """The same learner with its drift reaction switched off — a control arm.
+
+    Any learner here can be told "drift confirmed", and each reacts in its own
+    way: the online linear learners collapse their Polyak average onto the live
+    weights, the regime library archives and may recall a model, the continual
+    learner builds a candidate. Comparing two such reactions directly confounds
+    two questions: does reaction A help, and does doing nothing help?
+
+    Round 6 hit exactly that. The regime library beat plain online learning
+    with p = 0.024, yet recalled a model only once; on its other drifts it did
+    nothing, while plain online learning reset its average. The gain could have
+    come from the recall or from skipping the reset. Wrapping a learner in this
+    class gives the arm that separates them: identical in every way, and inert
+    when drift is confirmed.
+    """
+
+    def __init__(self, inner: BaseLearner, name: str | None = None):
+        super().__init__(name or f"NR({inner.name})")
+        self.inner = inner
+
+    def predict(self, x: np.ndarray) -> float:
+        return self.inner.predict(x)
+
+    def learn(self, x: np.ndarray, y: float) -> None:
+        self.inner.learn(x, y)
+        self.samples_touched = self.inner.samples_touched
+
+    def get_state(self):
+        getter = getattr(self.inner, "get_state", None)
+        return getter() if getter is not None else None
+
+    def on_drift(self) -> str:
+        return "ignored"
