@@ -103,6 +103,21 @@ class PeriodicRetrainLearner(BaseLearner):
         self._since_retrain = 0
         self.last_retrain_step = self._step
 
+    def get_state(self):
+        """Current fitted linear model as ``(coef, intercept)``, for the regime matrix.
+
+        Only defined for the linear batch learners (Huber, Ridge). Tree
+        ensembles have no single weight vector, and the regime matrix scores
+        snapshots as ``x @ coef + intercept``, so they return None.
+        """
+        coef = getattr(self._model, "coef_", None)
+        if coef is None:
+            return None
+        intercept = getattr(self._model, "intercept_", 0.0)
+        intercept = (float(np.ravel(intercept)[0]) if np.ndim(intercept)
+                     else float(intercept))
+        return (np.ravel(np.asarray(coef, dtype=float)).copy(), intercept)
+
     def on_drift(self) -> str:
         """Refit now instead of waiting for the next scheduled quarter."""
         if len(self._buffer) < 50:
