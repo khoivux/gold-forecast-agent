@@ -21,6 +21,7 @@ lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ li�
 **Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.** **Nhưng chỉ ngang HAR (vòng 20):** HAR fit OLS mỗi ngày đạt 0,931; M2 hơn 0,9%, p=0,30 — kỹ năng biến động chính là hiệu ứng HAR. **Trên RV 5 phút của văn liệu (vòng 21), công thức M2 thua HAR ~6%** — do chuẩn hoá nhân quả, không do học online (RLS online = HAR). Sửa chuẩn hoá trên nhãn của dự án (vòng 22): **không cải thiện** — giữ nguyên.
 **Tái lập kết quả lợi suất mạnh nhất của văn liệu (vòng 23, VRP — Nguyen et al. 2019):** R²oos âm ở mọi kỳ hạn 2014–2026 — **không tái lập**.
 **Kiến trúc M2 đầy đủ trên RV 5 phút (vòng 24):** M2 + 3 feature RV hơn HAR 3% ở h=5 (chưa có ý nghĩa); RLS-32 thắng HAR có ý nghĩa ở h=1 (+1,9% / +2,8%).
+**RLS trên dữ liệu ban đầu (vòng 22, 26):** biến động h=5 ngang M2; lợi suất ngày MAE/B0 = 1,0000, R²oos −0,23% — không dự báo được. Ưu thế của RLS chỉ thấy trên dữ liệu 5 phút Risk Lab.
 **Đối đầu Gupta & Pierdzioch 2022 trên dữ liệu & thước đo của họ (vòng 25):** RLS-32 thắng benchmark của bài ở h=5 (+15,5%, p≈0,02–0,03, cả 2 cột Risk Lab); M2-32 +13,6% (p≈0,06); phần lớn lợi thế đến từ cửa sổ mở rộng so với cửa sổ trượt 250 ngày của bài.
 **Continual learning:** quên do **vứt dữ liệu cũ bằng cửa sổ cứng**, không do
 fit theo lô (vòng 9b). Gọi lại model chế độ cũ **không nhân rộng được** (vòng 8).
@@ -469,5 +470,6 @@ python experiments/replicate_vrp.py            # vong 23: VRP (Nguyen et al. 201
 python experiments/m2_on_risklab.py            # vong 24: kien truc M2 day du tren Risk Lab
 python experiments/vs_gupta_pierdzioch.py      # vong 25: doi dau Gupta & Pierdzioch 2022
 python experiments/vs_gupta_pierdzioch.py --column qmle   # vong 25 hau kiem
+python experiments/rls_return_daily.py         # vong 26: RLS, loi suat ngay, du lieu ban dau
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.

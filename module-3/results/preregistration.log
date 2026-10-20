@@ -318,3 +318,16 @@ Phan B, 2009-01 -> 2019-11-27, ~2718 phien, MSE so voi HAR muc truot 250 (benchm
                M2-32 +13.6% (p=.065) ngang | h22 +29..+35%, p .09-.12 ngang
 Doc: phan lon loi the den tu CUA SO MO RONG so voi cua so truot 250 ngay cua bai (vut du lieu cu -- dung
   phat hien vong 9b); so voi HAR mo rong, RLS-32 chi hon them ~1.5% (h=5).
+
+=== VONG 26 (RLS TREN DU LIEU BAN DAU, LOI SUAT NGAY) -- ghi luc 2026-10-20 13:41:11 +0700 ===
+Ly do: nguoi dung hoi RLS da thu tren du lieu ban dau chua. Bien dong h=5 da co (vong 22: RLS-29 ngang M2).
+  Con thieu: loi suat NGAY (h=1) -- dung bai toan nguoi dung can.
+Thiet ke: nhiem vu return h=1 cua du an (8 feature core, 2009-2026), RLS quen 1.0, chuan hoa dong bang tu 2009,
+  khoi tao OLS tren 2003-2008 (giong vong 22 B). So voi B0 (trung binh lich su), B1 (=0), M2 hien tai.
+Tieu chi: RLS "du bao duoc" chi khi MAE thap hon B0 voi DM p<0.05 VA Clark-West vs B0 p<0.05.
+  Bao cao them R2oos vs B0, ty le dung huong vs ty le ngay tang. Khong doi gi sau khi xem.
+
+--- KET QUA VONG 26 (ghi 2026-10-20 13:41:49 +0700) ---
+Loi suat ngay, 4473 phien 2009-2026. MAE/B0: M2 0.9990 (DM p .47, CW p .12) | RLS 1.0000 (DM p .997, CW p .25).
+R2oos vs B0: M2 -0.24% | RLS -0.23%. Dung huong: M2 52.0%, RLS 52.3%, ty le ngay tang 52.8%.
+=> RLS KHONG hon trung binh lich su. Ket luan loi suat ngay khong doi.

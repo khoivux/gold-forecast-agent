@@ -367,4 +367,5 @@ M3 (nếu có) ─────────────────────�
 | 2026-10-20 | M3 | Vòng 22: `freeze_scaling_after` (core/prequential.py), `RLSLearner` (learners/online.py), `experiments/fix_scaling.py` — không cải thiện, giữ cấu hình. Vòng 23: `fetch_cboe_index`, `experiments/replicate_vrp.py` — VRP (Nguyen 2019) không tái lập |
 | 2026-10-20 | M3 | Vòng 24: `experiments/m2_on_risklab.py` — kiến trúc M2 đầy đủ trên RV 5 phút: M2 + input RV ≈ RLS ≈ HAR + 3% (h=5); RLS thắng HAR ở h=1 |
 | 2026-10-20 | M3 | Vòng 25: `experiments/vs_gupta_pierdzioch.py` — đối đầu bài dùng Risk Lab: RLS-32 thắng benchmark của bài ở h=5 (+15,5%); lợi thế chủ yếu do cửa sổ mở rộng vs trượt 250 ngày |
+| 2026-10-20 | M3 | Vòng 26: `experiments/rls_return_daily.py` — RLS trên lợi suất ngày (dữ liệu ban đầu): ngang trung bình lịch sử (R²oos −0,23%) |
 | | | *(Thêm dòng mới khi có thay đổi)* |
