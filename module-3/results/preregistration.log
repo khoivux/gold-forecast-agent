@@ -256,3 +256,35 @@ R2oos (CW p) toan bo OOS: h1 -0.66% (.67) | h3 -4.20% (.92) | h6 -3.74% (.89) | 
 He so VRP toan mau h=1: -2.76 (bai bao +0.45, dau NGUOC).
 Tieu chi: 0/3 -> KHONG TAI LAP. Gioi han: khong co LJP (bai dung ca hai); GVZ la quyen chon GLD,
   khong phai COMEX; GC=F khong dieu chinh roll (them nhieu nho vao loi suat thang).
+
+=== VONG 24 (KIEN TRUC M2 DAY DU TREN DU LIEU RISK LAB) -- ghi luc 2026-10-20 11:07:52 +0700 ===
+Ly do: vong 21 chi chay "cong thuc M2" voi 3 feature HAR; nguoi dung yeu cau chay KIEN TRUC M2 hien
+  tai (29 feature, SGD eta 0.001, Polyak 0.98, hieu chuan 0.99, khoi tao Huber pretrain, canh bao drift)
+  tren du lieu moi de so sanh duoc.
+Du lieu: khung ngay cua du an GIAO voi ngay co Risk Lab, 2003-01 -> 2023-05-26.
+Nhan (thiet ke M2, khong thu nguyen): y_h = ln(TB v_{t+1..t+h}) - ln(TB v_{t-21..t}), v = RV 5 phut Risk Lab.
+  Sai so tren nhan nay = sai so tren nhan cua vong 21 (cung tru di ln v22 da biet) -> so duoc truc tiep.
+  h = 5 la CHINH (nhu du an); h = 1, 22 bao cao.
+Mo hinh: B1 (=0, giu TB 22 ngay), RW_h, B0, HAR (OLS 3 feature RV, nhu vong 21),
+  M2-29   : kien truc M2 hien tai, 29 feature goc (tu loi suat ngay),
+  M2-32   : M2-29 + 3 feature RV Risk Lab (ln v_t/v22, ln v5/v22, ln v22),
+  RLS-32  : RLS tren 32 feature, chuan hoa dong bang tu 2009 (vong 22: RLS can thang co dinh).
+Danh gia 2009 -> 05/2023. Loss: MSE (log) va QLIKE (hieu chinh muc nhan qua nhu vong 21); MAE bao cao.
+Tieu chi (h = 5): moi so sanh "thang/thua" chi khi p<0.05 tren CA HAI loss.
+  Q1 M2-32 vs HAR; Q2 M2-29 vs HAR; Q3 RLS-32 vs HAR; Q4 M2-32 vs M2-29 (feature RV co giup M2?).
+  "Tot nhat": MSE thap nhat o h=5 VA thang hang nhi voi p<0.05 tren MSE; khong thi bao "nhom ngang nhau".
+  Khong doi tham so/feature sau khi xem. Ket qua KHONG doi cau hinh du an (du an khong co du lieu
+  Risk Lab sau 05/2023).
+
+--- KET QUA VONG 24 (ghi 2026-10-20 11:10:07 +0700) ---
+Danh gia 2009-01 -> 05/2023 (~3540 phien). MSE / QLIKE (ty so MSE so voi B1):
+  h=5 : HAR .1528/.0962 (.803) | M2-29 .1641/.1008 (.862) | M2-32 .1483/.0916 (.779) | RLS-32 .1481/.0911 (.778)
+  Q1 M2-32 vs HAR  +2.9% (p=.21) / +4.7% (p=.13) -> ngang
+  Q2 M2-29 vs HAR  -7.4% (p=.010) / -4.8% (p=.16) -> ngang (theo quy tac 2 loss; MSE thua co y nghia)
+  Q3 RLS-32 vs HAR +3.1% (p=.13) / +5.3% (p=.048) -> ngang
+  Q4 M2-32 vs M2-29 +9.6% / +9.1% (p<.0001) -> feature RV GIUP M2 ro rang
+  Tot nhat h=5: nhom ngang nhau RLS-32, M2-32 (p=.92).
+  h=1 : RLS-32 vs HAR +1.9% (p=.037) / +2.8% (p=.009) -> THANG; M2-32 ngang; M2-29 THUA (-10.9%/-8.3%).
+  h=22: tat ca ngang HAR.
+Doc: kien truc M2 + du lieu RV tot (M2-32) = HAR + 3% (khong y nghia), dung khoang 0-4% van lieu;
+  RLS-32 la mo hinh duy nhat thang HAR co y nghia (h=1). Khong doi cau hinh du an (Risk Lab dung 05/2023).
