@@ -50,6 +50,12 @@ Số liệu của em: module-3/results/final_metrics.csv, compare_har.csv,
   có ý nghĩa thống kê) — đúng khoảng 0–4% của văn liệu. Phiên bản RLS thắng
   HAR có ý nghĩa ở kỳ hạn 1 ngày (+1,9% MSE, +2,8% QLIKE).
 
+- ĐỐI ĐẦU TRỰC TIẾP VỚI BÀI DÙNG CÙNG DỮ LIỆU (vòng 25, mục 11): trên đúng
+  dữ liệu, nhãn và thước đo của Gupta & Pierdzioch (2022), mô hình RLS của
+  em hơn mô hình chuẩn của bài 15,5% ở kỳ hạn 5 ngày (p ≈ 0,02–0,03); M2
+  hơn 13,6% (p ≈ 0,06). Phần lớn lợi thế đến từ việc em dùng toàn bộ lịch
+  sử, còn bài chỉ dùng cửa sổ 1 năm gần nhất.
+
 - KIỂM LẠI KẾT QUẢ LỢI SUẤT MẠNH NHẤT (vòng 23, mục 9): VRP dự báo lợi suất
   vàng (Nguyen et al. 2019, A2). Bản dựng từ dữ liệu miễn phí, kiểm trên
   2014–2026: R² ngoài mẫu ÂM ở mọi kỳ hạn — KHÔNG tái lập được.
@@ -467,3 +473,46 @@ Kỳ hạn 1 ngày: RLS thắng HAR có ý nghĩa (MSE +1,9%, p=0,04; QLIKE +2,8
     đến 05/2023 nên không dùng được để dự báo hiện tại.
 
 Chạy lại: python experiments/m2_on_risklab.py
+
+
+11. ĐỐI ĐẦU TRỰC TIẾP VỚI GUPTA & PIERDZIOCH (2022) — vòng 25
+===============================================================================
+Đây là bài uy tín duy nhất dùng đúng nguồn Risk Lab (B3). Em dựng lại đúng
+thiết kế của bài: HAR trên MỨC biến động (không lấy log), trung bình tuần
+t−5..t−1 và tháng t−22..t−1, kỳ hạn h > 1 lấy trung bình h ngày tới, ước
+lượng OLS trên cửa sổ TRƯỢT 250 ngày (1 năm). Tiêu chí ghi trước khi chạy.
+
+A. Tái lập số của bài (Bảng 1, vàng, 2000–2019, R² hiệu chỉnh toàn mẫu):
+                                  h = 1    h = 5    h = 22
+  Bài (HAR + 5 biến khí hậu)      0,522    0,705    0,703
+  Em, cột "5 phút" của Risk Lab   0,457    0,648    0,674   (lệch > 0,05)
+  Em, cột "QMLE" của Risk Lab     0,542    0,708    0,724   (khớp trong 0,02)
+  => Bài nhiều khả năng dùng cột QMLE (em phát hiện sau khi chạy, nên chạy
+  lại phần B với cả hai cột để kiểm độ vững).
+
+B. Đối đầu trên nhãn và thước đo CỦA BÀI (2009-01 → 2019-11, ~2.718 phiên):
+  mức giảm MSE so với mô hình chuẩn của bài (HAR, cửa sổ trượt 250 ngày)
+                          cột 5 phút                  cột QMLE
+                       h=1     h=5     h=22        h=1     h=5     h=22
+  HAR, toàn bộ lịch sử +3,7%*  +14,4%*  +32,9%     +2,1%   +14,3%*  +33,4%
+  M2 (32 đặc trưng)    +2,3%   +13,7%   +28,3%     −0,8%   +13,6%   +28,9%
+  RLS (32 đặc trưng)   +4,0%*  +15,5%*  +34,1%     +1,0%   +15,6%*  +34,9%
+  (*) có ý nghĩa thống kê (p < 0,05). M2 ở h=5: p ≈ 0,06. Ở h=22 mọi mô
+  hình hơn bài khoảng 30% nhưng p 0,07–0,12 (tập kiểm định chồng lấp nhiều).
+
+Đọc kết quả:
+  - Mô hình RLS của em thắng mô hình chuẩn của bài có ý nghĩa ở kỳ hạn 5 ngày
+    trên cả hai cột dữ liệu; M2 hơn 13,6% nhưng chưa đạt mức 5%.
+  - Phần lớn lợi thế KHÔNG đến từ kiến trúc phức tạp mà từ việc dùng TOÀN BỘ
+    lịch sử: chỉ riêng HAR fit trên toàn bộ lịch sử đã hơn bài 14% (h=5) và
+    khoảng 33% (h=22). Cửa sổ 1 năm của bài vứt bỏ dữ liệu cũ — đúng cơ chế
+    "quên" mà em đo được ở vòng 9b của dự án. So với HAR toàn bộ lịch sử,
+    RLS của em chỉ hơn thêm khoảng 1,5%.
+  - Kết quả chính của bài (biến rủi ro khí hậu giúp ở kỳ hạn 22 ngày) em
+    CHƯA tái lập được: file biến khí hậu (Faccini, trên OneDrive) không tải
+    tự động được. Nhưng vì mô hình chuẩn của bài yếu ở h=22 (R² ngoài mẫu
+    0,48–0,51 so với 0,65–0,68 của mô hình dùng toàn bộ lịch sử), cải thiện
+    so với nó dễ đạt hơn so với một mô hình chuẩn mạnh.
+
+Chạy lại: python experiments/vs_gupta_pierdzioch.py
+          python experiments/vs_gupta_pierdzioch.py --column qmle

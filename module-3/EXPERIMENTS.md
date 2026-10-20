@@ -21,6 +21,7 @@ lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ li�
 **Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.** **Nhưng chỉ ngang HAR (vòng 20):** HAR fit OLS mỗi ngày đạt 0,931; M2 hơn 0,9%, p=0,30 — kỹ năng biến động chính là hiệu ứng HAR. **Trên RV 5 phút của văn liệu (vòng 21), công thức M2 thua HAR ~6%** — do chuẩn hoá nhân quả, không do học online (RLS online = HAR). Sửa chuẩn hoá trên nhãn của dự án (vòng 22): **không cải thiện** — giữ nguyên.
 **Tái lập kết quả lợi suất mạnh nhất của văn liệu (vòng 23, VRP — Nguyen et al. 2019):** R²oos âm ở mọi kỳ hạn 2014–2026 — **không tái lập**.
 **Kiến trúc M2 đầy đủ trên RV 5 phút (vòng 24):** M2 + 3 feature RV hơn HAR 3% ở h=5 (chưa có ý nghĩa); RLS-32 thắng HAR có ý nghĩa ở h=1 (+1,9% / +2,8%).
+**Đối đầu Gupta & Pierdzioch 2022 trên dữ liệu & thước đo của họ (vòng 25):** RLS-32 thắng benchmark của bài ở h=5 (+15,5%, p≈0,02–0,03, cả 2 cột Risk Lab); M2-32 +13,6% (p≈0,06); phần lớn lợi thế đến từ cửa sổ mở rộng so với cửa sổ trượt 250 ngày của bài.
 **Continual learning:** quên do **vứt dữ liệu cũ bằng cửa sổ cứng**, không do
 fit theo lô (vòng 9b). Gọi lại model chế độ cũ **không nhân rộng được** (vòng 8).
 **H2 phát biểu lại:** online **ngang** retrain-trên-toàn-bộ-lịch-sử về độ chính
@@ -318,6 +319,37 @@ cấu hình dự án (Risk Lab dừng 05/2023, không dùng được cho dự b�
 
 ---
 
+## Đối đầu Gupta & Pierdzioch 2022 (vòng 25)
+
+Bài duy nhất trong văn liệu uy tín dùng đúng nguồn Risk Lab. Thiết kế của bài: HAR trên **mức** vol,
+RV_w = TB t−5..t−1, RV_m = TB t−22..t−1, nhãn h>1 = TB h ngày tới, OLS **cửa sổ trượt 250 ngày**,
+2000-01-05 → 2019-11-27. `experiments/vs_gupta_pierdzioch.py` (cột 5 phút; `--column qmle` hậu kiểm).
+
+**Phần A — tái lập số của bài (Bảng 1, vàng, HAR + 5 biến khí hậu: adj R² 0,522 / 0,705 / 0,703):**
+cột 5 phút cho 0,457 / 0,648 / 0,674 — lệch > 0,05 theo đăng ký. Hậu kiểm: cột **QMLE** cho
+0,542 / 0,708 / 0,724, khớp trong 0,02 → bài nhiều khả năng dùng cột QMLE (không phải dữ liệu đổi).
+
+**Phần B — đối đầu trên nhãn và loss của bài** (2009-01 → 2019-11, ~2.718 phiên; mọi dự báo nhân cùng
+một hệ số mức nhân quả; MSE so với HAR trượt 250 của bài):
+
+```
+                         cot 5 phut                        cot QMLE (hau kiem)
+                    h=1           h=5           h=22        h=1        h=5            h=22
+HAR mo rong     +3.7% THANG   +14.4% THANG   +32.9%     +2.1%     +14.3% THANG   +33.4%
+HAR-log         +2.1%         +12.0% THANG   +31.6%     -3.0%     +10.4%         +32.8%
+M2-32           +2.3%         +13.7% (p=.06) +28.3%     -0.8%     +13.6% (p=.06) +28.9%
+RLS-32          +4.0% THANG   +15.5% THANG   +34.1%     +1.0%     +15.6% THANG   +34.9%
+(h=22: p .07-.12, ngang theo quy tac)
+```
+
+**Phán quyết:** RLS-32 thắng benchmark của bài có ý nghĩa ở h=5 trên cả hai cột (và h=1 với cột 5 phút);
+M2-32 hơn ~13,6% nhưng p≈0,06. **Phần lớn lợi thế đến từ cửa sổ mở rộng** — HAR mở rộng đơn thuần đã
+hơn bài 14% ở h=5 và ~33% ở h=22: cửa sổ trượt 250 ngày của bài vứt dữ liệu cũ, đúng cơ chế quên vòng 9b.
+So với HAR mở rộng, RLS-32 chỉ hơn thêm ~1,5% (h=5). Bảng 2 của bài (biến khí hậu giúp ở h=22) **chưa tái
+lập** được vì file biến khí hậu (Faccini, OneDrive) không tải tự động được.
+
+---
+
 ## Tái lập VRP của Nguyen, Prokopczuk & Wese Simen 2019 (vòng 23)
 
 Kết quả lợi suất dương mạnh nhất tìm được trong văn liệu uy tín (JIMF): VRP + LJP của vàng dự báo
@@ -435,5 +467,7 @@ python experiments/literature_rv_diagnose.py   # vong 21 hau kiem: chuan hoa nha
 python experiments/fix_scaling.py              # vong 22: chuan hoa dong bang / RLS
 python experiments/replicate_vrp.py            # vong 23: VRP (Nguyen et al. 2019)
 python experiments/m2_on_risklab.py            # vong 24: kien truc M2 day du tren Risk Lab
+python experiments/vs_gupta_pierdzioch.py      # vong 25: doi dau Gupta & Pierdzioch 2022
+python experiments/vs_gupta_pierdzioch.py --column qmle   # vong 25 hau kiem
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.
