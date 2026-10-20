@@ -52,16 +52,16 @@ RV_FEATURES = [f"{s}_level" for s in RV_SERIES]
 EVAL_START, FREEZE = pd.Timestamp("2009-01-01"), pd.Timestamp("2009-01-01")
 
 
-def joined_frame(config) -> tuple[pd.DataFrame, int]:
+def joined_frame(config, column: str = "rv5") -> tuple[pd.DataFrame, int]:
     frame = load(ROOT / config["data"]["processed_file"])
     L.load_table()                                   # makes sure the Risk Lab file exists
     rl = pd.read_csv(ROOT / "data" / "raw" / "risklab_gc.csv", index_col=0, parse_dates=True)
-    rl = rl[rl["rv5"] > 0]
+    rl = rl[rl[column] > 0]
     frame = frame[frame.index <= rl.index[-1]]
     keep = frame.index.isin(rl.index)
     dropped = int((~keep).sum())
     frame = frame[keep].copy()
-    v = (rl["rv5"] ** 2 / 252.0).reindex(frame.index)
+    v = (rl[column] ** 2 / 252.0).reindex(frame.index)
     frame["rl_v"] = v
     frame["rlvm"] = np.log(v.rolling(22).mean())
     frame["rlvd"] = np.log(v) - frame["rlvm"]

@@ -288,3 +288,33 @@ Danh gia 2009-01 -> 05/2023 (~3540 phien). MSE / QLIKE (ty so MSE so voi B1):
   h=22: tat ca ngang HAR.
 Doc: kien truc M2 + du lieu RV tot (M2-32) = HAR + 3% (khong y nghia), dung khoang 0-4% van lieu;
   RLS-32 la mo hinh duy nhat thang HAR co y nghia (h=1). Khong doi cau hinh du an (Risk Lab dung 05/2023).
+
+=== VONG 25 (DOI DAU VOI GUPTA & PIERDZIOCH 2022, RESOURCES POLICY) -- ghi luc 2026-10-20 11:14:45 +0700 ===
+Bai: Risk Lab RV 5 phut vang, 2000-01-05 -> 2019-11-27; HAR-RV tren MUC vol (khong log), RV_w = TB t-5..t-1,
+  RV_m = TB t-22..t-1, nhan h>1 = TB RV h ngay toi; OLS cua so TRUOT 250 ngay; Clark-West.
+  Bang 1 (vang, HAR + 5 bien khi hau, toan mau): adj R2 0.5220 / 0.7049 / 0.7029 (h = 1/5/22).
+  Bang 2 (vang): CW p HAR+All vs HAR = 0.4594 / 0.2493 / 0.0001.
+Bien khi hau (Faccini) nam tren OneDrive, chua tai duoc tu dong -> KHONG tai lap Bang 2.
+Phan A (tai lap so lieu cua bai): adj R2 toan mau cua HAR (theo dinh nghia cua bai) tren cung giai doan.
+  Ky vong: thap hon nhe 0.522/0.705/0.703 (bai co them 5 bien). Lech > 0.05 -> du lieu Risk Lab da doi.
+Phan B (doi dau): 2009-01 -> 2019-11-27 (giao giai doan bai va giai doan danh gia cua em), nhan CUA BAI
+  (TB vol nam hoa h ngay toi). Benchmark = HAR muc, truot 250 (dung mo hinh cua bai).
+  Doi thu: HAR muc mo rong, HAR-log mo rong (vong 21), M2-32, RLS-32 (vong 24, cung cau hinh).
+  Du bao log phuong sai doi ra vol: sqrt(252 exp(yhat)) x he so muc nhan qua (TB mo rong thuc/du bao,
+  lui h) -- CUNG quy tac cho MOI mo hinh ke ca benchmark.
+  Loss CHINH: MSE tren nhan cua bai; DM (HAC lag max(5,h)). "Thang bai" khi MSE thap hon, p < 0.05.
+  Bao cao them MAE, QLIKE. Khong chon lai sau khi xem.
+
+--- KET QUA VONG 25 (ghi 2026-10-20 11:17:32 +0700) ---
+Phan A (cot rv5 theo dang ky): adj R2 HAR 0.457 / 0.648 / 0.674 vs bai 0.522 / 0.705 / 0.703 -> LECH > 0.05 o h=1,5.
+  HAU KIEM (khong dang ky): cot QMLE cua Risk Lab cho 0.542 / 0.708 / 0.724 -> khop bai trong 0.02
+  => bai nhieu kha nang dung cot QMLE, khong phai du lieu doi. Chay lai Phan B voi QMLE lam kiem do vung.
+Phan B, 2009-01 -> 2019-11-27, ~2718 phien, MSE so voi HAR muc truot 250 (benchmark cua bai):
+  cot rv5 : h1 RLS-32 +4.0% (p=.017) THANG, HAR mo rong +3.7% (p=.001) THANG, M2-32 +2.3% (p=.30)
+            h5 RLS-32 +15.5% (p=.023) THANG, HAR mo rong +14.4% (p=.016) THANG, HAR-log +12.0% (p=.046) THANG,
+               M2-32 +13.7% (p=.057) ngang
+            h22 tat ca +28..+34% nhung p .07-.10 -> ngang
+  cot qmle: h1 tat ca ngang | h5 RLS-32 +15.6% (p=.028) THANG, HAR mo rong +14.3% (p=.027) THANG,
+               M2-32 +13.6% (p=.065) ngang | h22 +29..+35%, p .09-.12 ngang
+Doc: phan lon loi the den tu CUA SO MO RONG so voi cua so truot 250 ngay cua bai (vut du lieu cu -- dung
+  phat hien vong 9b); so voi HAR mo rong, RLS-32 chi hon them ~1.5% (h=5).
