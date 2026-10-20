@@ -208,6 +208,21 @@ def fetch_risklab(root: str = "GC") -> pd.DataFrame:
     return frame[~frame.index.duplicated(keep="last")].sort_index()
 
 
+CBOE_INDEX_URL = "https://cdn-api.cboe.com/api/global/us_indices/daily_prices/{symbol}_History.csv"
+
+
+def fetch_cboe_index(symbol: str, name: str) -> pd.Series:
+    """Daily close of a CBOE index from CBOE's own history file (e.g. ``GVZ``).
+
+    The publisher's file, used when FRED's mirror is unreachable. Note GVZ here
+    starts 2009-09-18, later than FRED's GVZCLS (2008-06).
+    """
+    frame = pd.read_csv(io.BytesIO(_get(CBOE_INDEX_URL.format(symbol=symbol))))
+    out = pd.Series(frame.iloc[:, 1].to_numpy(),
+                    index=pd.to_datetime(frame.iloc[:, 0], format="%m/%d/%Y"))
+    return _clean(out, name)
+
+
 def fetch_bex() -> pd.DataFrame:
     """Daily risk-aversion and uncertainty indices of Bekaert, Engstrom & Xu (2022).
 

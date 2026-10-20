@@ -209,3 +209,50 @@ HAU KIEM (KHONG dang ky, khong dung de doi cau hinh) -- vi sao ONL thua:
   M2 voi chuan hoa co dinh: -1.3% (p=.0003) / -1.6% (p=.08); voi chuan hoa nhan qua: -5.6% / -6.0%.
   => Thu pham la CHUAN HOA NHAN QUA (cung gia tri feature anh xa khac nhau qua cac nam -> trong so cu lech),
      khong phai hoc online. Phan con lai do SGD bac 1: ~1.3-1.6%. Can vong 22 CO DANG KY truoc khi doi cau hinh.
+
+=== VONG 22 (SUA CHUAN HOA) -- ghi luc 2026-10-20 10:46:22 +0700 ===
+Ly do: vong 21 hau kiem -- chuan hoa nhan qua (thong ke mo rong troi) lam M2 thua HAR ~6% tren RV 5 phut.
+Hai ung vien, co dinh TRUOC:
+  A  M2 hien tai (SGD, Polyak 0.98, hieu chuan, canh bao drift) + thong ke chuan hoa DONG BANG tu 2009-01-01
+     (= thong ke cuoi pretrain 2003-2008; van winsorize +-3 sigma).
+  B  RLS (binh phuong toi thieu de quy, quen 1.0 = OLS mo rong online) + chuan hoa dong bang, khoi tao OLS
+     tren pretrain, KHONG hieu chuan, cung 29 feature.
+Danh gia CHINH: nhiem vu bien dong cua du an (nhan log ty so, 2009-2026), so voi M2 hien tai.
+  Do do: MAE (thuoc do du an) DM HAC lag 5; Holm cho 2 so sanh.
+  DOI CAU HINH sang ung vien chi khi: MAE tot hon co y nghia sau Holm VA MSE khong te hon co y nghia.
+  Neu CA HAI dat: chon A (thay doi it nhat) -- quy tac co dinh, khong chon theo diem eval.
+  Neu khong dat: giu nguyen, ghi la am tinh.
+PHU (chi bao cao): (1) A, B tren RV 5 phut Risk Lab so voi HAR (vong 21) -- co khep khoang 6% khong;
+  (2) nhiem vu return h=1: A so voi M2 hien tai (return giu cau hinh du the nao).
+
+--- KET QUA VONG 22 (ghi 2026-10-20 10:48:30 +0700) ---
+Bien dong (4469 phien), MAE x B1: M2 hien tai 0.9233 | A 0.9261 | B (RLS) 0.9198.
+  A vs hien tai: MAE -0.30% p=0.011 (Holm 0.022) -> TE HON; MSE -0.49% p=0.059 -> khong dat.
+  B vs hien tai: MAE +0.38% p=0.54 (Holm 0.54); MSE +2.16% p=0.12 -> khong dat.
+  => QUYET DINH: GIU NGUYEN cau hinh (am tinh).
+Phu 1 Risk Lab (MSE log vs HAR): A -1.29% (p=.0003) / -1.55% (p=.08) / +1.88% (p=.45); B 0.00% ca 3 h.
+Phu 2 return h=1: A vs hien tai MAE -0.005% p=0.86 -> khong khac.
+Doc: loi chuan hoa chi hai khi nhan la MUC (log phuong sai, Risk Lab); voi nhan LOG TY SO cua du an
+  (da chuan hoa theo bien dong qua khu) chuan hoa nhan qua khong hai, dong bang con hai nhe.
+
+=== VONG 23 (TAI LAP NGUYEN, PROKOPCZUK & WESE SIMEN 2019 JIMF) -- ghi luc 2026-10-20 10:48:30 +0700 ===
+Bai goc: VRP vang (+ LJP) du bao loi suat vang tuong lai theo thang; R2oos 1 thang +2.53% (CW p=.10),
+  3-24 thang +5.97..+12.83% (p<.02); mau 1996-2015; quyen chon vang tra phi.
+Ban mien phi: VRP_t = (GVZ/100)^2/12 (GVZ FRED GVZCLS, lui 1 ngay) - tong binh phuong loi suat ngay
+  vang COMEX trong thang t. KHONG co LJP. Loi suat: ln(gia cuoi thang t+h / cuoi thang t), GC=F.
+Thiet ke: hoi quy r_{t,t+h} = a + b VRP_t, cua so mo rong, 60 thang dau de uoc luong (GVZ tu 06/2008
+  -> OOS tu ~06/2013 den 09/2026). h in {1, 3, 6, 12} thang. Benchmark: trung binh lich su de quy.
+  R2oos + Clark-West (HAC lag h). Bao cao rieng giai doan SAU bai bao (2016-01 tro di).
+Tieu chi TAI LAP: o h >= 3, R2oos > 0 VA CW p < 0.05 o it nhat 2/3 horizon (3, 6, 12); dau he so b
+  duong nhu bai. h = 1: chi bao cao. Khong doi dinh nghia/horizon sau khi xem.
+  [Sai lech du lieu, ghi 2026-10-20 10:57:13 +0700 TRUOC khi chay] FRED (GVZCLS) va trinh duyet deu khong truy cap
+  duoc; dung file goc cua CBOE (GVZ_History.csv) bat dau 2009-09-18 -> OOS bat dau ~09/2014 thay vi ~06/2013.
+  Moi tieu chi khac giu nguyen.
+
+--- KET QUA VONG 23 (ghi 2026-10-20 11:03:37 +0700) ---
+205 thang 2009-09 -> 2026-09; OOS 2014-09 -> 2026-08. VRP duong 75% so thang (hop ly).
+R2oos (CW p) toan bo OOS: h1 -0.66% (.67) | h3 -4.20% (.92) | h6 -3.74% (.89) | h12 -7.86% (.996)
+  sau bai bao (2016+): h1 -0.08% | h3 -4.31% | h6 -3.72% | h12 -7.88%.
+He so VRP toan mau h=1: -2.76 (bai bao +0.45, dau NGUOC).
+Tieu chi: 0/3 -> KHONG TAI LAP. Gioi han: khong co LJP (bai dung ca hai); GVZ la quyen chon GLD,
+  khong phai COMEX; GC=F khong dieu chinh roll (them nhieu nho vao loi suat thang).
