@@ -167,3 +167,45 @@ PRIMARY M2 vs HAR-log: |e| p=0.298, e^2 p=0.681, QLIKE hc p=0.711 (HAR hon nhe) 
   Ket luan: M2 NGANG HAR. Ky nang bien dong cua M2 chinh la hieu ung HAR (tri nho bien dong);
   20 feature them + hoc online khong them gi co y nghia. HAR-log thang B1, B0 (p<0.0001).
   Cau hinh M2 giu nguyen (theo dang ky).
+
+=== VONG 21 (DU LIEU CUA VAN LIEU: RV 5 PHUT RISK LAB) -- ghi luc 2026-10-20 10:38:58 +0700 ===
+Muc dich: kiem phuong phap tren DUNG proxy cac bai uy tin dung, va tai lap ket qua duong cua ho.
+Du lieu: Risk Lab (D. Xiu) GC Gold Futures COMEX, cot 5Min-Trade (vol nam hoa), 2003-01 -> 2023-05-26
+  (nguon dung o 05/2023). v_t = vol^2/252. Truoc 2007 la thoi ky san giao dich (~200 lenh/ngay) -> nhieu hon.
+  Bien ngoai: GPR ngay (Caldara-Iacoviello, du an da co), BEX ra_bex ngay (Bekaert-Engstrom-Xu,
+  ban 2026-10-05; trong so GMM uoc luong tren toan mau -> co lookahead o trong so, giong Demirer 2019).
+  Ca hai lui 1 ngay. Dung log.
+Nhan: y_h = ln(trung binh v_{t+1..t+h}), h in {1, 5, 22}.
+Mo hinh (moi h):
+  RW      : ln trung binh v cua h ngay qua
+  HAR     : OLS y_h ~ ln v_t + ln v_5 + ln v_22, cua so mo rong tu 2003, fit lai moi ngay, nhan da dao han
+  HAR+GPR, HAR+BEX : nhu tren them 1 bien (tai lap Gkillas 2020 FRL / Demirer 2019 NAJEF)
+  ONL     : cong thuc M2 -- SGD (eta0 0.001, alpha 0.01), Polyak 0.98, hieu chuan co alpha 0.99,
+            chuan hoa nhan qua, khoi tao tu OLS tren 2003-2008; nhan = y_h - ln v_22 (gan 0)
+  ONL+X   : ONL them GPR + BEX
+Danh gia: 2009-01-02 -> nhan dao han cuoi. Loss: MSE tren log (L2) va QLIKE tren phuong sai
+  (du bao = exp(yhat) x he so muc nhan qua, CUNG quy tac cho moi mo hinh). DM, HAC lag max(5,h).
+Cau hoi va tieu chi (moi so sanh: "thang" chi khi p<0.05 tren CA HAI loss):
+  Q1 HAR vs RW (ky vong thang lon).
+  Q2 HAR+GPR vs HAR o h=1,5 -> tai lap Gkillas neu thang.
+  Q3 HAR+BEX vs HAR o h=1,5,22 -> tai lap Demirer neu thang; so do lon voi 2.6-4.0% o h=5.
+  Q4 ONL vs HAR -> thang / ngang / thua. Q5 ONL+X vs ONL.
+  Bao cao them MZ-R2 (log) de dat canh Luo 2022 (0.22/0.17/0.03) va Gupta-Pierdzioch.
+  Khong chon lai mo hinh/tham so sau khi xem ket qua. Nhieu so sanh -> doc p tho than trong.
+
+--- KET QUA VONG 21 (ghi 2026-10-20 10:42:15 +0700) ---
+Danh gia 2009-01-02 -> 05/2023, n = 3548 / 3544 / 3527 (h = 1 / 5 / 22). Giam loss so voi doi chung (MSE log; QLIKE):
+  Q1 HAR vs RW      h1 +28.8% (p<.0001); +21.2% (p<.0001) THANG | h5 +16.4% (p<.0001); +8.3% (p=.10) ngang theo quy tac
+                    | h22 +17.1% (p=.0001); +16.2% (p<.0001) THANG
+  Q2 HAR+GPR vs HAR h1 -0.4% (p=.006); -0.4% (p=.03) THUA | h5 ngang  -> KHONG tai lap Gkillas 2020
+  Q3 HAR+BEX vs HAR h1 +1.4% (p=.0004); +1.1% (p=.03) THANG | h5 +1.0% (p=.08); +1.6% (p=.02) ngang | h22 ngang
+                    -> tai lap MOT PHAN Demirer 2019 (h1 co, h5 mot loss); do lon ~1-1.6% < 2.6-4.0% cua bai
+  Q4 ONL vs HAR     h1 -5.6% (p<.0001); -5.9% (p<.0001) THUA | h5 -6.0% (p=.0003); -8.5% (p=.0007) THUA | h22 ngang
+  Q5 ONL+X vs ONL   ngang ca 3 h.
+  MZ-R2 HAR (log): 0.58 / 0.64 / 0.56 (Luo 2022, 2012-2017: 0.22 / 0.17 / 0.03).
+HAU KIEM (KHONG dang ky, khong dung de doi cau hinh) -- vi sao ONL thua:
+  RLS (online, bac 2) tren feature tho hoac chuan hoa CO DINH theo pretrain = HAR dung 0.00%.
+  RLS tren chuan hoa NHAN QUA (thong ke mo rong, troi theo thoi gian) = -6.1% / -5.9%.
+  M2 voi chuan hoa co dinh: -1.3% (p=.0003) / -1.6% (p=.08); voi chuan hoa nhan qua: -5.6% / -6.0%.
+  => Thu pham la CHUAN HOA NHAN QUA (cung gia tri feature anh xa khac nhau qua cac nam -> trong so cu lech),
+     khong phai hoc online. Phan con lai do SGD bac 1: ~1.3-1.6%. Can vong 22 CO DANG KY truoc khi doi cau hinh.

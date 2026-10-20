@@ -183,6 +183,46 @@ def fetch_lbma(url: str, value_index: int = 0, name: str = "gold") -> pd.Series:
     return _clean(pd.Series(dict(rows)), name)
 
 
+RISKLAB_URL = "https://dachxiu.chicagobooth.edu/data.php?ticker={root}&ft=1"
+BEX_URL = ("https://www.nancyxu.net/_files/ugd/"
+           "efd0b7_0a8d3633a3ad4be7b8f536261e500250.xlsx?dn=BEX_Indices_20261005.xlsx")
+
+
+def fetch_risklab(root: str = "GC") -> pd.DataFrame:
+    """Daily realized volatility of a futures contract from Dacheng Xiu's Risk Lab.
+
+    The source the gold-volatility literature uses (Gupta & Pierdzioch 2022):
+    estimates from intraday trades, annualised. Columns kept: ``rv5`` (5-minute
+    trades), ``qmle`` (QMLE on all trades) and ``trades`` (count). The site is
+    for research use only, so the file stays in ``data/raw`` and out of git.
+    Coverage for GC ends 2023-05-26 at the time of writing.
+    """
+    text = _get(RISKLAB_URL.format(root=root)).decode()
+    rows = [line.split() for line in text.split("\n")[6:]]
+    rows = [r for r in rows if len(r) >= 14]
+    frame = pd.DataFrame({
+        "rv5": [float(r[5]) for r in rows],
+        "qmle": [float(r[2]) for r in rows],
+        "trades": [float(r[13]) for r in rows],
+    }, index=pd.to_datetime([r[1] for r in rows], format="%Y%m%d"))
+    return frame[~frame.index.duplicated(keep="last")].sort_index()
+
+
+def fetch_bex() -> pd.DataFrame:
+    """Daily risk-aversion and uncertainty indices of Bekaert, Engstrom & Xu (2022).
+
+    Used by Demirer et al. (2019) to forecast realized gold volatility. The
+    weights that combine the financial instruments are estimated by GMM on the
+    full sample, so the history carries a mild look-ahead in those weights; the
+    report has to say so.
+    """
+    frame = pd.read_excel(io.BytesIO(_get(BEX_URL)), sheet_name="DATA_PLOT_daily",
+                          usecols=[0, 1, 2]).dropna()
+    frame.columns = ["day", "ra_bex", "unc_bex"]
+    frame.index = pd.to_datetime(frame.pop("day").astype("int64").astype(str), format="%Y%m%d")
+    return frame.sort_index()
+
+
 def download_all(
     config: dict, out_dir: Path, refresh: bool = False
 ) -> dict[str, pd.Series]:
