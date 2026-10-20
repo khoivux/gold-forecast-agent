@@ -18,7 +18,8 @@ là bằng chứng không tự hợp lý hóa sau khi thấy kết quả.
 **Nhiệm vụ lợi suất:** mọi kỹ năng so với dự báo 0 là drift; không gì thắng
 trung bình lịch sử trên MAE; tín hiệu nhỏ trên loss bình phương trượt cả hai
 lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ liệu.
-**Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.** **Nhưng chỉ ngang HAR (vòng 20):** HAR fit OLS mỗi ngày đạt 0,931; M2 hơn 0,9%, p=0,30 — kỹ năng biến động chính là hiệu ứng HAR. **Trên RV 5 phút của văn liệu (vòng 21), công thức M2 thua HAR ~6%** — do chuẩn hoá nhân quả, không do học online (RLS online = HAR).
+**Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.** **Nhưng chỉ ngang HAR (vòng 20):** HAR fit OLS mỗi ngày đạt 0,931; M2 hơn 0,9%, p=0,30 — kỹ năng biến động chính là hiệu ứng HAR. **Trên RV 5 phút của văn liệu (vòng 21), công thức M2 thua HAR ~6%** — do chuẩn hoá nhân quả, không do học online (RLS online = HAR). Sửa chuẩn hoá trên nhãn của dự án (vòng 22): **không cải thiện** — giữ nguyên.
+**Tái lập kết quả lợi suất mạnh nhất của văn liệu (vòng 23, VRP — Nguyen et al. 2019):** R²oos âm ở mọi kỳ hạn 2014–2026 — **không tái lập**.
 **Continual learning:** quên do **vứt dữ liệu cũ bằng cửa sổ cứng**, không do
 fit theo lô (vòng 9b). Gọi lại model chế độ cũ **không nhân rộng được** (vòng 8).
 **H2 phát biểu lại:** online **ngang** retrain-trên-toàn-bộ-lịch-sử về độ chính
@@ -268,6 +269,50 @@ của dự án.
 
 ---
 
+## Sửa chuẩn hoá (vòng 22)
+
+Đăng ký trước 2 ứng viên và quy tắc chọn. `core/prequential.py` thêm `freeze_scaling_after`;
+`learners/online.py` thêm `RLSLearner` (bình phương tối thiểu đệ quy, online, chỉ giữ ma trận k×k).
+`experiments/fix_scaling.py`.
+
+```
+Bien dong h=5 (nhan cua du an), 4469 phien     MAE x B1   so voi M2 hien tai
+M2 hien tai (chuan hoa nhan qua)                0.9233
+A  M2 + chuan hoa dong bang tu 2009             0.9261     -0.30%  p=0.011 (Holm 0.022)  TE HON
+B  RLS + chuan hoa dong bang                    0.9198     +0.38%  p=0.54                ngang
+Phu: Risk Lab MSE log vs HAR  A -1.3% / -1.6% / +1.9%   B 0.00% (h = 1 / 5 / 22)
+Phu: return h=1  A vs hien tai -0.005%, p=0.86
+```
+
+**Phán quyết: giữ nguyên.** Lỗi chuẩn hoá chỉ gây hại khi nhãn là *mức* (log phương sai trên
+Risk Lab); nhãn *log tỉ số* của dự án đã tự chuẩn hoá theo biến động quá khứ nên chuẩn hoá nhân
+quả không hại — đóng băng còn hại nhẹ (winsorize theo thống kê 2003–2008 cắt mất giá trị mới).
+Bài học thiết kế: chuẩn hoá nhân quả phải đi cùng nhãn không thứ nguyên; với nhãn mức, dùng RLS.
+
+---
+
+## Tái lập VRP của Nguyen, Prokopczuk & Wese Simen 2019 (vòng 23)
+
+Kết quả lợi suất dương mạnh nhất tìm được trong văn liệu uy tín (JIMF): VRP + LJP của vàng dự báo
+lợi suất tháng, R²oos +2,5% (1 tháng) đến +12,8% (24 tháng), mẫu 1996–2015. Bản miễn phí:
+VRP = GVZ²/12 − tổng bình phương lợi suất ngày trong tháng; GVZ lấy từ file gốc của CBOE
+(FRED không truy cập được — sai lệch dữ liệu đã ghi vào log TRƯỚC khi chạy). Không có LJP.
+`experiments/replicate_vrp.py`.
+
+```
+205 thang 2009-09 -> 2026-09, OOS 2014-09 -> 2026-08, cua so mo rong, 60 thang dau
+h (thang)      1        3        6        12
+R2oos       -0.66%   -4.20%   -3.74%   -7.86%
+CW p         0.67     0.92     0.89     0.996
+He so VRP toan mau h=1: -2.76 (bai bao +0.45)
+```
+
+**Không tái lập (0/3 kỳ hạn).** Giới hạn: thiếu LJP; GVZ là quyền chọn GLD chứ không phải COMEX;
+GC=F không điều chỉnh roll. Nhưng chiều của kết quả rõ ràng: trên giai đoạn sau bài báo, VRP không
+giúp dự báo lợi suất vàng tốt hơn trung bình lịch sử.
+
+---
+
 ## Đối chiếu với 10 bài báo tham khảo (không phải vòng thí nghiệm)
 
 `experiments/compare_papers.py` dựng lại giai đoạn test của từng bài trong
@@ -360,5 +405,7 @@ python experiments/compare_papers.py           # doi chieu 10 bai bao voi naive
 python experiments/compare_har.py              # vong 20: benchmark HAR
 python experiments/literature_rv.py            # vong 21: RV 5 phut Risk Lab, GPR, BEX
 python experiments/literature_rv_diagnose.py   # vong 21 hau kiem: chuan hoa nhan qua
+python experiments/fix_scaling.py              # vong 22: chuan hoa dong bang / RLS
+python experiments/replicate_vrp.py            # vong 23: VRP (Nguyen et al. 2019)
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.

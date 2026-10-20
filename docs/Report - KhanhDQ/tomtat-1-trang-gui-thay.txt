@@ -13,7 +13,8 @@ NĂM KẾT LUẬN CHÍNH
    lịch sử ở 0/24 — phần hơn là do vàng có xu hướng tăng, không phải kỹ năng.
    Các hướng cải thiện (momentum dài hạn, gộp dự báo, kiểm trên kim loại khác)
    đều thất bại; các lần kiểm cuối em đăng ký tiêu chí trước khi chạy. Một quy
-   luật đã công bố (hiệu ứng tháng 9/11 của vàng, Baur 2013) đảo ngược sau 2010.
+   luật đã công bố (hiệu ứng tháng 9/11 của vàng, Baur 2013) đảo ngược sau 2010;
+   kết quả VRP dự báo lợi suất (Nguyen et al. 2019) cũng không tái lập được.
 
 2. BIẾN ĐỘNG của vàng thì dự báo được, và kết quả vững.
    Sai số = 0,9233 lần baseline "biến động giữ nguyên", = 0,9525 lần trung bình
@@ -29,7 +30,8 @@ NĂM KẾT LUẬN CHÍNH
    Online chính xác ngang retrain trên toàn bộ lịch sử nhưng tốn ít hơn 13–190
    lần và không phải lưu dữ liệu. Online không tạo ra tín hiệu dự báo mới.
    (Trên dữ liệu biến động 5 phút, cách chuẩn hoá đặc trưng của em làm mô
-   hình kém HAR 6%; thuật toán online RLS thì trùng HAR — đang sửa.)
+   hình kém HAR 6%; thuật toán online RLS thì trùng HAR. Với nhãn của em,
+   sửa chuẩn hoá không cải thiện nên em giữ cấu hình.)
 
 4. Catastrophic forgetting đến từ việc VỨT BỎ DỮ LIỆU CŨ, không phải từ học
    online.
