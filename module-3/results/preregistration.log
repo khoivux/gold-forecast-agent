@@ -331,3 +331,27 @@ Tieu chi: RLS "du bao duoc" chi khi MAE thap hon B0 voi DM p<0.05 VA Clark-West 
 Loi suat ngay, 4473 phien 2009-2026. MAE/B0: M2 0.9990 (DM p .47, CW p .12) | RLS 1.0000 (DM p .997, CW p .25).
 R2oos vs B0: M2 -0.24% | RLS -0.23%. Dung huong: M2 52.0%, RLS 52.3%, ty le ngay tang 52.8%.
 => RLS KHONG hon trung binh lich su. Ket luan loi suat ngay khong doi.
+
+=== VONG 27 (SUA DU LIEU + GVZ CHO BIEN DONG) -- ghi luc 2026-10-20 14:11:08 +0700 ===
+Luu ban cu: git tag truoc-vong-27; data/processed/v1_truoc_vong27/; results/v1_truoc_vong27/.
+Sua du lieu (khong phai thi nghiem): CPI lag 15 -> 45 ngay; bo 4 phien khong chot gia (2006-09-04,
+  2007-01-02, 2023-11-23, 2025-07-04). Chay lai bang chot: M2 bien dong 0.9233 -> 0.9233; return M2/B0
+  0.9990 -> 0.9990 -> KHONG doi ket luan.
+OHLC GC=F (Yahoo) -- LOAI, KHONG thi nghiem: 735 phien H=L, 440 phien OHLC mau thuan (2003-2011);
+  bien do Garman-Klass chi bang 30-75% RV 5 phut Risk Lab den 2020; chi tu 2021 moi khop (corr .71-.82).
+GVZ (CBOE, tu 2009-09-18, lui 1 ngay): 2 feature khong thu nguyen, = 0 truoc khi co du lieu:
+  gvzr = ln(GVZ/100/sqrt252) - ln sd20 (bien dong ky vong / bien dong 20 phien qua), gvzd = thay doi 5 phien cua ln GVZ.
+Nhiem vu: bien dong h=5 cua du an (nhan cu, khong doi). Danh gia 2011-01-01 -> 10/2026 (de HAR+GVZ co >= 1 nam).
+Mo hinh: B1, M2-29 (hien tai), M2-31 (+gvzr, gvzd; hoc trong so GVZ online tu 2009-09),
+  HAR-log (vong 20), HAR-log+GVZ (OLS mo rong, them ln GVZ va gvzd, chi tren dong co GVZ).
+CHINH: M2-31 vs M2-29: MAE DM p<0.05 va MSE khong te hon co y nghia -> "GVZ giup M2".
+PHU: HAR+GVZ vs HAR (kieu van lieu); M2-31 vs HAR+GVZ. QLIKE (hieu chinh muc nhan qua) bao cao them.
+Khong doi gi sau khi xem; doi cau hinh du an chi khi CHINH dat.
+
+--- KET QUA VONG 27 (ghi 2026-10-20 14:12:55 +0700) ---
+Danh gia 2011-01-03 -> 2026-10-08, 3963 phien. MAE x B1: HAR-log .931 | HAR+GVZ .892 | M2-29 .922 | M2-31 .907.
+CHINH M2-31 vs M2-29: MAE +1.55% (p=.0002), MSE +3.46% (p=.0001), QLIKE +6.37% (p=.002) -> DAT: GVZ giup M2.
+PHU HAR+GVZ vs HAR: MAE +4.15%, MSE +9.56%, QLIKE +10.27% (p<=.0002).
+PHU M2-31 vs HAR+GVZ: MAE -1.70% (p=.14), MSE -5.54% (p=.007), QLIKE -4.27% (p=.07) -> HAR+GVZ tot hon M2-31.
+=> Theo dang ky: DOI cau hinh bien dong sang M2 + GVZ (tasks.volatility.features: vol_gvz). HAR+GVZ la mo hinh
+   tot nhat nhung viec dung no lam cau hinh chua dang ky -> de vong sau (RLS tren feature HAR+GVZ = ban online).

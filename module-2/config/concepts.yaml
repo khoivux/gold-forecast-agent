@@ -572,3 +572,21 @@ concepts:
         positive: "{value:.0%} so phien trong 20 phien la cu nhay > 2 do lech chuan"
         negative: "{value:.0%} so phien trong 20 phien la cu nhay > 2 do lech chuan"
         unit: share
+
+  # Vong 27 (2026-10-20): bien dong ky vong tu quyen chon vang (CBOE GVZ), them vao nhiem vu bien dong.
+  Option-Implied Volatility (M3 daily):
+    description: "Muc bien dong ma thi truong quyen chon dang dinh gia cho vang (GVZ) so voi bien dong thuc te gan day"
+    positive_direction: neutral
+    owner: M3
+    features:
+      - gvzr_level
+      - gvzd_level
+    evidence_templates:
+      gvzr_level:
+        positive: "Bien dong ky vong cao hon bien dong 20 phien qua (log ty so {value:+.2f})"
+        negative: "Bien dong ky vong thap hon bien dong 20 phien qua (log ty so {value:+.2f})"
+        unit: log_ratio
+      gvzd_level:
+        positive: "GVZ tang {value:+.1%} trong 5 phien"
+        negative: "GVZ giam {value:+.1%} trong 5 phien"
+        unit: log_change

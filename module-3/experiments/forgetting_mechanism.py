@@ -75,7 +75,7 @@ from experiments.regime_matrix import (                            # noqa: E402
 )
 from experiments.run_experiment import volatility_target           # noqa: E402
 from features.online_features import (                             # noqa: E402
-    VOLATILITY_FEATURES, OnlineFeatureBuilder,
+    VOLATILITY_FEATURES, OnlineFeatureBuilder, feature_names_for,
 )
 from learners.calibration import ShrinkageCalibrator               # noqa: E402
 from learners.online import build_schema, make_learner             # noqa: E402
@@ -87,9 +87,7 @@ def run_task(task: str, config: dict):
     tcfg = cfg["tasks"][task]
     kind = tcfg["learner"]
     cfg["learner"]["params"][kind] = dict(tcfg.get("params", {}))
-    names = (cfg["features"]["full_set"] + list(VOLATILITY_FEATURES)
-             if tcfg.get("features") == "vol"
-             else cfg["features"][f"{tcfg.get('features', 'core')}_set"])
+    names = feature_names_for(tcfg.get("features", "core"), cfg)
     if task == "volatility":
         horizon = cfg["target"]["aux_task"]["window"]
         target_fn, scale_target = volatility_target(horizon), False

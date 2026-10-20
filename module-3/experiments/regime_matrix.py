@@ -57,7 +57,7 @@ from continual.drift import build_controller                         # noqa: E40
 from continual.replay import SegmentedReplayBuffer                   # noqa: E402
 from core.prequential import run_prequential                         # noqa: E402
 from data_io.align import load                                       # noqa: E402
-from features.online_features import OnlineFeatureBuilder, VOLATILITY_FEATURES  # noqa: E402
+from features.online_features import OnlineFeatureBuilder, VOLATILITY_FEATURES, feature_names_for  # noqa: E402
 from learners.base import ZeroForecast                               # noqa: E402
 from learners.calibration import ShrinkageCalibrator                 # noqa: E402
 from learners.online import build_schema, make_learner, seed_linear_weights  # noqa: E402
@@ -194,9 +194,7 @@ def main() -> None:
     config["learner"]["params"] = dict(config["learner"]["params"])
     config["learner"]["params"][kind] = dict(task_cfg["params"])
 
-    names = (config["features"]["full_set"] + list(VOLATILITY_FEATURES)
-             if task_cfg.get("features") == "vol"
-             else config["features"][f"{task_cfg.get('features', 'core')}_set"])
+    names = feature_names_for(task_cfg.get("features", "core"), config)
 
     target_fn, scale_target = None, True
     horizon = task_cfg.get("horizon") or config["target"]["horizon"]

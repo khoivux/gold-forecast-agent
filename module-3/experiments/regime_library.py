@@ -64,7 +64,7 @@ from experiments.run_experiment import (                           # noqa: E402
     build_learners, volatility_target,
 )
 from features.online_features import (                             # noqa: E402
-    VOLATILITY_FEATURES, OnlineFeatureBuilder,
+    GVZ_FEATURES, VOLATILITY_FEATURES, OnlineFeatureBuilder,
 )
 from learners.calibration import ShrinkageCalibrator               # noqa: E402
 from learners.online import build_schema, make_learner, seed_linear_weights  # noqa: E402
@@ -84,6 +84,8 @@ def task_setup(task: str, config: dict):
         cfg["learner"]["polyak"] = float(tcfg["polyak"])
     if tcfg.get("features") == "vol":
         names = cfg["features"]["full_set"] + list(VOLATILITY_FEATURES)
+    elif tcfg.get("features") == "vol_gvz":          # round 27
+        names = cfg["features"]["full_set"] + list(VOLATILITY_FEATURES) + list(GVZ_FEATURES)
     else:
         names = cfg["features"][f"{tcfg.get('features', 'core')}_set"]
     target_fn = volatility_target(HORIZON) if task == "volatility" else None

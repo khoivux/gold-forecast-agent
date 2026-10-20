@@ -32,7 +32,7 @@ warnings.filterwarnings("ignore")
 
 from core.prequential import run_prequential                        # noqa: E402
 from data_io.align import load                                      # noqa: E402
-from features.online_features import OnlineFeatureBuilder, VOLATILITY_FEATURES  # noqa: E402
+from features.online_features import OnlineFeatureBuilder, VOLATILITY_FEATURES, feature_names_for  # noqa: E402
 from learners.base import ZeroForecast                              # noqa: E402
 from learners.calibration import ShrinkageCalibrator                # noqa: E402
 from learners.online import build_schema, make_learner              # noqa: E402
@@ -58,10 +58,7 @@ def main() -> None:
     if task_cfg.get("params"):
         config["learner"]["params"][kind] = dict(task_cfg["params"])
 
-    if task_cfg.get("features") == "vol":
-        names = config["features"]["full_set"] + list(VOLATILITY_FEATURES)
-    else:
-        names = config["features"][f"{task_cfg.get('features', 'core')}_set"]
+    names = feature_names_for(task_cfg.get("features", "core"), config)
 
     target_fn, scale_target = None, True
     horizon = config["target"]["horizon"]

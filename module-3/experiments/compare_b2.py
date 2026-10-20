@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT)); warnings.filterwarnings("ignore")
 
 from core.prequential import run_prequential
 from data_io.align import load
-from features.online_features import OnlineFeatureBuilder, VOLATILITY_FEATURES
+from features.online_features import OnlineFeatureBuilder, VOLATILITY_FEATURES, feature_names_for
 from learners.base import ZeroForecast
 from learners.periodic import PeriodicRetrainLearner
 from metrics import accuracy, inference
@@ -37,9 +37,7 @@ def main() -> None:
     task = sys.argv[1] if len(sys.argv) > 1 else "return"
     cfg = yaml.safe_load((ROOT / "config/online_config.yaml").read_text(encoding="utf-8"))
     tc = cfg.get("tasks", {}).get(task, {})
-    names = (cfg["features"]["full_set"] + list(VOLATILITY_FEATURES)
-             if tc.get("features") == "vol"
-             else cfg["features"][f"{tc.get('features','core')}_set"])
+    names = feature_names_for(tc.get("features", "core"), cfg)
     target_fn, scale_target, horizon = None, True, cfg["target"]["horizon"]
     if task == "volatility":
         from experiments.run_experiment import volatility_target

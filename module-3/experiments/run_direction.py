@@ -46,7 +46,7 @@ from continual.replay import SegmentedReplayBuffer             # noqa: E402
 from core.prequential import run_prequential                   # noqa: E402
 from data_io.align import load                                 # noqa: E402
 from features.online_features import (                         # noqa: E402
-    VOLATILITY_FEATURES, OnlineFeatureBuilder,
+    VOLATILITY_FEATURES, OnlineFeatureBuilder, feature_names_for,
 )
 from learners.classify import (                                # noqa: E402
     CausalBaseRate, LogitCalibrator, build_class_schema, logistic_batch_fit,
@@ -78,7 +78,7 @@ def main() -> None:
     parser.add_argument("--learner", default="logistic",
                         help="logistic | pa_classifier | arf_class | hat")
     parser.add_argument(
-        "--features", choices=["core", "full", "vol", "m1", "core+m1"],
+        "--features", choices=["core", "full", "vol", "vol_gvz", "m1", "core+m1"],
         default="core",
         help="m1 = chi lop thong tin moi tu module-1; core+m1 = ca hai")
     parser.add_argument("--calibrate", action="store_true",
@@ -94,8 +94,8 @@ def main() -> None:
         config["learner"]["params"] = dict(config["learner"]["params"])
         config["learner"]["params"][args.learner] = dict(task_cfg["params"])
 
-    if args.features == "vol":
-        names = config["features"]["full_set"] + list(VOLATILITY_FEATURES)
+    if args.features in ("vol", "vol_gvz"):
+        names = feature_names_for(args.features, config)
     elif args.features == "core+m1":
         names = config["features"]["core_set"] + config["features"]["m1_set"]
     else:

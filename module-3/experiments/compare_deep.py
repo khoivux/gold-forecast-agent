@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT)); warnings.filterwarnings("ignore")
 
 from core.prequential import run_prequential
 from data_io.align import load
-from features.online_features import OnlineFeatureBuilder, VOLATILITY_FEATURES
+from features.online_features import OnlineFeatureBuilder, VOLATILITY_FEATURES, feature_names_for
 from learners.base import ZeroForecast
 from learners.calibration import ShrinkageCalibrator
 from learners.online import build_schema, make_learner
@@ -35,9 +35,7 @@ def main() -> None:
     cfg["learner"] = dict(cfg["learner"]); cfg["learner"]["params"] = dict(cfg["learner"]["params"])
     if tc.get("params"): cfg["learner"]["params"][kind] = dict(tc["params"])
 
-    names = (cfg["features"]["full_set"] + list(VOLATILITY_FEATURES)
-             if tc.get("features") == "vol"
-             else cfg["features"][f"{tc.get('features','core')}_set"])
+    names = feature_names_for(tc.get("features", "core"), cfg)
     target_fn, scale_target = None, True
     horizon = cfg["target"]["horizon"]
     if task == "volatility":

@@ -240,7 +240,7 @@ def leakage_check(table: pd.DataFrame, config: dict, task: str) -> list[str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--features", choices=["core", "full", "vol"], default="core")
+    parser.add_argument("--features", choices=["core", "full", "vol", "vol_gvz"], default="core")
     parser.add_argument("--learner", default=None,
                         help="passive_aggressive | sgd | fimtdd | arf_reg")
     parser.add_argument("--task", choices=["return", "return_h5", "volatility"],
@@ -277,9 +277,9 @@ def main() -> None:
                   "label is not observable sooner")
             horizon = aux_window
 
-    if args.features == "vol":
-        from features.online_features import VOLATILITY_FEATURES
-        feature_names = config["features"]["full_set"] + list(VOLATILITY_FEATURES)
+    if args.features in ("vol", "vol_gvz"):
+        from features.online_features import feature_names_for
+        feature_names = feature_names_for(args.features, config)
     else:
         feature_names = config["features"][f"{args.features}_set"]
     eval_start = pd.Timestamp(config["split"]["eval_start"])

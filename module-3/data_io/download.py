@@ -169,6 +169,34 @@ def fetch_yfinance(ticker: str, name: str, start: str) -> pd.Series:
     return _clean(close, name)
 
 
+def fetch_yfinance_ohlc(ticker: str, start: str) -> pd.DataFrame:
+    """Daily open / high / low / close for one ticker (round 27).
+
+    ``fetch_yfinance`` keeps the close only. The day's range carries far more
+    information about that day's volatility than the close-to-close change, so
+    range-based estimators (Parkinson 1980, Garman-Klass 1980) need the full bar.
+    """
+    import yfinance as yf
+
+    frame = None
+    for attempt in range(4):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            frame = yf.download(ticker, start=start, progress=False, auto_adjust=False,
+                                threads=False)
+        if frame is not None and len(frame):
+            break
+        if attempt < 3:
+            time.sleep(2 ** attempt)
+    if frame is None or len(frame) == 0:
+        raise RuntimeError(f"yfinance returned nothing for {ticker}")
+    if isinstance(frame.columns, pd.MultiIndex):
+        frame.columns = frame.columns.get_level_values(0)
+    out = frame[["Open", "High", "Low", "Close"]].rename(columns=str.lower)
+    out.index = pd.DatetimeIndex(out.index).tz_localize(None).normalize()
+    return out[~out.index.duplicated(keep="last")].sort_index().dropna()
+
+
 def fetch_lbma(url: str, value_index: int = 0, name: str = "gold") -> pd.Series:
     """LBMA fix prices; ``v`` is [USD, GBP, EUR].
 

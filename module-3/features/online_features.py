@@ -43,7 +43,13 @@ PRICE_SERIES = ("dxy", "oil", "sp500", "silver", "cpi")
 # Series quoted as a rate or an index level: changes are differences, because a
 # yield can be zero or negative and a ratio would be undefined or explosive.
 LEVEL_SERIES = ("real_yield", "nominal_10y", "nominal_2y", "breakeven", "vix",
-                "gpr", "gpr_threat", "gpr_act")
+                "gpr", "gpr_threat", "gpr_act",
+                # round 27: CBOE gold implied volatility, already dimensionless
+                # (see data_io.align.add_gvz_columns); 0 before 2009-09
+                "gvzr", "gvzd")
+
+# Round 27: option-implied volatility inputs for the volatility task.
+GVZ_FEATURES = ("gvzr_level", "gvzd_level")
 
 GOLD_FEATURES = (
     "ret_lag_1", "ret_lag_2", "ret_lag_3", "ret_lag_4", "ret_lag_5",
@@ -91,6 +97,19 @@ VOLATILITY_FEATURES = (
     "semivol_neg_20", "semivol_pos_20", "semivol_ratio_20",
     "jump_count_20",
 )
+
+
+def feature_names_for(spec: str, config: dict) -> list[str]:
+    """Feature list for a task's ``features`` setting ("core", "full", "vol", "vol_gvz", ...).
+
+    One place for the choice, so a new option (round 27's "vol_gvz") cannot be
+    silently read as a different set by scripts that compared against "vol".
+    """
+    if spec == "vol":
+        return config["features"]["full_set"] + list(VOLATILITY_FEATURES)
+    if spec == "vol_gvz":
+        return config["features"]["full_set"] + list(VOLATILITY_FEATURES) + list(GVZ_FEATURES)
+    return list(config["features"][f"{spec}_set"])
 
 
 def _std(values) -> float:
