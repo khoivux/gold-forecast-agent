@@ -20,7 +20,8 @@ NĂM KẾT LUẬN CHÍNH
    Sai số = 0,9233 lần baseline "biến động giữ nguyên", = 0,9525 lần trung bình
    lịch sử (p < 0,0001); thắng baseline ở cả 8/8 giai đoạn thị trường; thắng họ
    mô hình GARCH. Nhưng chỉ NGANG mô hình HAR chuẩn của ngành (chênh 0,9%,
-   p = 0,30): phần dự báo được chính là "trí nhớ" của biến động.
+   p = 0,30): phần dự báo được chính là "trí nhớ" của biến động. Trên dữ
+   liệu 5 phút của văn liệu, M2 hơn HAR ~3% (chưa có ý nghĩa thống kê).
 
 3. Vai trò thật của học online: HẠN CHẾ THIỆT HẠI khi quy luật thay đổi,
    và RẺ.

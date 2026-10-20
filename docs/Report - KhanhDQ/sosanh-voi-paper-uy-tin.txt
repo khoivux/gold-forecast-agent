@@ -45,6 +45,11 @@ Số liệu của em: module-3/results/final_metrics.csv, compare_har.csv,
   việc học online (thuật toán online RLS cho kết quả trùng HAR). Em thử sửa
   trên nhãn của dự án (vòng 22): không cải thiện, nên giữ nguyên cấu hình.
 
+- KIẾN TRÚC M2 ĐẦY ĐỦ TRÊN DỮ LIỆU 5 PHÚT (vòng 24, mục 10): khi được thêm
+  3 đặc trưng biến động 5 phút, M2 hơn HAR khoảng 3% ở kỳ hạn 5 ngày (chưa
+  có ý nghĩa thống kê) — đúng khoảng 0–4% của văn liệu. Phiên bản RLS thắng
+  HAR có ý nghĩa ở kỳ hạn 1 ngày (+1,9% MSE, +2,8% QLIKE).
+
 - KIỂM LẠI KẾT QUẢ LỢI SUẤT MẠNH NHẤT (vòng 23, mục 9): VRP dự báo lợi suất
   vàng (Nguyen et al. 2019, A2). Bản dựng từ dữ liệu miễn phí, kiểm trên
   2014–2026: R² ngoài mẫu ÂM ở mọi kỳ hạn — KHÔNG tái lập được.
@@ -431,3 +436,34 @@ kết quả rõ ràng: trong giai đoạn sau bài báo, VRP không giúp dự b
 vàng tốt hơn trung bình lịch sử. Điều này củng cố kết luận 1 của em.
 
 Chạy lại: python experiments/replicate_vrp.py
+
+
+10. KIẾN TRÚC M2 ĐẦY ĐỦ TRÊN DỮ LIỆU 5 PHÚT (vòng 24)
+===============================================================================
+Ở mục 8 em mới chạy "công thức" M2 với 3 đặc trưng HAR. Ở đây em chạy M2
+đúng như cấu hình của dự án (29 đặc trưng, học online, hiệu chỉnh, khởi tạo
+từ 2003–2008, cảnh báo drift) trong chính pipeline của dự án, với nhãn tính
+từ biến động 5 phút của Risk Lab. Tiêu chí ghi trước khi chạy. Đánh giá
+2009 → 05/2023, khoảng 3.540 phiên.
+
+Kỳ hạn 5 ngày (MSE và QLIKE càng nhỏ càng tốt):
+                                        MSE      QLIKE    so với HAR (MSE)
+  HAR (chuẩn của văn liệu)              0,1528   0,0962
+  M2, 29 đặc trưng gốc                  0,1641   0,1008   kém 7,4% (p=0,01)
+  M2, 29 + 3 đặc trưng 5 phút           0,1483   0,0916   hơn 2,9% (p=0,21)
+  RLS, 29 + 3 đặc trưng 5 phút          0,1481   0,0911   hơn 3,1% (p=0,13)
+  Thêm 3 đặc trưng 5 phút giúp M2 giảm sai số 9,6% (p < 0,0001).
+Kỳ hạn 1 ngày: RLS thắng HAR có ý nghĩa (MSE +1,9%, p=0,04; QLIKE +2,8%,
+  p=0,009); M2 (32 đặc trưng) ngang HAR. Kỳ hạn 22 ngày: tất cả ngang HAR.
+
+Đọc kết quả:
+  - Tốt nhất ở kỳ hạn 5 ngày là nhóm ngang nhau M2-32 và RLS-32: hơn HAR
+    khoảng 3%, nằm trong khoảng 0–4% mà các bài uy tín báo khi thêm biến vào
+    HAR (Demirer 2,6–4,0%; Luo 1,7–3,0%), nhưng chưa đủ ý nghĩa thống kê.
+  - Kiến trúc M2 đứng được trên dữ liệu sạch KHI có đầu vào sạch; với 29 đặc
+    trưng tính từ lợi suất ngày thì kém HAR. Nghĩa là chất lượng đầu vào quan
+    trọng hơn kiến trúc mô hình.
+  - Em không đổi cấu hình dự án theo kết quả này, vì Risk Lab chỉ có dữ liệu
+    đến 05/2023 nên không dùng được để dự báo hiện tại.
+
+Chạy lại: python experiments/m2_on_risklab.py

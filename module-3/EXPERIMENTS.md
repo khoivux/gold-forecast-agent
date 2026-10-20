@@ -20,6 +20,7 @@ trung bình lịch sử trên MAE; tín hiệu nhỏ trên loss bình phương t
 lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ liệu.
 **Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.** **Nhưng chỉ ngang HAR (vòng 20):** HAR fit OLS mỗi ngày đạt 0,931; M2 hơn 0,9%, p=0,30 — kỹ năng biến động chính là hiệu ứng HAR. **Trên RV 5 phút của văn liệu (vòng 21), công thức M2 thua HAR ~6%** — do chuẩn hoá nhân quả, không do học online (RLS online = HAR). Sửa chuẩn hoá trên nhãn của dự án (vòng 22): **không cải thiện** — giữ nguyên.
 **Tái lập kết quả lợi suất mạnh nhất của văn liệu (vòng 23, VRP — Nguyen et al. 2019):** R²oos âm ở mọi kỳ hạn 2014–2026 — **không tái lập**.
+**Kiến trúc M2 đầy đủ trên RV 5 phút (vòng 24):** M2 + 3 feature RV hơn HAR 3% ở h=5 (chưa có ý nghĩa); RLS-32 thắng HAR có ý nghĩa ở h=1 (+1,9% / +2,8%).
 **Continual learning:** quên do **vứt dữ liệu cũ bằng cửa sổ cứng**, không do
 fit theo lô (vòng 9b). Gọi lại model chế độ cũ **không nhân rộng được** (vòng 8).
 **H2 phát biểu lại:** online **ngang** retrain-trên-toàn-bộ-lịch-sử về độ chính
@@ -291,6 +292,32 @@ Bài học thiết kế: chuẩn hoá nhân quả phải đi cùng nhãn không 
 
 ---
 
+## Kiến trúc M2 đầy đủ trên dữ liệu Risk Lab (vòng 24)
+
+Vòng 21 chỉ chạy *công thức* M2 trên 3 input HAR. `experiments/m2_on_risklab.py` chạy M2 đúng như dự
+án cấu hình (29 feature, SGD, Polyak 0,98, hiệu chuẩn 0,99, seed Huber, cảnh báo drift) trong vòng
+prequential của dự án, trên nhãn dạng M2: ln(TB v tới h ngày) − ln(TB v 22 ngày qua), v = RV 5 phút
+Risk Lab. Sai số bằng sai số trên nhãn vòng 21 → so trực tiếp. Khung ghép 5.012 phiên 2003-02 → 2023-05
+(bỏ 90 ngày không có Risk Lab); đánh giá 2009 → 05/2023.
+
+```
+h=5           MSE     QLIKE   MSE/B1      so voi HAR (MSE / QLIKE)
+HAR          .1528    .0962   .803
+M2-29        .1641    .1008   .862        -7.4% (p=.010) / -4.8% (p=.16)  ngang (MSE thua)
+M2-32        .1483    .0916   .779        +2.9% (p=.21)  / +4.7% (p=.13)  ngang
+RLS-32       .1481    .0911   .778        +3.1% (p=.13)  / +5.3% (p=.048) ngang
+M2-32 vs M2-29: +9.6% / +9.1%, p<.0001 -> feature RV giup M2 ro rang
+h=1:  RLS-32 vs HAR +1.9% (p=.037) / +2.8% (p=.009) THANG; M2-32 ngang; M2-29 thua (-10.9% / -8.3%)
+h=22: tat ca ngang HAR
+```
+
+**Tốt nhất (h=5, theo đăng ký): nhóm ngang nhau RLS-32 và M2-32** (p=0,92), cả hai hơn HAR ~3% nhưng
+chưa có ý nghĩa — đúng khoảng 0–4% của văn liệu. Chỉ RLS-32 thắng HAR có ý nghĩa, ở h=1. Kiến trúc M2
+giữ được trên dữ liệu sạch **khi có input sạch**; với 29 feature từ lợi suất ngày thì kém HAR. Không đổi
+cấu hình dự án (Risk Lab dừng 05/2023, không dùng được cho dự báo hiện tại).
+
+---
+
 ## Tái lập VRP của Nguyen, Prokopczuk & Wese Simen 2019 (vòng 23)
 
 Kết quả lợi suất dương mạnh nhất tìm được trong văn liệu uy tín (JIMF): VRP + LJP của vàng dự báo
@@ -407,5 +434,6 @@ python experiments/literature_rv.py            # vong 21: RV 5 phut Risk Lab, GP
 python experiments/literature_rv_diagnose.py   # vong 21 hau kiem: chuan hoa nhan qua
 python experiments/fix_scaling.py              # vong 22: chuan hoa dong bang / RLS
 python experiments/replicate_vrp.py            # vong 23: VRP (Nguyen et al. 2019)
+python experiments/m2_on_risklab.py            # vong 24: kien truc M2 day du tren Risk Lab
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.

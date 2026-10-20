@@ -365,4 +365,5 @@ M3 (nếu có) ─────────────────────�
 | 2026-10-20 | M3 | Vòng 20: thêm `module-3/experiments/compare_har.py` — benchmark HAR-RV; M2 biến động **ngang HAR** (p=0,30). So sánh với 14 bài uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-tin.txt` |
 | 2026-10-20 | M3 | Vòng 21: `fetch_risklab`, `fetch_bex` trong `data_io/download.py`; `experiments/literature_rv.py` (+ `_diagnose`) — RV 5 phút Risk Lab: M2 thua HAR ~6% do chuẩn hoá nhân quả; RLS online = HAR |
 | 2026-10-20 | M3 | Vòng 22: `freeze_scaling_after` (core/prequential.py), `RLSLearner` (learners/online.py), `experiments/fix_scaling.py` — không cải thiện, giữ cấu hình. Vòng 23: `fetch_cboe_index`, `experiments/replicate_vrp.py` — VRP (Nguyen 2019) không tái lập |
+| 2026-10-20 | M3 | Vòng 24: `experiments/m2_on_risklab.py` — kiến trúc M2 đầy đủ trên RV 5 phút: M2 + input RV ≈ RLS ≈ HAR + 3% (h=5); RLS thắng HAR ở h=1 |
 | | | *(Thêm dòng mới khi có thay đổi)* |
