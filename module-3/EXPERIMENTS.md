@@ -21,6 +21,7 @@ lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ li�
 **Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.** **Nhưng chỉ ngang HAR (vòng 20):** HAR fit OLS mỗi ngày đạt 0,931; M2 hơn 0,9%, p=0,30 — kỹ năng biến động chính là hiệu ứng HAR. **Trên RV 5 phút của văn liệu (vòng 21), công thức M2 thua HAR ~6%** — do chuẩn hoá nhân quả, không do học online (RLS online = HAR). Sửa chuẩn hoá trên nhãn của dự án (vòng 22): **không cải thiện** — giữ nguyên.
 **Tái lập kết quả lợi suất mạnh nhất của văn liệu (vòng 23, VRP — Nguyen et al. 2019):** R²oos âm ở mọi kỳ hạn 2014–2026 — **không tái lập**.
 **Kiến trúc M2 đầy đủ trên RV 5 phút (vòng 24):** M2 + 3 feature RV hơn HAR 3% ở h=5 (chưa có ý nghĩa); RLS-32 thắng HAR có ý nghĩa ở h=1 (+1,9% / +2,8%).
+**Vòng 27 — sửa dữ liệu + GVZ (đổi cấu hình):** CPI lag 15→45 ngày, bỏ 4 phiên không chốt giá (không đổi kết quả); OHLC Yahoo bị loại vì sai đến 2020; thêm GVZ (CBOE) vào nhiệm vụ biến động: **M2 0,9233 → 0,9105 vs B1 (0,9391 vs B0, R² 10,4%)**. HAR+GVZ (OLS) còn tốt hơn M2+GVZ.
 **RLS trên dữ liệu ban đầu (vòng 22, 26):** biến động h=5 ngang M2; lợi suất ngày MAE/B0 = 1,0000, R²oos −0,23% — không dự báo được. Ưu thế của RLS chỉ thấy trên dữ liệu 5 phút Risk Lab.
 **Đối đầu Gupta & Pierdzioch 2022 trên dữ liệu & thước đo của họ (vòng 25):** RLS-32 thắng benchmark của bài ở h=5 (+15,5%, p≈0,02–0,03, cả 2 cột Risk Lab); M2-32 +13,6% (p≈0,06); phần lớn lợi thế đến từ cửa sổ mở rộng so với cửa sổ trượt 250 ngày của bài.
 **Continual learning:** quên do **vứt dữ liệu cũ bằng cửa sổ cứng**, không do
@@ -225,6 +226,48 @@ M2 và HAR-log kém B1 1–2%; nhân mọi dự báo với cùng hệ số mức
 không → báo cả bốn cột. Cấu hình M2 giữ nguyên (đây là benchmark, không phải tinh chỉnh).
 
 So sánh với văn liệu uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-tin.txt`.
+
+---
+
+## Kiểm toán dữ liệu + GVZ (vòng 27) — ĐỔI CẤU HÌNH
+
+Bản cũ được lưu: tag git `truoc-vong-27`, `data/processed/v1_truoc_vong27/` (dữ liệu + config),
+`results/v1_truoc_vong27/` (kết quả). Cấu hình cũ chạy lại được bằng `tasks.volatility.features: vol`
+và bỏ khối `data.gvz`.
+
+**Kiểm toán dữ liệu gốc** — đạt: 5.975 phiên, 248–253/năm, không có dòng cuối tuần; không thấy nhảy
+giá ở 225 ngày chuyển hợp đồng (TB −0,06% vs +0,04%, p=0,19); các phiên cực trị khớp sự kiện thật.
+Hai lỗi đã sửa (không phải thí nghiệm):
+
+- **CPI rò rỉ ~4 tuần**: FRED đóng dấu CPI vào ngày đầu tháng tham chiếu, công bố ~ngày 10–15 tháng sau
+  → lag 15 ngày là sai, sửa thành 45. Chỉ ảnh hưởng nhóm `m1_set` (kết quả vốn đã âm), không vào M2.
+- **4 phiên không chốt giá** Yahoo vẫn ghi (2006-09-04, 2007-01-02, 2023-11-23, 2025-07-04): bỏ qua
+  `data.drop_sessions`.
+
+Chạy lại bảng chốt sau khi sửa: M2 biến động 0,9233 → 0,9233; return M2/B0 0,9990 → 0,9990 — không đổi.
+
+**OHLC Yahoo (GC=F) bị LOẠI trước khi thử:** 735 phiên High=Low, 440 phiên OHLC tự mâu thuẫn (2003–2011);
+biên độ Garman–Klass chỉ bằng 30–75% RV 5 phút Risk Lab đến 2020, chỉ từ 2021 mới khớp (tương quan 0,71–0,82).
+
+**GVZ (đăng ký trước):** `experiments/gvz_volatility.py`. Hai input không thứ nguyên, lùi 1 ngày, = 0 trước
+2009-09: `gvzr` = ln(GVZ/100/√252) − ln sd20 (kỳ vọng so với thực hiện), `gvzd` = thay đổi 5 phiên của ln GVZ.
+
+```
+Danh gia 2011-01 -> 2026-10, 3963 phien     MAE x B1
+HAR-log                                     0.931
+HAR-log + GVZ (OLS)                         0.892
+M2-29 (cau hinh cu)                         0.922
+M2-31 (+ GVZ)                               0.907
+M2-31 vs M2-29     MAE +1.55% (p=.0002)  MSE +3.46% (p=.0001)  QLIKE +6.37% (p=.002)  -> DAT
+HAR+GVZ vs HAR     MAE +4.15% (p=.0001)  MSE +9.56% (p<.0001)  QLIKE +10.27% (p=.0002)
+M2-31 vs HAR+GVZ   MAE -1.70% (p=.14)    MSE -5.54% (p=.007)   QLIKE -4.27% (p=.07)
+```
+
+**Phán quyết theo đăng ký: ĐỔI** `tasks.volatility.features` sang `vol_gvz` (31 feature). Bảng chốt
+toàn giai đoạn 2009–2026: **M2 0,9233 → 0,9105 vs B1** [0,8840; 0,9363], **0,9525 → 0,9391 vs B0**,
+R² 7,5% → **10,4%**. HAR+GVZ (OLS) tốt hơn M2+GVZ — dùng nó làm cấu hình cần vòng đăng ký riêng
+(bản online chính xác của nó là RLS trên cùng feature). Concept mới trong `module-2/config/concepts.yaml`:
+*Option-Implied Volatility (M3 daily)*. Lựa chọn feature gom vào `features.online_features.feature_names_for`.
 
 ---
 
@@ -471,5 +514,7 @@ python experiments/m2_on_risklab.py            # vong 24: kien truc M2 day du tr
 python experiments/vs_gupta_pierdzioch.py      # vong 25: doi dau Gupta & Pierdzioch 2022
 python experiments/vs_gupta_pierdzioch.py --column qmle   # vong 25 hau kiem
 python experiments/rls_return_daily.py         # vong 26: RLS, loi suat ngay, du lieu ban dau
+python build_dataset.py                        # vong 27: dung lai du lieu (CPI lag 45, bo 4 phien, them GVZ)
+python experiments/gvz_volatility.py           # vong 27: GVZ cho nhiem vu bien dong
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.

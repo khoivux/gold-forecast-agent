@@ -57,6 +57,8 @@ Nhưng M2 và M1a **thực chất hoà** (DM p = 0,787 và 0,171), và trên nhi
 
 > **Vòng 24 — M2 đầy đủ trên RV 5 phút.** M2 + 3 input RV Risk Lab hơn HAR ~3% ở h=5 (chưa có ý nghĩa), ngang RLS-32; RLS-32 thắng HAR có ý nghĩa ở h=1. M2 với 29 input từ lợi suất ngày kém HAR 7%.
 
+> **Vòng 27 — GVZ (ĐỔI CẤU HÌNH).** Thêm biến động kỳ vọng từ quyền chọn vàng (CBOE GVZ) vào nhiệm vụ biến động: M2 **0,9233 → 0,9105** vs B1, **0,9391** vs B0, R² 10,4% (đăng ký trước, p=0,0002). HAR+GVZ (OLS) còn tốt hơn: 0,892 vs B1 trên 2011–2026.
+
 > **Vòng 25 — đối đầu Gupta & Pierdzioch (2022), bài dùng đúng Risk Lab.** Trên nhãn và loss của bài (2009–2019): RLS-32 hơn HAR cửa sổ trượt 250 ngày của bài 15,5% ở h=5 (p≈0,02–0,03), M2-32 hơn 13,6% (p≈0,06). Phần lớn lợi thế là do cửa sổ mở rộng — HAR mở rộng đơn thuần đã hơn bài 14%.
 
 > **Cập nhật 20/10 — mọi "kỹ năng" return là drift.** Baseline B1 (`ŷ = 0`) giả định tài sản không có xu hướng, trong khi vàng tăng $1.200 → $4.190 trong 2017–2026. Thêm baseline **B0 = trung bình lịch sử nhân quả** — cái Welch & Goyal (2008) và Campbell & Thompson (2008) thực sự dùng — thì trên 3 tài sản × 4 thiết kế × 2 mô hình: **12/24 thắng B1 có ý nghĩa, 0/24 thắng B0**. Ô tốt nhất (vàng h=5, M1a) hơn B1 0,0131 điểm % nhưng hơn B0 chỉ 0,0013 (p=0,81): ~90% là drift. Sáu vòng đăng ký trước sau đó (combination forecast của Rapach–Strauss–Zhou, momentum dài của Moskowitz–Ooi–Pedersen, nhãn không gối nhau, cổng biến động, xác nhận trên bạch kim/palladium/đồng) đều **không thắng được B0**. Power tính trước cho thấy hiệu ứng cỡ R²oos 0,4% nằm ở trần phát hiện của 18 năm dữ liệu ngày. Chi tiết: [`EXPERIMENTS.md`](EXPERIMENTS.md).
@@ -154,6 +156,9 @@ Cùng nguồn với module-1 để hai module không bất đồng về "giá v�
 | DXY | yfinance | `DX-Y.NYB` | 1 ngày |
 | VIX | yfinance | `^VIX` | 1 ngày |
 | Lãi suất thực 10Y | FRED (CSV, không cần API key) | `DFII10` | 1 ngày |
+| Biến động kỳ vọng của vàng (vòng 27) | CBOE (file gốc) | `GVZ` | 1 ngày, từ 2009-09 |
+
+**Kiểm toán dữ liệu (vòng 27):** CPI lag sửa 15 → 45 ngày (FRED đóng dấu ngày đầu tháng tham chiếu); bỏ 4 phiên không chốt giá Yahoo vẫn ghi (`data.drop_sessions`); không thấy nhảy giá khi chuyển hợp đồng. OHLC của Yahoo cho GC=F **không dùng được trước 2021** (biên độ chỉ bằng 30–75% RV 5 phút). Bản dữ liệu cũ: `data/processed/v1_truoc_vong27/`.
 
 **Về publication lag:** hợp đồng vàng COMEX chốt lúc 13:30 ET, trước khi VIX đóng cửa (16:15 ET) và trước khi FRED công bố lợi suất. Dùng giá trị ngày `t` của các chuỗi đó để dự đoán return từ `t` sang `t+1` là rò rỉ. Lùi một ngày mất một ngày thông tin và làm pipeline an toàn với mọi cách neo thời điểm.
 

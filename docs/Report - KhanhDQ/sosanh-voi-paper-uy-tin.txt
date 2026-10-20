@@ -45,6 +45,12 @@ Số liệu của em: module-3/results/final_metrics.csv, compare_har.csv,
   việc học online (thuật toán online RLS cho kết quả trùng HAR). Em thử sửa
   trên nhãn của dự án (vòng 22): không cải thiện, nên giữ nguyên cấu hình.
 
+- THÊM GVZ (vòng 27, mục 12): biến động kỳ vọng từ quyền chọn vàng (CBOE)
+  giúp có ý nghĩa: M2 0,9233 → 0,9105 lần "giữ nguyên"; HAR + GVZ còn tốt
+  hơn (0,892), hơn HAR 4,2% MAE và 9,6% MSE. Đây là cải thiện lớn hơn mức
+  0–4% của các biến khác trong văn liệu, cùng hướng với Vidal &
+  Kristjanpoller (2020) và Nguyen et al. (2019): thông tin từ quyền chọn.
+
 - KIẾN TRÚC M2 ĐẦY ĐỦ TRÊN DỮ LIỆU 5 PHÚT (vòng 24, mục 10): khi được thêm
   3 đặc trưng biến động 5 phút, M2 hơn HAR khoảng 3% ở kỳ hạn 5 ngày (chưa
   có ý nghĩa thống kê) — đúng khoảng 0–4% của văn liệu. Phiên bản RLS thắng
@@ -516,3 +522,32 @@ B. Đối đầu trên nhãn và thước đo CỦA BÀI (2009-01 → 2019-11, ~
 
 Chạy lại: python experiments/vs_gupta_pierdzioch.py
           python experiments/vs_gupta_pierdzioch.py --column qmle
+
+
+12. KIỂM TOÁN DỮ LIỆU GỐC VÀ THÊM GVZ (vòng 27)
+===============================================================================
+Kiểm toán bộ dữ liệu gốc (giá COMEX theo ngày 2003–2026):
+  - Đạt: 248–253 phiên/năm, không có dòng cuối tuần, không thấy nhảy giá ở
+    225 ngày chuyển hợp đồng, các phiên cực trị khớp sự kiện thật.
+  - Lỗi 1 (đã sửa): CPI được dùng sớm ~4 tuần (độ trễ công bố đặt sai 15
+    ngày, đúng là ~45). Chỉ ảnh hưởng nhóm đặc trưng thử nghiệm, không vào M2.
+  - Lỗi 2 (đã sửa): 4 phiên sàn không chốt giá nhưng Yahoo vẫn ghi.
+  - Sửa xong, kết quả chốt không đổi (M2 biến động 0,9233 → 0,9233).
+  - Giá cao/thấp (OHLC) của Yahoo bị loại: sai nhiều đến 2020 (biên độ chỉ
+    bằng 30–75% biến động thật đo bằng dữ liệu 5 phút).
+  Bản cũ được lưu: git tag "truoc-vong-27" và thư mục v1_truoc_vong27.
+
+Thêm GVZ (biến động kỳ vọng 30 ngày của vàng, CBOE, từ 09/2009), tiêu chí
+ghi trước. Đánh giá 2011–2026, 3.963 phiên, MAE so với "giữ nguyên":
+  HAR                      0,931
+  HAR + GVZ                0,892   (hơn HAR: MAE 4,2%, MSE 9,6%, p ≤ 0,0002)
+  M2 cũ (29 đặc trưng)     0,922
+  M2 + GVZ (31 đặc trưng)  0,907   (hơn M2 cũ: MAE 1,6%, p = 0,0002)
+=> Đạt tiêu chí, em ĐỔI cấu hình M2. Trên toàn giai đoạn 2009–2026: M2 từ
+   0,9233 xuống 0,9105 lần "giữ nguyên" (0,9391 lần trung bình lịch sử),
+   R² từ 7,5% lên 10,4%.
+=> HAR + GVZ (hồi quy đơn giản) vẫn tốt hơn M2 + GVZ. Bản online chính xác
+   của nó là RLS trên cùng đặc trưng; em sẽ kiểm bằng một vòng đăng ký riêng.
+
+Chạy lại: python build_dataset.py
+          python experiments/gvz_volatility.py

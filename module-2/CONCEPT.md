@@ -104,7 +104,7 @@ tàn dư, cần sửa.
 
 | Nhiệm vụ | Kết quả | Kết luận |
 |---|---|---|
-| Biến động h=5 | M2 RelMAE **0,9284** vs B1 (p<0,0001, 8/8 chế độ, thắng GARCH); **0,9578** [0,9345; 0,9820] vs **B0**, p=0,0002; R² +6,7%. Sau tinh chỉnh đồng thời (vòng 19): **0,9233** vs B1, **0,9525** vs B0. **HAR** fit mỗi ngày: 0,931 vs B1 — M2 ngang HAR (p=0,30, vòng 20) | **Dương, vững** — nhưng ~40% phần hơn B1 là độ chệch của nhãn, và toàn bộ kỹ năng là hiệu ứng HAR |
+| Biến động h=5 | M2 RelMAE **0,9284** vs B1 (p<0,0001, 8/8 chế độ, thắng GARCH); **0,9578** [0,9345; 0,9820] vs **B0**, p=0,0002; R² +6,7%. Sau tinh chỉnh đồng thời (vòng 19): **0,9233** vs B1, **0,9525** vs B0. **HAR** fit mỗi ngày: 0,931 vs B1 — M2 ngang HAR (p=0,30, vòng 20). **Vòng 27 thêm GVZ: 0,9105 vs B1, 0,9391 vs B0, R² 10,4%** | **Dương, vững** — nhưng ~40% phần hơn B1 là độ chệch của nhãn, và toàn bộ kỹ năng là hiệu ứng HAR |
 | Return vs B1 (dự báo 0) | 12/24 cấu hình thắng có ý nghĩa | Bị lừa bởi drift ↓ |
 | Return vs **B0** (trung bình lịch sử) | **0/24** thắng có ý nghĩa | **Mọi "kỹ năng" return là drift** |
 | Online vs retrain **cửa sổ trượt** (B2-504) | B2 RelMAE 1,4232, quên gấp 12,5 lần | **Online thắng áp đảo** |
@@ -367,5 +367,6 @@ M3 (nếu có) ─────────────────────�
 | 2026-10-20 | M3 | Vòng 22: `freeze_scaling_after` (core/prequential.py), `RLSLearner` (learners/online.py), `experiments/fix_scaling.py` — không cải thiện, giữ cấu hình. Vòng 23: `fetch_cboe_index`, `experiments/replicate_vrp.py` — VRP (Nguyen 2019) không tái lập |
 | 2026-10-20 | M3 | Vòng 24: `experiments/m2_on_risklab.py` — kiến trúc M2 đầy đủ trên RV 5 phút: M2 + input RV ≈ RLS ≈ HAR + 3% (h=5); RLS thắng HAR ở h=1 |
 | 2026-10-20 | M3 | Vòng 25: `experiments/vs_gupta_pierdzioch.py` — đối đầu bài dùng Risk Lab: RLS-32 thắng benchmark của bài ở h=5 (+15,5%); lợi thế chủ yếu do cửa sổ mở rộng vs trượt 250 ngày |
+| 2026-10-20 | M3 | Vòng 27: kiểm toán dữ liệu (CPI lag 15→45, bỏ 4 phiên không chốt giá, loại OHLC Yahoo); GVZ (CBOE) vào nhiệm vụ biến động — `add_gvz_columns`, `feature_names_for`, `tasks.volatility.features: vol_gvz`; M2 0,9233 → 0,9105. Thêm concept *Option-Implied Volatility (M3 daily)* vào `config/concepts.yaml`. Bản cũ: tag `truoc-vong-27` |
 | 2026-10-20 | M3 | Vòng 26: `experiments/rls_return_daily.py` — RLS trên lợi suất ngày (dữ liệu ban đầu): ngang trung bình lịch sử (R²oos −0,23%) |
 | | | *(Thêm dòng mới khi có thay đổi)* |

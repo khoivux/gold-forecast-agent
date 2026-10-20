@@ -304,6 +304,12 @@ hình. Em cũng thử tái lập kết quả VRP dự báo lợi suất vàng (N
 2019, JIMF) bằng dữ liệu miễn phí: R² ngoài mẫu âm ở mọi kỳ hạn 2014–2026,
 không tái lập. Chi tiết: mục 8–9 của file trên.
 
+[Bổ sung 20/10 — vòng 27] Em kiểm toán bộ dữ liệu gốc, sửa 2 lỗi nhỏ (độ trễ
+CPI, 4 phiên không chốt giá; kết quả không đổi) và thêm biến động kỳ vọng
+từ quyền chọn vàng (GVZ của CBOE). GVZ giúp có ý nghĩa: mô hình biến động
+từ 0,9233 xuống 0,9105 lần "giữ nguyên", R² từ 7,5% lên 10,4%. Chi tiết:
+mục 12 của file "sosanh-voi-paper-uy-tin.txt".
+
 Em cũng tính TRẦN của R² cho nhiệm vụ này, vì nhãn đo biến động 5 phiên tới
 bằng chỉ 5 quan sát, nên một phần lớn phương sai của nhãn là nhiễu ước lượng
 mà KHÔNG mô hình nào dự được:
