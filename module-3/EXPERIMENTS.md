@@ -18,7 +18,7 @@ là bằng chứng không tự hợp lý hóa sau khi thấy kết quả.
 **Nhiệm vụ lợi suất:** mọi kỹ năng so với dự báo 0 là drift; không gì thắng
 trung bình lịch sử trên MAE; tín hiệu nhỏ trên loss bình phương trượt cả hai
 lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ liệu.
-**Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.** **Nhưng chỉ ngang HAR (vòng 20):** HAR fit OLS mỗi ngày đạt 0,931; M2 hơn 0,9%, p=0,30 — kỹ năng biến động chính là hiệu ứng HAR.
+**Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.** **Nhưng chỉ ngang HAR (vòng 20):** HAR fit OLS mỗi ngày đạt 0,931; M2 hơn 0,9%, p=0,30 — kỹ năng biến động chính là hiệu ứng HAR. **Trên RV 5 phút của văn liệu (vòng 21), công thức M2 thua HAR ~6%** — do chuẩn hoá nhân quả, không do học online (RLS online = HAR).
 **Continual learning:** quên do **vứt dữ liệu cũ bằng cửa sổ cứng**, không do
 fit theo lô (vòng 9b). Gọi lại model chế độ cũ **không nhân rộng được** (vòng 8).
 **H2 phát biểu lại:** online **ngang** retrain-trên-toàn-bộ-lịch-sử về độ chính
@@ -224,6 +224,50 @@ So sánh với văn liệu uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-t
 
 ---
 
+## Dữ liệu của văn liệu: RV 5 phút Risk Lab (vòng 21)
+
+Đăng ký: `results/preregistration.log` (trước khi viết script). `experiments/literature_rv.py`
+dùng biến động thực hiện 5 phút của vàng COMEX từ Risk Lab (D. Xiu) — nguồn của Gupta &
+Pierdzioch (2022) — đến 26/05/2023 (nguồn dừng ở đó), GPR (Gkillas 2020) và chỉ số ngại rủi ro
+BEX (Demirer 2019). Nhãn ln(trung bình phương sai h ngày tới), h = 1/5/22; đánh giá 2009 → 05/2023
+(~3.540 phiên). Hai loss MSE (log) và QLIKE (hiệu chỉnh mức nhân quả như nhau cho mọi mô hình);
+"thắng" chỉ khi p<0,05 trên cả hai.
+
+```
+giam loss so voi doi chung        h=1                   h=5                   h=22
+HAR vs RW            MSE / QLIKE  +28.8% / +21.2% THANG  +16.4% / +8.3%(p=.10)  +17.1% / +16.2% THANG
+HAR+GPR vs HAR                    -0.4% / -0.4%  THUA    ngang                  ngang
+HAR+BEX vs HAR                    +1.4% / +1.1%  THANG   +1.0%(p=.08)/+1.6%     ngang
+ONL (cong thuc M2) vs HAR         -5.6% / -5.9%  THUA    -6.0% / -8.5%  THUA    ngang
+ONL+GPR+BEX vs ONL                ngang                  ngang                  ngang
+MZ-R2 cua HAR (log)               0.58                   0.64                   0.56
+```
+
+- **Tái lập văn liệu:** HAR thắng random walk lớn (đúng như mọi bài). **GPR không tái lập**
+  (Gkillas 2020) — còn hơi hại ở h=1. **BEX tái lập một phần** (Demirer 2019): có ý nghĩa ở h=1,
+  ở h=5 chỉ một loss; độ lớn 1–1,6%, nhỏ hơn 2,6–4,0% của bài (bài chọn cửa sổ tốt nhất sau khi xem).
+- **Phương pháp của dự án:** công thức M2 **thua HAR ~6%** ở h=1 và 5. Trên proxy 5 lợi suất ngày
+  (vòng 20) chênh lệch này bị nhiễu che mất.
+
+**Hậu kiểm (không đăng ký, không đổi cấu hình)** — `experiments/literature_rv_diagnose.py`:
+
+```
+MSE log so voi HAR             h=1      h=5
+RLS, feature tho              0.00%    0.00%    <- hoc online bac 2 = HAR dung tuyet doi
+RLS, chuan hoa co dinh        0.00%    0.00%
+RLS, chuan hoa nhan qua      -6.1%    -5.9%    <- thu pham
+M2,  chuan hoa co dinh       -1.3%    -1.6%    <- phan con lai do SGD bac 1
+M2,  chuan hoa nhan qua      -5.6%    -6.0%
+```
+
+**Thủ phạm là chuẩn hoá nhân quả**, không phải học online: thống kê mở rộng trôi theo thời gian
+(mức biến động thời sàn giao dịch, 2008, 2020) nên cùng một giá trị feature ánh xạ khác nhau qua
+các năm và trọng số cũ lệch. RLS — thuật toán online chỉ giữ ma trận k×k, không lưu dữ liệu — trùng
+HAR đến 0,00%. Đổi cấu hình (chuẩn hoá cố định / RLS) cần **vòng 22 có đăng ký**, kiểm trên cả nhãn
+của dự án.
+
+---
+
 ## Đối chiếu với 10 bài báo tham khảo (không phải vòng thí nghiệm)
 
 `experiments/compare_papers.py` dựng lại giai đoạn test của từng bài trong
@@ -314,5 +358,7 @@ python experiments/tune_joint_volatility.py    # vong 19
 python experiments/tune_transfer.py            # vong 19b
 python experiments/compare_papers.py           # doi chieu 10 bai bao voi naive
 python experiments/compare_har.py              # vong 20: benchmark HAR
+python experiments/literature_rv.py            # vong 21: RV 5 phut Risk Lab, GPR, BEX
+python experiments/literature_rv_diagnose.py   # vong 21 hau kiem: chuan hoa nhan qua
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.

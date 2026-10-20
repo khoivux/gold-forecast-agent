@@ -363,4 +363,5 @@ M3 (nếu có) ─────────────────────�
 | 2026-10-20 | M3 | Vòng 19: tinh chỉnh đồng thời Polyak + α hiệu chuẩn cho mô hình biến động (0,9284 → 0,9233); bảng chốt M2 so với cả B1 lẫn B0 |
 | 2026-10-20 | M3 | Thêm `module-3/experiments/compare_papers.py`: tính naive + M2 trên đúng giai đoạn test của 10 bài báo tham khảo — mô hình của các bài kém naive 1,2–9,5 lần |
 | 2026-10-20 | M3 | Vòng 20: thêm `module-3/experiments/compare_har.py` — benchmark HAR-RV; M2 biến động **ngang HAR** (p=0,30). So sánh với 14 bài uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-tin.txt` |
+| 2026-10-20 | M3 | Vòng 21: `fetch_risklab`, `fetch_bex` trong `data_io/download.py`; `experiments/literature_rv.py` (+ `_diagnose`) — RV 5 phút Risk Lab: M2 thua HAR ~6% do chuẩn hoá nhân quả; RLS online = HAR |
 | | | *(Thêm dòng mới khi có thay đổi)* |

@@ -295,6 +295,12 @@ trí nhớ"); các đặc trưng thêm và việc học online không thêm đư
 nghĩa. Điều này khớp với văn liệu: thêm biến vào HAR chỉ cải thiện 0–4%.
 Chi tiết: file "sosanh-voi-paper-uy-tin.txt".
 
+[Bổ sung 20/10 — dữ liệu 5 phút, vòng 21] Trên biến động 5 phút của Risk
+Lab (nguồn của các bài uy tín), công thức M2 thua HAR khoảng 6%. Em kiểm thì
+nguyên nhân là cách chuẩn hoá đặc trưng (thống kê trôi theo thời gian), không
+phải học online: thuật toán online RLS cho kết quả trùng HAR. Em sẽ sửa bằng
+một vòng thí nghiệm có đăng ký trước. Chi tiết: mục 8 của file trên.
+
 Em cũng tính TRẦN của R² cho nhiệm vụ này, vì nhãn đo biến động 5 phiên tới
 bằng chỉ 5 quan sát, nên một phần lớn phương sai của nhãn là nhiễu ước lượng
 mà KHÔNG mô hình nào dự được:

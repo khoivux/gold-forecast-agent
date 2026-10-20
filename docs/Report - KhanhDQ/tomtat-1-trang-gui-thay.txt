@@ -28,6 +28,8 @@ NĂM KẾT LUẬN CHÍNH
    mô hình online chỉ kém 2%.
    Online chính xác ngang retrain trên toàn bộ lịch sử nhưng tốn ít hơn 13–190
    lần và không phải lưu dữ liệu. Online không tạo ra tín hiệu dự báo mới.
+   (Trên dữ liệu biến động 5 phút, cách chuẩn hoá đặc trưng của em làm mô
+   hình kém HAR 6%; thuật toán online RLS thì trùng HAR — đang sửa.)
 
 4. Catastrophic forgetting đến từ việc VỨT BỎ DỮ LIỆU CŨ, không phải từ học
    online.
