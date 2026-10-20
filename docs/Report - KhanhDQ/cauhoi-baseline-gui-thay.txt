@@ -284,6 +284,17 @@ Và nó thắng cả họ GARCH, vốn là chuẩn mực của bài toán dự b
     GARCH(1,1) / GJR-GARCH / EGARCH thô:  1,0529 – 1,0558  (tệ hơn baseline)
     EGARCH có hiệu chuẩn:                 0,9831
 
+[Bổ sung 20/10 — so với HAR] Đọc các nghiên cứu uy tín về biến động vàng, em
+thấy benchmark chuẩn của họ là HAR (Corsi 2009), mà em chưa so. Em chạy bổ
+sung (vòng 20, ghi tiêu chí trước): HAR fit OLS lại mỗi ngày trên toàn bộ
+dữ liệu quá khứ, cùng nhãn, cùng các phiên đánh giá:
+    HAR-log:  0,931 lần baseline        M2: 0,923 lần baseline
+    M2 so với HAR: MAE −0,9%, p = 0,30  → NGANG NHAU, không thắng.
+Tức là phần dự báo được của biến động chính là hiệu ứng HAR ("biến động có
+trí nhớ"); các đặc trưng thêm và việc học online không thêm được gì có ý
+nghĩa. Điều này khớp với văn liệu: thêm biến vào HAR chỉ cải thiện 0–4%.
+Chi tiết: file "sosanh-voi-paper-uy-tin.txt".
+
 Em cũng tính TRẦN của R² cho nhiệm vụ này, vì nhãn đo biến động 5 phiên tới
 bằng chỉ 5 quan sát, nên một phần lớn phương sai của nhãn là nhiễu ước lượng
 mà KHÔNG mô hình nào dự được:

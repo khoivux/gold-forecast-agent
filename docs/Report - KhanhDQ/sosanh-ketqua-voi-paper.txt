@@ -1,0 +1,416 @@
+SO SÁNH KẾT QUẢ CÁC MÔ HÌNH CỦA EM VỚI 10 BÀI BÁO THAM KHẢO
+KhanhDQ — Module 3 (Online & Continual Learning) — 20/10/2026
+-------------------------------------------------------------------------------
+Bài báo: thư mục "docs/Report - KhanhDQ/Tài liệu tham khảo" (10 bài về giá vàng;
+         bài Gama et al. về stream learning không thuộc phạm vi so sánh này).
+Số liệu tính lại: module-3/experiments/compare_papers.py
+                  -> module-3/results/compare_papers.csv
+Chạy lại:  cd module-3  &&  python experiments/compare_papers.py  (~15 giây)
+-------------------------------------------------------------------------------
+
+
+0. TÓM TẮT
+===============================================================================
+- Các bài báo đều báo sai số trên GIÁ (USD, MAPE, R² của giá), nhưng không bài
+  nào báo sai số của dự báo đơn giản nhất "giá mai = giá nay" (gọi là naive)
+  trên cùng giai đoạn test. Em dựng lại giai đoạn test của từng bài trên dữ
+  liệu vàng của em rồi tính naive và mô hình của em (M2) ở đúng giai đoạn đó.
+
+- Ở 5 bài so được trên cùng thang đo (P02, P03, P06, P08, P10), mô hình tốt
+  nhất của bài có sai số LỚN HƠN naive, từ 1,2 đến 9,5 lần.
+  Ở 2 bài (P04, P05) bài không ghi rõ thang đo; tùy cách hiểu, con số hoặc
+  kém naive, hoặc tốt đến mức không thể đạt được nếu không rò rỉ dữ liệu.
+  P07 có mô hình tốt nhất trùng đúng với bộ phân loại "luôn đoán Tăng". P09
+  không phải bài toán dự báo. P01 không đủ thông tin để so.
+  => Không bài nào cho thấy mô hình thắng naive trong một thiết lập đánh giá
+  hợp lệ.
+
+- R² trên giá mà các bài báo cáo (0,91–0,989) đều THẤP HƠN R² của naive trên
+  cùng giai đoạn (0,9945–0,9963). R² của giá chủ yếu đo xem giá trong giai
+  đoạn test đi xa mức trung bình bao nhiêu, không đo khả năng dự báo.
+
+- M2 của em ngang naive ở mọi giai đoạn (chênh dưới 3%, không có ý nghĩa
+  thống kê). Vì thế trên cùng giai đoạn test, M2 có sai số thấp hơn mô hình
+  được báo cáo ở các bài trên — nhưng lý do là M2 không làm xấu naive, chứ
+  KHÔNG phải M2 dự báo được giá. Kết quả dương duy nhất của em là dự báo BIẾN
+  ĐỘNG (mục 2.2), và không bài nào trong 10 bài làm nhiệm vụ đó.
+
+
+1. DỮ LIỆU VÀ CÁCH ĐÁNH GIÁ CỦA EM (để đối chiếu với các bài)
+===============================================================================
+- Giá vàng COMEX (mã GC=F, Yahoo Finance) theo ngày 2003–2026, cùng các
+  chuỗi kinh tế (DXY, VIX, lãi suất thực, ...); mỗi chuỗi được lùi theo độ
+  trễ công bố của nó (ít nhất 1 ngày) để không dùng số chưa được công bố.
+- Mục tiêu: log-return từ ngày t sang t+1. Để so với bài báo (dự báo giá),
+  em đổi dự báo return ra giá:  giá dự báo = giá hôm nay × exp(return dự báo).
+- Đánh giá prequential 2009–2026 (4.473 phiên): mỗi ngày dự báo trước, học
+  sau, không dùng dữ liệu tương lai. Mọi siêu tham số chỉ chọn trên 2003–2008.
+- Hai baseline: B1 = naive (return = 0, tức giá mai = giá nay);
+                B0 = trung bình lịch sử của return (Welch & Goyal 2008).
+
+
+2. KẾT QUẢ CÁC MÔ HÌNH EM ĐÃ THỬ
+===============================================================================
+2.1 Dự báo return 1 ngày, 2009–2026 (4.473 phiên)
+    Cột "so naive" = MAE mô hình / MAE naive (< 1 là tốt hơn naive).
+
+    Mô hình                                  MAE (%)   so naive   ghi chú
+    ---------------------------------------  -------   --------   ---------
+    B1 naive (giá mai = giá nay)              0,7756    1,0000
+    B0 trung bình lịch sử                     0,7745    0,9985
+    M2 PassiveAggressive online (chốt)        0,7737    0,9975    p=0,20 (a)
+    M1a online thuần                          0,7738    0,9977
+    M3 continual (replay + cửa kiểm quên)     0,7738    0,9977
+    POOL (gộp 3 chuyên gia)                   0,7739    0,9978
+    Ridge train lại mỗi quý, cửa sổ 8 năm       —       1,0015
+    XGBoost train lại mỗi quý, cửa sổ 8 năm     —       1,0281
+    LightGBM train lại mỗi quý, cửa sổ 8 năm    —       1,0578
+    (a) p của kiểm định Diebold–Mariano so với naive; so với B0: p = 0,47.
+
+    Quy ra USD trên cùng 4.473 phiên:
+        naive  MAE 14,66 USD   RMSE 26,63 USD   MAPE 0,776%   R² giá 0,9990
+        M2     MAE 14,61 USD   RMSE 26,62 USD   MAPE 0,775%   R² giá 0,9990
+    R² trên return: naive −0,001; M2 −0,003 (tức là bằng 0).
+
+    Mạng neural và cây (so trên giai đoạn chọn mô hình 2005–2008, cùng thiết
+    lập, mô hình tuyến tính tham chiếu = 1,0037):
+        LSTM-16 trung bình 5 seed 1,0029 ± 0,0014 (dải chứa luôn tuyến tính)
+        GRU, MLP: 1,006 – 1,010;   các model cây online: 1,006 – 2,51
+        (riêng SOKNL 0,9977, nhưng sang giai đoạn đánh giá thì thua: 1,0006).
+    => LSTM/GRU — loại mô hình mà phần lớn các bài dùng — không hơn tuyến tính.
+
+2.2 Dự báo BIẾN ĐỘNG 5 ngày (kết quả dương của em)
+    M2 (SGD, 29 đặc trưng): sai số = 0,9233 lần naive, 0,9525 lần trung bình
+    lịch sử (p < 0,0001), thắng ở 8/8 giai đoạn thị trường, R² = 7,5%.
+    Họ GARCH trên cùng dữ liệu: 0,98 – 1,06 lần naive.
+    HAR (benchmark chuẩn của ngành, bổ sung 20/10): 0,931 lần naive — M2 chỉ
+    NGANG HAR (chênh 0,9%, p = 0,30). Xem "sosanh-voi-paper-uy-tin.txt".
+
+2.3 Dự báo hướng tăng/giảm ngày mai
+    Dấu của dự báo M2 đúng 52,0% số ngày, trong khi ngày tăng chiếm 52,8%:
+    không hơn được việc luôn đoán "Tăng". (Với h=5: AUC 0,52–0,53, Brier
+    skill ≈ 0.) Kết quả này khớp với bài P07 ở mục 4.
+
+
+3. BẢNG SO SÁNH TRÊN CÙNG GIAI ĐOẠN TEST
+===============================================================================
+Cột "Bài báo" = số do bài báo cáo cho mô hình tốt nhất của bài.
+Cột "Naive", "M2" = em tính trên dữ liệu của em, cùng giai đoạn test.
+
+ Bài  Thước đo          Bài báo   Naive    M2      Mô hình bài so với naive
+ ---  ----------------  -------   ------   ------  ------------------------
+ P02  RMSE (USD)        34,87     14,93    14,92   kém hơn 2,3 lần
+ P03  MAPE (%)          1,2       1,03     1,00    kém hơn 1,2 lần  (*)
+ P04  MAE (USD)         0,21      13,96    13,93   tốt hơn 66 lần   (**)
+ P05  R² trên giá       0,942     0,9945   0,9945  thấp hơn naive   (**)
+ P06  SMAPE (%)         3,12      0,545    0,544   kém hơn 5,7 lần  (*)
+      RMSE chuẩn hoá    0,0179    ~0,0078  ~0,0078 kém hơn ~2,3 lần
+ P07  Accuracy hướng    0,583     0,591 = "luôn đoán Tăng"   = luôn đoán Tăng
+ P08  MAPE (%) TB 4f   3,06      0,66     0,66    kém hơn 4,7 lần
+ P09  R² trên giá       0,989     (hồi quy cùng ngày, không phải dự báo)
+ P10  MAPE (%)          1,51      0,73     0,71    kém hơn 2,1 lần
+ P01  RMSE              7,385     (không rõ đơn vị và cách chia — không so được)
+
+ (*)  có điều kiện, xem chi tiết từng bài ở mục 4.
+ (**) không thể đạt được nếu không rò rỉ dữ liệu / sai thang đo, xem mục 4.
+ P07: bài dùng giá vàng Indonesia (IDR), em tính bằng giá USD.
+
+
+4. CHI TIẾT TỪNG BÀI
+===============================================================================
+Mỗi bài: dữ liệu và cách chia -> kết quả bài báo cáo (trang) -> naive và M2
+trên cùng giai đoạn -> nhận xét. "Phiên" = số ngày giao dịch trong dữ liệu
+của em ở giai đoạn đó.
+
+-------------------------------------------------------------------------------
+P01  Vidya & Hari (2020), Gold Price Prediction and Modelling using Deep
+     Learning Techniques, IEEE RAICS 2020.        File: 2020_12_...pdf
+-------------------------------------------------------------------------------
+Dữ liệu: giá vàng ngày theo INR/ounce (World Gold Council), 01/1979–07/2020,
+  10.850 phiên. Mô hình LSTM.
+Kết quả bài báo cáo (tr. 3): RMSE = 7,385 trên dữ liệu test.
+Không ghi: cách chia train/test, giai đoạn test, đơn vị của RMSE, không có
+  baseline. Phần kết luận nói LSTM hơn ARIMA, SVR, CNN nhưng không có số.
+Nhận xét: năm 2020 giá vàng khoảng 110–150 nghìn INR/ounce, nên RMSE 7,385
+  INR (≈ 0,005%) là không thể với dự báo ngày (naive sai khoảng 1%/ngày);
+  nhiều khả năng RMSE tính trên dữ liệu đã chuẩn hoá. Không so được.
+
+-------------------------------------------------------------------------------
+P02  Amini & Kalantari (2024), Gold price prediction by a CNN-Bi-LSTM model
+     along with automatic parameter tuning, PLOS ONE 19(3): e0298426.
+                                                   File: 2024_03_...pdf
+-------------------------------------------------------------------------------
+Dữ liệu: giá đóng cửa vàng USD theo ngày 12/1978–06/2021. Chia theo thời gian
+  70/20/10; test 09/03/2017 – 04/06/2021. 5 mô hình deep learning, grid search.
+Kết quả bài báo cáo (Bảng 2, tr. 11):
+  Stacked-LSTM 35,24 | CNN 35,43 | CNN-LSTM 36,85 | ConvLSTM 38,01 |
+  CNN-Bi-LSTM 34,87 (RMSE, USD);  R² 0,91 – 0,95.
+  (Phần kết luận lại ghi RMSE của CNN-Bi-LSTM là 37,94 — mâu thuẫn với bảng.)
+Cùng giai đoạn (1.067 phiên):
+  naive  RMSE 14,93   MAE 9,69   R² giá 0,9963
+  M2     RMSE 14,92   MAE 9,70   R² giá 0,9963
+Nhận xét: đây là bài làm đúng nhất trong nhóm deep learning (chia theo thời
+  gian, có tập validation riêng, chạy 5 lần). Nhưng cả 5 mô hình đều có RMSE
+  gấp 2,3–2,5 lần naive, và R² 0,95 thấp hơn R² 0,9963 của naive.
+
+-------------------------------------------------------------------------------
+P03  Abdel Wahed, Bashabsheh & Alzubi (2026), Deep Learning Framework for Gold
+     Price Forecasting Integrating Market Sentiment, DTISD 2026.
+                                                   File: 2025_06_...pdf
+-------------------------------------------------------------------------------
+Dữ liệu: giá LBMA theo ngày 01/2024–10/2025 + sentiment từ tweet (FinBERT) +
+  chỉ số vĩ mô. Chia theo thời gian 70/15/15; mô hình TFA-Net (LSTM + Random
+  Forest + attention).
+Kết quả bài báo cáo (Bảng I, tr. 5), có sentiment:
+  TFA-Net MAE 8,4 USD, MAPE 1,2%, RMSE 10,6 USD
+  LSTM    11,9 / 1,7% / 15,3        Random Forest 10,2 / 1,5% / 13,1
+Cùng giai đoạn (15% cuối: 28/07–31/10/2025, 69 phiên, giá TB 3.720 USD):
+  naive  MAE 39,54 USD   MAPE 1,03%   RMSE 57,45 USD
+  M2     MAE 38,53 USD   MAPE 1,00%   RMSE 56,47 USD
+Nhận xét: số liệu của bài tự mâu thuẫn. Với giá khoảng 3.700 USD, MAE 8,4 USD
+  tương ứng MAPE ≈ 0,23%, không phải 1,2%; còn MAPE 1,2% tương ứng MAE ≈ 45
+  USD. Nếu tin MAPE: cả 3 mô hình đều kém naive (1,2 / 1,5 / 1,7% so với
+  1,03%). Nếu tin USD: TFA-Net tốt hơn naive 4,7 lần — không có nghiên cứu
+  nghiêm túc nào đạt mức này với giá vàng ngày. Không cách đọc nào cho thấy
+  mô hình thắng naive một cách đáng tin.
+
+-------------------------------------------------------------------------------
+P04  Taghipour, Rezaee & Hajati (2025), Gold Price Prediction using LSTM and
+     MLP with Gray Wolf Optimizer, arXiv:2512.22606.
+                                                   File: 2025_12_...pdf
+-------------------------------------------------------------------------------
+Dữ liệu: vàng, Dow Jones, dầu, DXY (Yahoo) + vĩ mô Mỹ, 01/2010–09/2021.
+  Chuẩn hoá trên toàn bộ dữ liệu TRƯỚC khi chia; train/validation bằng
+  k-fold cross-validation; test khoảng 10%. 9 mạng con, GWO chọn số nơ-ron.
+Kết quả bài báo cáo (Bảng 2, tr. 8): giá đóng cửa ngày MAE 0,21 USD,
+  RMSE 0,28 USD; giá tháng MAE 22,23 USD. Giao dịch demo lãi ~172% / 3 tháng.
+Cùng giai đoạn:
+  10% cuối (31/07/2020–30/09/2021, 295 phiên): naive MAE 13,96 USD,
+                                               M2 MAE 13,93 USD
+  Nếu tập test lấy ngẫu nhiên từ cả 2010–2021: naive MAE 10,35 USD.
+Nhận xét: MAE 0,21 USD tốt hơn naive 50–66 lần, tức là biết giá đóng cửa
+  ngày mai với sai số 0,01%. Điều này chỉ xảy ra khi đầu vào chứa thông tin
+  của chính ngày cần dự báo, hoặc sai số tính trên thang đã chuẩn hoá (khi đó
+  0,21 × độ lệch chuẩn giá 2010–2021 ≈ 232 USD ≈ 49 USD, tức là KÉM naive
+  3,5–4,7 lần). Bài không mô tả đủ để biết là trường hợp nào. Bảng 3 so với
+  "benchmark" bằng số chép từ các bài khác, trên dữ liệu khác. Kết quả giao
+  dịch là một lần chạy 3 tháng trên tài khoản demo đòn bẩy 1:100, không phải
+  bằng chứng thống kê.
+
+-------------------------------------------------------------------------------
+P05  Arnold, Abinesh, Reethiga & Heltin Genitha (2026), Multi-Modal Hybrid
+     Attention-based LSTM-CNN Framework for Real-Time Gold Price
+     Forecasting, ICCNCT 2026.                     File: 2026_03_...pdf
+-------------------------------------------------------------------------------
+Dữ liệu: XAU/USD, DXY, VIX + sentiment tin tức, ~3.500 phiên 2010–2020. Lấy
+  sai phân bậc 1 của giá. Bài vừa ghi chia theo thời gian, vừa ghi "stratified
+  80/20" và "stratified k-fold" — phân tầng là kỹ thuật của bài toán phân
+  loại và xáo trộn thứ tự thời gian.
+Kết quả bài báo cáo (Bảng I, tr. 5): CNN-LSTM RMSE 0,32, MAE 0,28, R² 94,2%;
+  Random Forest 0,82 / 0,71 / 80,95%; SVM 0,74 / 0,65 / 79,1%. Không ghi đơn
+  vị.
+Cùng giai đoạn (20% cuối: 22/10/2018–31/12/2020, 553 phiên):
+  naive  R² trên giá 0,9945;   M2 R² trên giá 0,9945
+  R² trên biến động giá hằng ngày: naive ≈ 0, M2 −0,003.
+Nhận xét: nếu R² 94,2% tính trên giá thì thấp hơn naive (0,9945). Nếu tính
+  trên sai phân giá thì mô hình giải thích 94% biến động giá hằng ngày — điều
+  mà em không đạt được dù chỉ 1% với 4.473 phiên. Cả hai cách đọc đều không
+  cho thấy mô hình thắng naive. Bài còn so "accuracy 80,95%" của Random Forest
+  với R² của mô hình đề xuất như thể cùng một thước đo.
+
+-------------------------------------------------------------------------------
+P06  Saravanan, Balamurugan, Gomathi, Umadevi & Edward John (2026), A
+     CNN–BiLSTM Hybrid Model with Bayesian-Optimized Hyperparameters for
+     Improved Gold Price Prediction, TQCEBT 2026.  File: 2026_04_...pdf
+-------------------------------------------------------------------------------
+Dữ liệu: bộ Kaggle gld_price_data.csv (quỹ ETF GLD), 2.290 phiên, bài ghi
+  01/2008–12/2017. Chia theo thời gian 70/15/15; tối ưu Bayes 30 lần thử.
+Kết quả bài báo cáo (Bảng II, tr. 4): CNN-BiLSTM+BO RMSE 0,0179, MAE 0,0136
+  (thang chuẩn hoá), SMAPE 3,12%, DA 78,9%; LSTM 0,0284 / 4,92% / 62,4%.
+Cùng giai đoạn (15% cuối: 30/06/2016–29/12/2017, 377 phiên):
+  naive  SMAPE 0,545%;  RMSE ≈ 0,0078 nếu chuẩn hoá min–max theo khoảng giá
+         2008–2017 (705–1.889 USD; GLD tỉ lệ thuận với giá vàng)
+  M2     SMAPE 0,544%;  RMSE ≈ 0,0078
+Nhận xét:
+  - RMSE của mô hình khoảng 2,3 lần naive; SMAPE gấp 5,7 lần (nếu bài tính
+    SMAPE trên thang chuẩn hoá thì con số này bị phóng đại, nên em chỉ dựa
+    vào RMSE).
+  - Bài đưa ra hai định nghĩa DA (mục III.D) mà không nói dùng cái nào:
+    (1) dấu của (giá − giá TRUNG BÌNH của chuỗi): đo giá đang trên hay dưới
+        mức trung bình, không phải hướng đi ngày mai. Theo định nghĩa này
+        naive đạt 95,2% (M2 95,2%), cao hơn 78,9% của bài;
+    (2) hướng so với giá hôm trước: khi đó 78,9% vượt xa mọi kết quả đã công
+        bố cho giá vàng ngày; M2 ở giai đoạn này đúng hướng 52,3%, ngày tăng
+        chiếm 52,0%.
+  - Các giá trị "Observed" ở Bảng I (8,9–10,9) không khớp giá GLD trong giai
+    đoạn đó (khoảng 105–130 USD).
+
+-------------------------------------------------------------------------------
+P07  Chrisstianto, Setiyanto, Sjarif, Ainurrafik & Permai (2026), Binary
+     Classification for Next-Day Gold Price Movements Using Machine Learning,
+     SIML 2026.                                    File: 2026_06_...pdf
+-------------------------------------------------------------------------------
+Dữ liệu: giá vàng Logam Mulia (Indonesia, IDR) 01/02/2010–14/11/2025. Chia
+  theo thời gian 80/20; test 28/04/2023–14/11/2025. Đặc trưng: log-return,
+  MA5/MA20, độ biến động 5 và 10 ngày. Nhãn: bỏ các ngày biến động ≤ 0,3%,
+  Tăng nếu > +0,3%, Giảm nếu < −0,3%. Mô hình: Naive Bayes, Logistic
+  Regression, SVM.
+Kết quả bài báo cáo (Bảng IV, tr. 7): Logistic Regression tốt nhất với
+  Accuracy 0,583, F1 0,737, MCC 0, ROC AUC 0,5; SVM 0,523; Naive Bayes 0,468.
+Cùng giai đoạn, cùng cách gán nhãn, giá USD (472 phiên còn lại sau khi lọc):
+  luôn đoán "Tăng"            Accuracy 0,591   F1 0,743
+  M2 (dấu của dự báo)         Accuracy 0,581
+  B0 (trung bình lịch sử)     Accuracy 0,591   (= luôn đoán Tăng)
+Nhận xét: MCC = 0 và AUC = 0,5 nghĩa là mô hình tốt nhất của bài không phân
+  biệt được ngày tăng với ngày giảm; F1 0,737 đúng bằng 2p/(1+p) với p =
+  0,583, tức là công thức của bộ phân loại luôn đoán Tăng. Trên dữ liệu USD
+  của em, luôn đoán Tăng cho 0,591 / 0,743 — rất sát số của bài. SVM và Naive
+  Bayes còn thấp hơn mức này. Đây là bài đánh giá trung thực nhất, và kết quả
+  của nó TRÙNG với kết luận của em: hướng đi ngày mai không dự báo được tốt
+  hơn tỉ lệ ngày tăng. (Bài không nói ra điều này mà gọi Logistic Regression
+  là mô hình tốt nhất.)
+
+-------------------------------------------------------------------------------
+P08  Tarigan, Muharram, Anisa, Wildan & Limantara (2026), A Comparative Study
+     of Statistical, Machine Learning, and Deep Learning Models for
+     Multivariate Gold Price Forecasting, IRASET 2026.
+                                                   File: A_Comparative_...pdf
+-------------------------------------------------------------------------------
+Dữ liệu: vàng theo ngày 1968–2024 + CPI, S&P 500, dầu (theo tháng), lợi suất
+  trái phiếu. TimeSeriesSplit 4 fold mở rộng, mỗi fold test 730 ngày. Mô hình
+  LSTM, XGBoost, ARIMAX, Prophet và ensemble LSTM+XGBoost.
+Kết quả bài báo cáo (Bảng I–II, tr. 3), MAPE trung bình 4 fold:
+  ensemble 3,05% | LSTM 3,06% | XGBoost 3,09% | ARIMAX 11,76% | Prophet 12,13%
+Xác định giai đoạn test: bài không ghi ngày. Giá trung bình suy ra từ
+  MAE/MAPE của LSTM ở từng fold là 1.282 / 1.615 / 1.811 / 2.194 USD; giá
+  trung bình thực tế các giai đoạn 2017–18 / 2019–20 / 2021–22 / 2023–24 là
+  1.263 / 1.585 / 1.802 / 2.180 USD => mỗi fold là 2 năm lịch. Đặc trưng quan
+  trọng nhất của XGBoost là giá hôm trước => dự báo từng ngày một.
+Cùng giai đoạn, MAPE theo từng fold:
+                     fold 1    fold 2    fold 3    fold 4     TB
+  naive              0,50%     0,74%     0,71%     0,68%     0,66%
+  M2                 0,50%     0,74%     0,71%     0,68%     0,66%
+  LSTM (bài)         0,93%     3,47%     1,33%     6,50%     3,06%
+  XGBoost (bài)      0,57%     2,62%     1,45%     7,74%     3,09%
+  LSTM / naive       1,9 lần   4,7 lần   1,9 lần   9,5 lần   4,7 lần
+Nhận xét: bài có thiết kế đánh giá tốt nhất về mặt chia dữ liệu (nhiều fold
+  theo thời gian), nhưng chỉ so với ARIMAX và Prophet — hai baseline yếu hơn
+  naive rất nhiều — nên kết luận "ML/DL vượt trội". Đặt cạnh naive, mọi mô
+  hình của bài đều kém hơn ở mọi fold. Chính bài cũng đề xuất dùng kiểm định
+  Diebold–Mariano cho nghiên cứu sau.
+
+-------------------------------------------------------------------------------
+P09  Vinora, Mubeena Fatima & Muthumalar (2026), Gold Price Prediction Using
+     Machine Learning, ICSES 2026.                 File: Gold_Price_..._ML.pdf
+-------------------------------------------------------------------------------
+Dữ liệu: bộ Kaggle GLD: dự đoán giá GLD từ S&P 500, quỹ dầu USO, quỹ bạc SLV
+  và tỉ giá EUR/USD CÙNG NGÀY; bỏ cột ngày; chia hold-out 80/20 (tập test 458
+  dòng), bài không nói là chia theo thời gian.
+Kết quả bài báo cáo (Bảng 1, tr. 5): XGBoost R² 0,989; Random Forest 0,970;
+  Lasso đa thức 0,960; "accuracy hướng" 0,964.
+Em làm lại cùng thiết lập trên dữ liệu của em (vàng ~ bạc, S&P 500, dầu, DXY
+  cùng ngày, Random Forest, 01/2008–05/2018):
+  chia ngẫu nhiên 80/20          R² = 0,990   (≈ con số của bài)
+  chia theo thời gian 80/20      R² = −0,71
+Nhận xét: đây không phải dự báo — muốn biết giá vàng ngày mai thì phải biết
+  giá bạc, S&P 500, dầu của ngày mai. Nếu chia ngẫu nhiên (mặc định của
+  scikit-learn), mỗi ngày test nằm giữa các ngày train kề bên; thí nghiệm của
+  em cho thấy R² 0,99 đến từ cách chia chứ không từ mô hình. Naive trên cùng
+  giai đoạn 2008–2018 có R² trên giá 0,996, vẫn cao hơn 0,989.
+
+-------------------------------------------------------------------------------
+P10  Daniati, Gunawan & Indwiarti (2025), Gold Price Prediction With
+     Integrated News Sentiment Analysis Using Long Short-Term Memory (LSTM),
+     BTS-I2C 2025.                                 File: Gold_Price_..._LSTM.pdf
+-------------------------------------------------------------------------------
+Dữ liệu: giá đóng cửa vàng Yahoo Finance 02/01–30/09/2025 (cùng nguồn với em;
+  giá lệch em vài chục USD, có lẽ do khác hợp đồng) + tin CNBC Indonesia,
+  sentiment bằng IndoBERT. Chia theo thời gian: train 02/01–06/08 (150 dòng),
+  test 07/08–30/09/2025 (38 dòng). LSTM 32 nơ-ron.
+Kết quả bài báo cáo (Bảng IV, tr. 5):
+  không sentiment     MAPE 1,91%   RMSE 81,83 USD
+  sentiment t−1       MAPE 1,50%   RMSE 62,27 USD
+  sentiment t−2       MAPE 1,51%   RMSE 60,92 USD
+  Bài so với "naive MAPE 11,89%, RMSE 492,88" lấy từ MỘT BÀI KHÁC, dữ liệu
+  khác.
+Cùng giai đoạn (38 phiên):
+  naive  MAPE 0,73%   RMSE 33,74 USD
+  M2     MAPE 0,71%   RMSE 32,72 USD
+Nhận xét: naive thật trên chính giai đoạn test của bài là 0,73%, không phải
+  11,89%. Cả 3 phiên bản LSTM đều kém naive 2,1–2,6 lần theo MAPE. "Sentiment
+  cải thiện dự báo" thực chất là từ kém naive 2,6 lần xuống kém 2,1 lần. Đây
+  là ví dụ rõ nhất cho việc vì sao phải tính naive trên đúng giai đoạn test.
+
+
+5. VÌ SAO R² VÀ MAPE TRÊN GIÁ KHÔNG NÓI LÊN KHẢ NĂNG DỰ BÁO
+===============================================================================
+Cùng một dự báo naive, R² trên giá thay đổi theo giai đoạn được chọn:
+  10% cuối của P04 (07/2020–09/2021)       R² = 0,928
+  cả giai đoạn 2010–09/2021                R² = 0,996
+  fold 1 của P08 (2017–2018)               R² = 0,966
+  fold 4 của P08 (2023–2024)               R² = 0,995
+  toàn bộ đánh giá của em (2009–2026)      R² = 0,999
+Naive không học gì cả, nên chênh lệch trên chỉ do giá trong giai đoạn đó đi
+xa bao nhiêu so với mức trung bình của nó. Một mô hình chỉ cần chép lại giá
+hôm nay cũng có R² 0,93–0,999. Vì vậy R² 0,95 của một mô hình trên giá
+không cho biết gì nếu không đặt cạnh R² của naive trên cùng giai đoạn — và
+ở cả 3 bài có báo R² (P02, P05, P09), R² của bài thấp hơn của naive.
+MAPE cũng vậy: naive đã có MAPE 0,5–1,0%/ngày tùy giai đoạn, nên MAPE 1,5%
+nghe nhỏ nhưng là kém naive 2 lần.
+Đó là lý do em đánh giá trên return (R² của naive trên return = 0) và luôn
+báo baseline như một hàng trong bảng.
+
+
+6. NHỮNG LỖI PHƯƠNG PHÁP LẶP LẠI TRONG CÁC BÀI
+===============================================================================
+  Lỗi                                              Bài
+  -----------------------------------------------  --------------------------
+  Không báo naive trên cùng giai đoạn test          cả 10 bài
+  Lấy naive / benchmark từ bài khác, dữ liệu khác   P04, P10
+  Chỉ so với baseline yếu (ARIMA, Prophet, RF)      P05, P08
+  Chia ngẫu nhiên / k-fold xáo trộn / phân tầng     P04, P05, P09 (có lẽ)
+  Dùng thông tin cùng ngày với ngày cần dự báo      P09
+  Chuẩn hoá trên toàn bộ dữ liệu trước khi chia     P04
+  Số liệu tự mâu thuẫn trong bài                    P02, P03, P05, P06
+  Không ghi đơn vị / thang đo của sai số            P01, P05, P06
+  Không kiểm định ý nghĩa thống kê                  cả 10 bài
+  Định nghĩa "độ chính xác hướng" không đo hướng    P06
+
+Cách em tránh các lỗi trên: chia theo thời gian và đánh giá prequential
+(không xáo trộn), chuẩn hoá nhân quả (chỉ dùng quá khứ), lùi 1 ngày các
+chuỗi công bố muộn, chọn tham số chỉ trên 2003–2008, báo 2 baseline (naive
+và trung bình lịch sử) như các hàng của bảng, kiểm định Diebold–Mariano,
+khoảng tin cậy bootstrap khối, Clark–West và Romano–Wolf khi so nhiều mô
+hình.
+
+
+7. Ý NGHĨA CHO ĐỒ ÁN
+===============================================================================
+1. Đặt trên cùng giai đoạn test, M2 có sai số thấp hơn mô hình đã công bố ở
+   P02, P03 (theo MAPE), P06, P08, P10. Nhưng em KHÔNG trình bày điều này như
+   một thành tích dự báo, vì M2 chỉ ngang naive. Cách trình bày em đề xuất:
+   "khi đặt cạnh naive, các kết quả đã công bố không vượt naive; mô hình của
+   em cũng không vượt naive có ý nghĩa — nhất quán với văn liệu tài chính
+   (Welch & Goyal 2008, Campbell & Thompson 2008)".
+2. Bài P07 — bài đánh giá trung thực nhất — cho cùng kết quả với em ở bài
+   toán hướng: mô hình tốt nhất trùng với luôn đoán Tăng.
+3. Không bài nào dự báo biến động; đây là phần kết quả dương của em (mục 2.2)
+   và không bị chồng lấn với 10 bài này — nhưng ở mức của mô hình HAR, không
+   vượt HAR.
+4. Trong báo cáo, mọi bảng so sánh với bài báo nên có thêm hàng naive tính
+   trên đúng giai đoạn test của bài đó, như mục 3.
+
+
+8. GHI CHÚ VỀ ĐỘ CHÍNH XÁC CỦA PHÉP SO SÁNH
+===============================================================================
+- Dữ liệu của em là giá hợp đồng tương lai COMEX, không phải giá LBMA (P03),
+  quỹ GLD (P06, P09) hay giá Indonesia bằng IDR (P07). Mức giá lệch vài USD
+  đến vài chục USD, nhưng biến động hằng ngày gần như giống nhau, nên các
+  thước đo theo % (MAPE, SMAPE) so được trực tiếp; thước đo USD chỉ lệch nhỏ.
+- Khi bài chỉ ghi tỉ lệ chia (P03, P04, P05, P06), em lấy đúng tỉ lệ đó trên
+  lịch giao dịch của em nên ngày bắt đầu có thể lệch vài ngày. Với P08, giai
+  đoạn được suy ra như ở mục 4 (khớp giá trung bình trong vòng 2%).
+- Các số "Bài báo" được chép nguyên từ bảng của bài, có ghi số trang.
+- Naive được tính trên dữ liệu của em; một vài USD chênh lệch do nguồn dữ
+  liệu không làm thay đổi kết luận, vì mô hình của các bài kém naive từ 1,2
+  đến 9,5 lần.

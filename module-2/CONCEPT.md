@@ -104,7 +104,7 @@ tàn dư, cần sửa.
 
 | Nhiệm vụ | Kết quả | Kết luận |
 |---|---|---|
-| Biến động h=5 | M2 RelMAE **0,9284** vs B1 (p<0,0001, 8/8 chế độ, thắng GARCH); **0,9578** [0,9345; 0,9820] vs **B0**, p=0,0002; R² +6,7%. Sau tinh chỉnh đồng thời (vòng 19): **0,9233** vs B1, **0,9525** vs B0 | **Dương, vững** — nhưng ~40% phần hơn B1 là độ chệch của nhãn |
+| Biến động h=5 | M2 RelMAE **0,9284** vs B1 (p<0,0001, 8/8 chế độ, thắng GARCH); **0,9578** [0,9345; 0,9820] vs **B0**, p=0,0002; R² +6,7%. Sau tinh chỉnh đồng thời (vòng 19): **0,9233** vs B1, **0,9525** vs B0. **HAR** fit mỗi ngày: 0,931 vs B1 — M2 ngang HAR (p=0,30, vòng 20) | **Dương, vững** — nhưng ~40% phần hơn B1 là độ chệch của nhãn, và toàn bộ kỹ năng là hiệu ứng HAR |
 | Return vs B1 (dự báo 0) | 12/24 cấu hình thắng có ý nghĩa | Bị lừa bởi drift ↓ |
 | Return vs **B0** (trung bình lịch sử) | **0/24** thắng có ý nghĩa | **Mọi "kỹ năng" return là drift** |
 | Online vs retrain **cửa sổ trượt** (B2-504) | B2 RelMAE 1,4232, quên gấp 12,5 lần | **Online thắng áp đảo** |
@@ -361,4 +361,6 @@ M3 (nếu có) ─────────────────────�
 | 2026-10-20 | M3 | Thêm 2 concept `(M3 daily)`: Volatility Persistence, Downside Risk (8 feature HAR/semivol trước đó chưa có concept) |
 | 2026-10-20 | M3 | Vòng 18: XAI theo concept cho mô hình biến động; ghi nhận phải gộp SHAP **có dấu** trong concept (context_engine.py đã đúng) |
 | 2026-10-20 | M3 | Vòng 19: tinh chỉnh đồng thời Polyak + α hiệu chuẩn cho mô hình biến động (0,9284 → 0,9233); bảng chốt M2 so với cả B1 lẫn B0 |
+| 2026-10-20 | M3 | Thêm `module-3/experiments/compare_papers.py`: tính naive + M2 trên đúng giai đoạn test của 10 bài báo tham khảo — mô hình của các bài kém naive 1,2–9,5 lần |
+| 2026-10-20 | M3 | Vòng 20: thêm `module-3/experiments/compare_har.py` — benchmark HAR-RV; M2 biến động **ngang HAR** (p=0,30). So sánh với 14 bài uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-tin.txt` |
 | | | *(Thêm dòng mới khi có thay đổi)* |

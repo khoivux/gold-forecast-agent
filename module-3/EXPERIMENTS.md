@@ -18,7 +18,7 @@ là bằng chứng không tự hợp lý hóa sau khi thấy kết quả.
 **Nhiệm vụ lợi suất:** mọi kỹ năng so với dự báo 0 là drift; không gì thắng
 trung bình lịch sử trên MAE; tín hiệu nhỏ trên loss bình phương trượt cả hai
 lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ liệu.
-**Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.**
+**Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.** **Nhưng chỉ ngang HAR (vòng 20):** HAR fit OLS mỗi ngày đạt 0,931; M2 hơn 0,9%, p=0,30 — kỹ năng biến động chính là hiệu ứng HAR.
 **Continual learning:** quên do **vứt dữ liệu cũ bằng cửa sổ cứng**, không do
 fit theo lô (vòng 9b). Gọi lại model chế độ cũ **không nhân rộng được** (vòng 8).
 **H2 phát biểu lại:** online **ngang** retrain-trên-toàn-bộ-lịch-sử về độ chính
@@ -191,6 +191,59 @@ learning rate giữ nguyên; Polyak và α hiệu chuẩn chưa bao giờ đư�
 
 ---
 
+## Benchmark HAR (vòng 20)
+
+Đăng ký: `results/preregistration.log` (09:54). Đọc văn liệu uy tín về biến động vàng
+(Demirer et al. 2019, Bonato et al. 2021, Gupta & Pierdzioch 2022, Luo et al. 2022):
+benchmark chuẩn là HAR-RV (Corsi 2009), dự án chưa từng so. `experiments/compare_har.py`
+fit HAR bằng OLS trên cửa sổ mở rộng từ 2003, **fit lại mỗi ngày**, chỉ dùng nhãn đã đáo
+hạn, trên **đúng nhãn của M2**. Hai dạng chọn trước: HAR-log (log độ lệch chuẩn) và HAR-lvl
+(phương sai).
+
+```
+4469 phien     MAE (/B1)        RMSE (/B1)       QLIKE (/B1)      QLIKE hieu chinh (/B1)
+M2        0.3710 (0.923)   0.4806 (0.928)   0.5352 (1.012)   0.4683 (0.926)
+HAR-log   0.3742 (0.931)   0.4823 (0.932)   0.5375 (1.016)   0.4618 (0.913)
+HAR-lvl   0.4247 (1.057)   0.5474 (1.057)   0.4594 (0.869)   0.4620 (0.913)
+M2 vs HAR-log: DM |e| p=0.298, e^2 p=0.681, QLIKE hieu chinh p=0.711 (HAR nhinh hon)
+```
+
+**Phán quyết theo đăng ký: M2 KHÔNG thắng HAR — ngang nhau.** Toàn bộ phần hơn baseline
+của nhiệm vụ biến động là hiệu ứng HAR (trí nhớ của biến động — khớp XAI vòng 18: concept
+Volatility Persistence dẫn đầu). 20 feature thêm và học online không thêm gì có ý nghĩa;
+mức chênh 0,9% nằm trong khoảng 0–4% mà văn liệu tìm thấy khi thêm biến vào HAR. Điều còn
+lại của học online: đạt độ chính xác của HAR fit lại mỗi ngày trên toàn lịch sử mà không lưu
+dữ liệu (nhất quán với H2).
+
+Hai lưu ý thước đo: (1) QLIKE thô phạt mô hình fit trên log (dự báo phương sai lệch thấp) —
+M2 và HAR-log kém B1 1–2%; nhân mọi dự báo với cùng hệ số mức nhân quả thì cả hai thắng
+7–9%. (2) Theo Patton (2011), với proxy nhiễu chỉ MSE và QLIKE xếp hạng đúng, MAE thì
+không → báo cả bốn cột. Cấu hình M2 giữ nguyên (đây là benchmark, không phải tinh chỉnh).
+
+So sánh với văn liệu uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-tin.txt`.
+
+---
+
+## Đối chiếu với 10 bài báo tham khảo (không phải vòng thí nghiệm)
+
+`experiments/compare_papers.py` dựng lại giai đoạn test của từng bài trong
+`docs/Report - KhanhDQ/Tài liệu tham khảo` trên dữ liệu COMEX, rồi tính naive
+(giá mai = giá nay) và M2 quy ra giá ở đúng giai đoạn đó. Không có tiêu chí
+đăng ký vì không chọn mô hình nào — chỉ đặt số đã công bố cạnh naive.
+
+- 5 bài so được cùng thang đo: mô hình tốt nhất của bài **kém naive 1,2–9,5 lần**
+  (vd. CNN-Bi-LSTM PLOS ONE 2024: RMSE 34,87 vs naive 14,93; LSTM+sentiment
+  2025: MAPE 1,51% vs naive 0,73% trên chính 38 phiên test của bài).
+- R² trên giá của các bài (0,91–0,989) đều thấp hơn R² của naive (0,9945–0,9963).
+- Bài phân loại hướng duy nhất chia theo thời gian: mô hình tốt nhất = luôn đoán
+  Tăng (MCC 0, AUC 0,5); cùng nhãn trên USD: luôn Tăng 0,591, M2 0,581.
+- Hồi quy cùng ngày + chia ngẫu nhiên tái tạo được R² 0,990; chia theo thời gian −0,71.
+- M2 ngang naive ở mọi giai đoạn (chênh < 3%).
+
+Phân tích từng bài: `docs/Report - KhanhDQ/sosanh-ketqua-voi-paper.txt`.
+
+---
+
 ## Độ bền theo seed (vòng 12)
 
 Đăng ký `fbb5506` 01:11:08. M3 và POOL có thành phần ngẫu nhiên; mọi số trước đây là 1 seed.
@@ -259,5 +312,7 @@ python experiments/explain_ablation.py         # vong 18b
 python experiments/final_metrics.py            # bang chot M2, ca B1 lan B0
 python experiments/tune_joint_volatility.py    # vong 19
 python experiments/tune_transfer.py            # vong 19b
+python experiments/compare_papers.py           # doi chieu 10 bai bao voi naive
+python experiments/compare_har.py              # vong 20: benchmark HAR
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.

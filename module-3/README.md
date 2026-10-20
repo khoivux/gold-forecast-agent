@@ -49,6 +49,8 @@ Dữ liệu **5.975 phiên, 2003-01-03 → 2026-10-15**, 9 chuỗi. Đoạn đá
 
 Nhưng M2 và M1a **thực chất hoà** (DM p = 0,787 và 0,171), và trên nhiệm vụ return **không cấu hình nào thắng baseline có ý nghĩa** (KTC của M2 là [0,9940 – 1,0012], DM p = 0,198). Thắng lợi chắc chắn duy nhất là nhiệm vụ biến động: M2 0,9284, KTC [0,9026 – 0,9559], p < 0,0001.
 
+> **Cập nhật 20/10 — benchmark HAR (vòng 20).** HAR-RV (Corsi 2009) fit OLS lại mỗi ngày trên toàn bộ lịch sử, cùng nhãn, đạt 0,931 so với B1; M2 (đã tinh chỉnh, 0,923) hơn HAR 0,9%, DM p = 0,30 — **ngang nhau**. Kỹ năng biến động là hiệu ứng HAR, không phải từ feature thêm hay học online. Chi tiết: [`EXPERIMENTS.md`](EXPERIMENTS.md).
+
 > **Cập nhật 20/10 — mọi "kỹ năng" return là drift.** Baseline B1 (`ŷ = 0`) giả định tài sản không có xu hướng, trong khi vàng tăng $1.200 → $4.190 trong 2017–2026. Thêm baseline **B0 = trung bình lịch sử nhân quả** — cái Welch & Goyal (2008) và Campbell & Thompson (2008) thực sự dùng — thì trên 3 tài sản × 4 thiết kế × 2 mô hình: **12/24 thắng B1 có ý nghĩa, 0/24 thắng B0**. Ô tốt nhất (vàng h=5, M1a) hơn B1 0,0131 điểm % nhưng hơn B0 chỉ 0,0013 (p=0,81): ~90% là drift. Sáu vòng đăng ký trước sau đó (combination forecast của Rapach–Strauss–Zhou, momentum dài của Moskowitz–Ooi–Pedersen, nhãn không gối nhau, cổng biến động, xác nhận trên bạch kim/palladium/đồng) đều **không thắng được B0**. Power tính trước cho thấy hiệu ứng cỡ R²oos 0,4% nằm ở trần phát hiện của 18 năm dữ liệu ngày. Chi tiết: [`EXPERIMENTS.md`](EXPERIMENTS.md).
 
 ### ⚠️ Sửa lại H2 — phát hiện từ quét độ dài cửa sổ

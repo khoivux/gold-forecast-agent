@@ -1,0 +1,314 @@
+SO SÁNH KẾT QUẢ CỦA EM VỚI CÁC NGHIÊN CỨU UY TÍN VỀ DỰ BÁO VÀNG
+KhanhDQ — Module 3 (Online & Continual Learning) — 20/10/2026
+-------------------------------------------------------------------------------
+Đi kèm: "sosanh-ketqua-voi-paper.txt" (10 bài trong thư mục tham khảo).
+Số liệu của em: module-3/results/final_metrics.csv, compare_har.csv,
+                compare_garch.csv;  chạy lại: python experiments/compare_har.py
+-------------------------------------------------------------------------------
+
+
+0. TÓM TẮT
+===============================================================================
+- Em chọn các bài đăng trên tạp chí có bình duyệt chặt (J. Forecasting, IRFA,
+  J. Commodity Markets, JIMF, Energy Economics, Resources Policy, FRL, NAJEF,
+  Applied Economics) và đọc BẢN ĐẦY ĐỦ (bản tác giả / working paper):
+  6 bài về lợi suất, 8 bài về biến động. Bài nào chỉ đọc được tóm tắt thì
+  em liệt kê riêng ở mục 5 và không dùng số của bài đó.
+
+- LỢI SUẤT: các bài uy tín cho kết quả nhỏ hoặc âm. Theo tháng, R² ngoài mẫu
+  so với trung bình lịch sử ở kỳ hạn 1 tháng phần lớn âm, tốt nhất chỉ +1,7%
+  đến +2,5% và chưa đạt mức ý nghĩa 5%. Theo ngày, giá vàng USD không bác bỏ
+  được giả thuyết random walk.
+  Em (theo ngày, 2009–2026): R² ngoài mẫu −0,24%, Clark–West p = 0,12.
+  => Kết quả âm của em TRÙNG với kết luận của văn liệu uy tín.
+
+- BIẾN ĐỘNG: các bài uy tín đều so với mô hình HAR. Thêm biến mới vào HAR
+  chỉ giảm sai số 0–4% ở kỳ hạn 5 ngày, nhiều khi không có ý nghĩa.
+  Đọc các bài này, em thấy dự án THIẾU so sánh với HAR, nên em chạy bổ sung
+  (vòng 20, đăng ký tiêu chí trước khi chạy). Kết quả:
+    M2 so với "biến động giữ nguyên"   MAE −7,7%   (p < 0,0001)
+    HAR so với "biến động giữ nguyên"  MAE −6,9%   (p < 0,0001)
+    M2 so với HAR                       MAE −0,9%   (p = 0,30, KHÔNG có ý nghĩa)
+  => M2 NGANG HAR. Phần dự báo được của biến động chính là hiệu ứng "biến
+  động có trí nhớ" mà HAR đã bắt được; 20 đặc trưng thêm (VIX, vĩ mô, ...)
+  và học online không thêm được gì có ý nghĩa. Mức chênh 0,9% nằm trong
+  khoảng 0–4% mà các bài uy tín tìm thấy khi thêm biến vào HAR.
+  Điểm mạnh còn lại của M2: đạt độ chính xác bằng HAR fit lại mỗi ngày trên
+  toàn bộ lịch sử, nhưng học online, không cần lưu dữ liệu.
+
+- Các con số "rất đẹp" (giảm sai số 37%, 70–95%, R² ngoài mẫu 92–97%) chỉ
+  xuất hiện khi benchmark yếu hoặc hỏng (mục 3). Các bài uy tín, khi so với
+  benchmark mạnh, đều cho mức cải thiện vài phần trăm — giống em.
+
+
+1. CÁCH ĐẶT KẾT QUẢ CỦA EM CẠNH CÁC BÀI
+===============================================================================
+Các bài uy tín không báo MAE trên giá như nhóm 10 bài kia. Họ dùng:
+  - R² ngoài mẫu (R²oos) = 1 − MSE(mô hình) / MSE(trung bình lịch sử),
+    kèm kiểm định Clark–West: dương và p nhỏ thì mới là dự báo được.
+  - Với biến động: tỉ số sai số so với HAR (hoặc GARCH), loss MSE, MAE, QLIKE,
+    kiểm định Diebold–Mariano hoặc Model Confidence Set.
+Em tính lại kết quả của mình theo đúng các thước đo đó (mục 4).
+
+
+2. NHÓM A — DỰ BÁO LỢI SUẤT / HƯỚNG (đọc bản đầy đủ)
+===============================================================================
+A1. Dichtl (2020), Forecasting excess returns of the gold market: Can we learn
+    from stock market predictions? Journal of Commodity Markets 19, 100106.
+    Bản đọc: bản tác giả 07/2019 (boerse-institut.de).
+  Dữ liệu: giá London fix theo tháng 1975–2014; test 1991–2014; cửa sổ mở
+    rộng; benchmark = trung bình lịch sử.
+  Kết quả (Exhibit 4, tr. 33): trong 11 biến cơ bản chỉ 1 biến có R²oos dương
+    (default return spread +1,74%, Clark–West có ý nghĩa ở mức 10%); lạm phát
+    −2,02%, chỉ số USD −0,03%. Cả 8 mô hình trung bình trượt / momentum đều
+    âm (−0,35% đến −0,99%). Tỉ lệ đúng hướng (Exhibit 6, tr. 37): chỉ dùng
+    trung bình lịch sử được 0,53; biến tốt nhất 0,55; chỉ báo kỹ thuật
+    0,48–0,50. Tác giả kết luận không cách nào cải thiện được dự báo.
+
+A2. Nguyen, Prokopczuk & Wese Simen (2019), The risk premium of gold, Journal
+    of International Money and Finance 94, 140–159.
+    Bản đọc: Hannover Economic Papers No. 616 (econstor.eu).
+  Dữ liệu: vàng tương lai COMEX theo tháng 1996–2015; biến dự báo lấy từ giá
+    quyền chọn vàng (phần bù rủi ro bước nhảy, phần bù phương sai).
+  Kết quả (Bảng 2, Panel B, tr. 39), R²oos so với trung bình lịch sử:
+    1 tháng +2,53% (p = 0,10, chưa đạt 5%) | 3 tháng +5,97% | 6 tháng +7,21%
+    | 12 tháng +12,44% | 24 tháng +12,83% (từ 3 tháng trở lên có ý nghĩa).
+  Lưu ý: cần dữ liệu quyền chọn; kỳ hạn dài dùng nhãn chồng lấp.
+
+A3. Hassani, Silva, Gupta & Segnon (2015), Forecasting the price of gold,
+    Applied Economics. Bản đọc: bản chấp nhận đăng (eprints.bournemouth.ac.uk).
+  Dữ liệu: giá vàng theo tháng 1972–2013; test 04/1980–12/2013; dự báo giá.
+  Kết quả (Bảng 3, tr. 10), RMSE ở kỳ hạn 1 tháng: random walk 28,17 là THẤP
+    NHẤT; TBATS 28,23, AR Bayes 28,47, VAR Bayes 28,82, làm mượt hàm mũ 28,99,
+    ARIMA 29,52, VAR 63,57. Ở kỳ hạn dài hơn, mô hình tốt nhất chỉ thắng
+    random walk có ý nghĩa ở 4/24 kỳ hạn (Bảng 4).
+
+A4. Baur, Beckmann & Czudaj (2016), A melting pot — Gold price forecasts under
+    model and parameter uncertainty, IRFA 48, 282–291.
+    Bản đọc: Ruhr Economic Papers #506.
+  Dữ liệu: London fix theo tháng 1975–2014, 14 biến; mô hình trung bình hóa
+    động (DMA/DMS, có hệ số quên — gần với tinh thần học online).
+  Kết quả (Bảng I, tr. 27), kỳ hạn 1 tháng: DMA RMSFE 5,88–6,22%, hit 0,48–0,59;
+    random walk RMSFE 7,94%, hit 0,50. Không có kiểm định thống kê.
+  Lưu ý (em suy ra, không phải tác giả nói): "random walk" ở đây là lợi suất
+    tháng sau = lợi suất tháng này, một baseline rất yếu; RMSFE của DMA còn
+    cao hơn độ lệch chuẩn lợi suất tháng (~5,6%, theo A1), nên nhiều khả năng
+    DMA không hơn được việc dự báo lợi suất bằng 0.
+
+A5. Ntim, English, Nwachukwu & Wang (2015), On the efficiency of the global
+    gold markets, IRFA 41, 218–236. Bản đọc: bản xuất bản (truy cập mở).
+  Dữ liệu: vàng THEO NGÀY, 28 thị trường; Mỹ 1978–2014, Anh 1968–2014.
+  Kết quả (Bảng 4 và tóm tắt): với vàng USD và GBP, các kiểm định variance
+    ratio không bác bỏ được random walk / martingale (chỉ lác đác vài thống kê
+    đạt mức 10%, không có ở mức 5%). Khả năng dự báo giảm dần theo thời gian
+    ở thị trường phát triển. Ngược lại, bác bỏ được ở các thị trường mới nổi
+    (có Việt Nam).
+  Lưu ý: kiểm định trong mẫu, không dự báo ngoài mẫu.
+
+A6. Kristoufek & Vosvrda (2014), Commodity futures and market efficiency,
+    Energy Economics 42, 50–57. Bản đọc: arXiv 1309.1492.
+  Dữ liệu: vàng tương lai COMEX THEO NGÀY 2000–2013, cùng 24 hàng hóa khác.
+  Kết quả (Bảng 2): chỉ số kém hiệu quả của vàng 0,2277 (xếp 23/25);
+    Hurst ≈ 0,41–0,43 (hơi đảo chiều). Đo trong mẫu, không thử dự báo.
+
+
+3. NHÓM B — DỰ BÁO BIẾN ĐỘNG (đọc bản đầy đủ)
+===============================================================================
+Ghi chú chung: các bài nhóm Gupta–Pierdzioch dùng "realized volatility" tính
+từ lợi suất 5 phút (dữ liệu trong ngày) — chính xác hơn nhiều so với biến
+động tính từ 5 lợi suất ngày như em. Kỳ hạn h = 5 của họ = trung bình 5 ngày
+tới, cùng kỳ hạn với em.
+
+B1. Demirer, Gkillas, Gupta & Pierdzioch (2019), Time-varying risk aversion
+    and realized gold volatility, NAJEF 50, 101048.
+    Bản đọc: bản nộp lại lần 2, 06/2019 (kho Đại học Pretoria, qua Wayback).
+  Dữ liệu: vàng tương lai NYMEX, RV 5 phút, 1997–2016; cửa sổ trượt 1.000–
+    3.000 ngày. Benchmark: HAR-RV.
+  Kết quả (Bảng 4, tr. 29), mức giảm sai số so với HAR-RV khi thêm biến
+    "mức ngại rủi ro": h = 5: −2,6% (sai số tuyệt đối), −4,0% (bình phương);
+    h = 1: −3,2% / −8,3%. DM có ý nghĩa (Bảng 3).
+  Lưu ý: đây là MỨC TỐT NHẤT qua mọi độ dài cửa sổ (chọn sau khi thấy kết
+    quả). Khi lấy sai phân biến ngại rủi ro, h = 5 hết ý nghĩa (p 0,64 / 0,11).
+
+B2. Bonato, Gkillas, Gupta & Pierdzioch (2021), A note on investor happiness
+    and the predictability of realized volatility of gold, Finance Research
+    Letters 39, 101614. Bản đọc: UP Working Paper 2020-04.
+  Dữ liệu: NYMEX, RV 5 phút, 09/2008–05/2017. Benchmark: HAR-RV.
+  Kết quả (Bảng 3, tr. 12): chỉ báo p-value DM, không báo mức cải thiện.
+    h = 5: p 0,0001–0,0054 (cửa sổ trượt); cửa sổ mở rộng p = 0,05.
+    h = 22: không ổn định (p 0,02–0,50).
+
+B3. Gupta & Pierdzioch (2022), Climate risks and forecastability of the
+    realized volatility of gold and other metal prices, Resources Policy 77,
+    102681. Bản đọc: bản tác giả 10/2021.
+  Dữ liệu: COMEX, RV 5 phút, 2000–2019; cửa sổ trượt 250 ngày; Clark–West.
+  Kết quả (Bảng 2, tr. 17): thêm biến rủi ro khí hậu vào HAR — ở h = 5
+    KHÔNG biến nào có ý nghĩa (p 0,19–0,77); chỉ có ý nghĩa ở h = 22.
+
+B4. Gkillas, Gupta & Pierdzioch (2020), Forecasting realized gold volatility:
+    Is there a role of geopolitical risks? Finance Research Letters 35, 101280.
+    Bản đọc: UP Working Paper 2019-43.
+  Dữ liệu: NYMEX, RV 5 phút, 1997–2017. Benchmark: HAR-RV.
+  Kết quả (Hình 1–3): chỉ có đồ thị p-value theo độ dài cửa sổ; rủi ro địa
+    chính trị có ý nghĩa chủ yếu ở h = 1 và 5 khi so với HAR-RV. Không báo
+    mức cải thiện. (Em đã thử thêm GPR theo ngày cùng nhóm đặc trưng của
+    module-1 vào dự án: kết quả âm.)
+
+B5. Luo, Demirer, Gupta & Ji (2022), Forecasting oil and gold volatilities
+    with sentiment indicators under structural breaks, Energy Economics 105,
+    105751. Bản đọc: bản tác giả.
+  Dữ liệu: NYMEX, RV 5 phút, 2012–2017; 1/3 cuối là test (~1,8 năm).
+  Kết quả (Bảng 2, tr. 33), vàng, h = 5: HAR MSE 0,0828, QLIKE 0,1049;
+    thêm sentiment MSE 0,0814 (−1,7%), QLIKE 0,1017 (−3,0%).
+  Lưu ý: phiên bản có chuyển chế độ (IHM) giảm MSE tới 69% ở h = 5 và tăng
+    MZ-R² từ 0,17 lên 0,76 — mức này đáng ngờ, em không dùng.
+
+B6. Nguyen & Walther (2020), Modeling and forecasting commodity market
+    volatility with long-term economic and financial variables, Journal of
+    Forecasting 39(2), 126–142. Bản đọc: MPRA 84464.
+  Dữ liệu: vàng tương lai NYMEX, LỢI SUẤT NGÀY (giống em), 1996–2015; test
+    2012–2015; benchmark GARCH(1,1).
+  Kết quả (Bảng 4, tr. 23), h = 5: GARCH RMSE 1,7192, MAE 0,2725, QLIKE
+    0,4652; tốt nhất mỗi cột (các biến thể GARCH-MIDAS) 1,7149 / 0,2654 /
+    0,4584, tức là chỉ
+    −0,3% / −2,6% / −1,5%; hầu hết mô hình nằm chung Model Confidence Set
+    (không phân biệt được về thống kê).
+
+B7. Trück & Liang (2012), Modelling and forecasting volatility in the gold
+    market, International Journal of Banking and Finance 9(1), 48–80.
+    (Tạp chí nhỏ hơn các bài trên; em giữ vì là bài duy nhất có ĐÚNG bộ
+    baseline như em: random walk, trung bình lịch sử, trung bình trượt.)
+  Dữ liệu: LBMA, lợi suất ngày 1999–2008; test 127 ngày cuối 2008.
+  Kết quả (Bảng 6, tr. 72), RMSE: random walk 13,148; trung bình lịch sử
+    10,259; MA(20) 9,200; MA(40) 9,126 (tốt nhất); GARCH(1,1) 9,324.
+    => GARCH không hơn trung bình trượt 20 ngày (RMSE +1,3%) — giống em: họ
+    GARCH chỉ 0,98–1,06 lần "biến động giữ nguyên" (≈ biến động 20 ngày qua).
+
+B8. Wei, Wang, Lucey & Vigne (2023), Cryptocurrency uncertainty and volatility
+    forecasting of precious metal futures markets, Journal of Commodity
+    Markets 29, 100305. Bản đọc: bản xuất bản (truy cập mở).
+  Dữ liệu: vàng tương lai COMEX, lợi suất ngày 2014–2022 (cùng loại dữ liệu
+    với em). Benchmark: GARCH-MIDAS-VIX.
+  Kết quả (Bảng 6, tr. 11): R²oos 17–39% (test 630–840 ngày) và 92–97%
+    (test 1.050–1.260 ngày).
+  Lưu ý: R²oos 92–97% so với một mô hình GARCH nghĩa là benchmark đó bị hỏng
+    trong giai đoạn test, không phải dự báo cực tốt. Em đưa vào làm ví dụ
+    cảnh báo: con số lớn phụ thuộc vào benchmark.
+
+
+4. KẾT QUẢ CỦA EM ĐẶT CẠNH CÁC BÀI
+===============================================================================
+4.1 Lợi suất — R² ngoài mẫu so với trung bình lịch sử (R²oos)
+
+  Nghiên cứu             Tần suất  Kỳ hạn        R²oos             Ý nghĩa
+  ---------------------  --------  ------------  ----------------  ----------
+  Dichtl 2020 (A1)       tháng     1 tháng       đa số âm; +1,74%  1/11 ở 10%
+  Nguyen et al. (A2)     tháng     1 tháng       +2,53%            p = 0,10
+                                   3–24 tháng    +6,0% … +12,8%    có (*)
+  Ntim et al. (A5)       ngày      —             random walk không bị bác bỏ
+  EM, M2 (2009–2026)     ngày      1 ngày        −0,24%            p = 0,12
+                                   5 ngày        −0,82%            p = 0,06
+  (*) cần biến từ giá quyền chọn vàng, em không có dữ liệu này.
+
+  Tỉ lệ đúng hướng:
+    Dichtl: trung bình lịch sử 0,53; biến tốt nhất 0,55; kỹ thuật 0,48–0,50.
+    Em: 1 ngày 52,0% (ngày tăng chiếm 52,8%); 5 ngày 54,3% (55,2%).
+
+4.2 Biến động — mức giảm sai số so với benchmark
+
+  Nghiên cứu            Dữ liệu          So với         h=5: giảm sai số
+  --------------------  ---------------  -------------  ---------------------
+  Demirer et al. (B1)   RV 5 phút        HAR            2,6% (|e|), 4,0% (e²)
+                                                        (cửa sổ tốt nhất)
+  Luo et al. (B5)       RV 5 phút        HAR            1,7% (MSE), 3,0% (QLIKE)
+  Gupta & Pierdz. (B3)  RV 5 phút        HAR            không có ý nghĩa
+  Nguyen & Walther (B6) lợi suất ngày    GARCH(1,1)     0,3% (RMSE), 2,6% (MAE)
+  Trück & Liang (B7)    lợi suất ngày    MA(20)         GARCH kém 1,3% (RMSE)
+  EM, M2                lợi suất ngày    HAR            0,9% (MAE), 0,7% (MSE),
+                                                        p = 0,30 / 0,68
+                                         GARCH tốt nhất ~6% (MAE)
+                                         giữ nguyên     7,7% (MAE), 13,8% (MSE)
+                                         TB lịch sử     4,8% (MAE), 7,7% (MSE)
+
+4.3 Chi tiết vòng 20: HAR trên đúng nhãn của em (4.469 phiên, 2009–2026)
+  HAR fit OLS trên toàn bộ dữ liệu quá khứ từ 2003, fit lại MỖI NGÀY, chỉ
+  dùng nhãn đã biết. Hai dạng HAR, chọn trước khi chạy:
+  HAR-log (log của biến động) và HAR-lvl (phương sai).
+
+                  MAE     RMSE    QLIKE   QLIKE hiệu chỉnh mức (**)
+  giữ nguyên     0,4019  0,5177  0,5288  0,5059
+  TB lịch sử     0,3895  0,5003  0,6279  0,5068
+  HAR-log        0,3742  0,4823  0,5375  0,4618
+  HAR-lvl        0,4247  0,5474  0,4594  0,4620
+  M2             0,3710  0,4806  0,5352  0,4683
+
+  M2 so với HAR-log (Diebold–Mariano): MAE p = 0,30; MSE p = 0,68;
+  QLIKE hiệu chỉnh p = 0,71 (HAR nhỉnh hơn). => NGANG NHAU.
+  (**) nhân dự báo phương sai của MỌI mô hình với trung bình (thực tế / dự
+  báo) của các ngày đã qua. Không hiệu chỉnh thì M2 và HAR-log kém "giữ
+  nguyên" 1–2% theo QLIKE, vì mô hình fit trên log cho dự báo phương sai bị
+  lệch thấp mà QLIKE phạt nặng dự báo thấp. HAR-lvl (fit trên phương sai)
+  không bị lệch này nên QLIKE thô tốt nhất (−13%) nhưng MAE/RMSE trên log
+  lại kém "giữ nguyên" 5,7%. Mỗi thước đo ưu tiên một dạng mô hình khác
+  nhau, nên em báo cả bốn cột.
+
+
+5. CÁC BÀI EM CHỈ ĐỌC ĐƯỢC TÓM TẮT (không dùng số)
+===============================================================================
+Bản đầy đủ nằm sau trang chặn truy cập tự động (ScienceDirect, SSRN, HAL).
+Nếu thầy hoặc thư viện có quyền truy cập, em sẽ đọc bổ sung:
+  - Risse (2019), Int. Journal of Forecasting 35(2): wavelet + SVR cho lợi
+    suất vàng; tóm tắt nói có cải thiện nhưng tầm quan trọng của các thành
+    phần không ổn định theo thời gian.
+  - Pierdzioch, Risse & Rohloff (2014, IRFA; 2015, Appl. Econ. Letters;
+    2016, NAJEF): theo tóm tắt, có dấu hiệu dự báo nhưng giao dịch không thắng
+    được mua-và-giữ.
+  - Aye, Gupta, Hammoudeh & Kim (2015), IRFA 41: DMA thắng random walk (có
+    thể cùng vấn đề baseline yếu như A4 — chưa kiểm được).
+  - Vidal & Kristjanpoller (2020), ESWA 157: CNN-LSTM, tóm tắt nói MSE thấp
+    hơn GARCH 37% — không rõ proxy, kỳ hạn, cửa sổ; benchmark là GARCH.
+  - Lyócsa & Molnár (2016), Quantitative Finance: HAR cho ETF vàng — tóm tắt
+    nói rất khó thắng HAR bằng các mở rộng đơn biến.
+  - Livieris et al. (2020), Neural Computing & Applications; Jabeur et al.
+    (2024), Annals of OR; Kristjanpoller & Minutolo (2015), ESWA; Fang et al.
+    (2018), J. Futures Markets; Bentes (2015), Physica A; Baur (2013), RIBF.
+
+
+6. NHỮNG GÌ EM RÚT RA CHO ĐỒ ÁN
+===============================================================================
+1. Nhiệm vụ lợi suất: kết quả âm của em là kết luận chuẩn của văn liệu uy
+   tín ở tần suất ngày (A5, A6), và ở tần suất tháng cũng chỉ có tín hiệu nhỏ,
+   thường không có ý nghĩa (A1–A3). Không cần "cứu" kết quả này.
+
+2. Nhiệm vụ biến động — em phải SỬA cách phát biểu. Trước: "M2 thắng baseline
+   và thắng họ GARCH". Đúng hơn: "biến động vàng dự báo được ở mức của mô
+   hình HAR; M2 học online đạt đúng mức đó (ngang HAR, p = 0,30) mà không
+   cần lưu dữ liệu; các đặc trưng thêm không cải thiện có ý nghĩa — nhất quán
+   với văn liệu, nơi thêm biến vào HAR chỉ cải thiện 0–4%".
+
+3. Vai trò học online vẫn giữ nguyên như trước: không tạo ra tín hiệu mới,
+   nhưng đạt độ chính xác của mô hình fit lại trên toàn bộ lịch sử với chi
+   phí thấp và hạn chế thiệt hại khi quy luật thay đổi.
+
+4. Thước đo: theo Patton (2011, Journal of Econometrics), khi proxy biến động
+   có nhiễu thì chỉ MSE và QLIKE xếp hạng mô hình đúng; MAE thì không. Em sẽ
+   báo MSE và QLIKE bên cạnh MAE trong báo cáo (mục 4.3).
+
+5. HAR cần là một hàng cố định trong mọi bảng kết quả biến động của đồ án.
+
+
+7. GHI CHÚ VỀ KHẢ NĂNG SO SÁNH
+===============================================================================
+- Tần suất: phần lớn bài lợi suất dùng dữ liệu tháng; em dùng ngày. R²oos
+  theo ngày tự nhiên nhỏ hơn theo tháng, nên so sánh là về dấu và ý nghĩa
+  thống kê, không phải độ lớn.
+- Proxy biến động: các bài B1–B5 dùng RV 5 phút; em dùng 5 lợi suất ngày,
+  nhiễu hơn nhiều. Proxy càng nhiễu thì tỉ số sai số giữa các mô hình càng
+  gần 1, nên mức cải thiện của em khó đạt hơn chứ không dễ hơn.
+- R²: R² trong các bài HAR (0,3–0,7) tính trên MỨC biến động, đã gồm phần dễ
+  đoán là biến động hôm nay; R² 7,5% của em tính trên THAY ĐỔI biến động
+  (log tỉ số). Hai con số không so trực tiếp được.
+- Số của các bài được chép từ bảng (có ghi số trang) của bản em đọc; bản
+  working paper có thể lệch nhỏ so với bản xuất bản.
+- Mọi so sánh "giảm x%" của các bài trong mục 4.2 do em tính từ số in trong
+  bảng của họ, trừ Demirer et al. (họ in sẵn).
