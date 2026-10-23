@@ -1,0 +1,294 @@
+CÁC NGHIÊN CỨU VỀ CÁCH ĐÁNH GIÁ MÔ HÌNH ML/DL TRONG DỰ BÁO GIÁ VÀNG
+KhanhDQ — Module 3 (Online & Continual Learning) — 23/10/2026
+-------------------------------------------------------------------------------
+Mục đích: tìm cơ sở có thể trích dẫn cho phần phê bình cách các bài ML/DL về
+giá vàng đánh giá mô hình (file "sosanh-ketqua-voi-paper.txt"), và cho cách
+đánh giá em dùng trong đồ án.
+Đi kèm: "sosanh-ketqua-voi-paper.txt" (10 bài trong thư mục tham khảo),
+        "sosanh-voi-paper-uy-tin.txt" (các bài uy tín về dự báo vàng).
+Ký hiệu: [ĐĐ] = em đọc bản đầy đủ; [TT] = chỉ đọc được tóm tắt.
+-------------------------------------------------------------------------------
+
+
+0. TÓM TẮT
+===============================================================================
+1. Em KHÔNG tìm thấy bài tổng quan nào trên tạp chí hàng đầu kiểm tra cách
+   các bài ML/DL về giá vàng đánh giá mô hình. Hai bài tổng quan gần nhất chỉ
+   thống kê xu hướng (A1) hoặc liệt kê thước đo (A2), không kiểm baseline hay
+   rò rỉ dữ liệu. => Phần kiểm tra 10 bài của em lấp đúng khoảng trống này.
+
+2. Bằng chứng định lượng tốt nhất về việc thiếu baseline: Reis, Serra & Gama
+   (2025) — trong 449 bài dự báo giá bằng deep learning, chỉ 4,0% có so với
+   dự báo naive (2,8% nếu bỏ giá điện; 15,6% nếu chỉ tính tạp chí uy tín).
+
+3. Khi đánh giá đúng cách, dự báo naive (giá mai = giá nay) rất khó thắng
+   trên vàng:
+   - Hassani et al. (2015): không mô hình nào thắng naive ở kỳ hạn 1 tháng.
+   - Aldemir et al. (2026), cùng dữ liệu GC=F theo ngày như em: Random Forest,
+     SVR, BiLSTM, GARCH đều KHÔNG thắng naive (Diebold–Mariano p 0,49–0,86);
+     R² trên giá của naive là 0,9965, bằng mọi mô hình.
+
+4. Tài liệu phương pháp luận đánh giá dự báo ủng hộ TỪNG điểm em phê bình
+   (bảng ở mục 5): thiếu naive, R² trên giá, chia ngẫu nhiên, chuẩn hoá trước
+   khi chia, dùng thông tin cùng ngày, không kiểm định, chọn tham số sau khi
+   xem kết quả test.
+
+5. Một điểm cần nói CHÍNH XÁC khi phê bình: k-fold ngẫu nhiên không phải lúc
+   nào cũng sai — nó hợp lệ với chuỗi dừng, mô hình thuần tự hồi quy, phần dư
+   không tự tương quan (Bergmeir et al. 2018). Giá vàng theo mức thì không
+   dừng, nên các bài dùng k-fold trên giá vẫn vi phạm điều kiện đó.
+
+
+1. NHÓM A — TỔNG QUAN VỀ DỰ BÁO GIÁ VÀNG BẰNG ML/DL
+===============================================================================
+A1. Ahmad & Sulaiman (2026), Machine learning-based gold price forecasting:
+    a bibliometric review of trends, methods, and future directions. SN
+    Business & Economics 6(8). DOI 10.1007/s43546-026-01299-y.  [TT]
+  - 270 bài (Web of Science, 2016–03/2026), theo chuẩn PRISMA 2020.
+  - Nội dung tóm tắt: số bài tăng ~8,8%/năm, đỉnh 47 bài năm 2023; mô hình
+    lai deep learning chiếm ưu thế (VMD-LSTM, CNN-LSTM); thiếu kiểm định trên
+    nhiều thị trường, thiếu định lượng độ bất định.
+  - Tóm tắt không nói gì về baseline, cách chia dữ liệu hay kiểm định — đây
+    là bài thống kê xu hướng, không phải đánh giá chất lượng.
+  - Lưu ý: các mô hình "phân rã + LSTM" (VMD, CEEMDAN) mà bài nói là phổ biến
+    chính là loại dễ rò rỉ nếu phân rã trên toàn chuỗi (xem D1).
+
+A2. Vancsura, Tatay & Bareith (2025), Navigating AI-Driven Financial
+    Forecasting: A Systematic Review of Current Status and Critical Research
+    Gaps. Forecasting 7(3), 36 (MDPI). DOI 10.3390/forecast7030036.  [ĐĐ]
+  - 100 bài 2014–2023: cổ phiếu 33, tiền mã hoá 27, hàng hoá 24, ngoại hối 16.
+  - Thước đo hay dùng (Hình 6): RMSE 61, MAE 47, MAPE 44 bài. Mô hình (Hình 5):
+    LSTM 61, SVR 30, RF 25, ARIMA 22 — naive/random walk không nằm trong top 10.
+  - Mục 3.2: với hàng hoá, kiểm định thường chỉ là một lần chia train/test cố
+    định, hiếm khi kiểm trong khủng hoảng.
+  - Lưu ý: bài nhận nguyên kết luận "AI tốt hơn phương pháp thống kê" của các
+    bài gốc mà không đối chiếu với naive — chính là vấn đề em phê bình.
+
+
+2. NHÓM B — SO SÁNH NGHIÊM NGẶT VỚI RANDOM WALK TRÊN VÀNG
+===============================================================================
+B1. Aldemir, Korkmaz & Akın (2026), Financial Resilience Under a Major
+    Gold-Price Regime Shift: A Benchmark-Based Assessment of Machine Learning,
+    Deep Learning, and Econometric Models. Mathematics 14(20), 3708 (MDPI).
+    DOI 10.3390/math14203708.  [ĐĐ]
+  - Dữ liệu GIỐNG em: vàng tương lai COMEX (GC=F, Yahoo) theo ngày, 2014–
+    04/2026; chia theo thời gian 80/20, test 10/11/2023 – 10/04/2026 (631
+    phiên); chuẩn hoá chỉ trên tập train; dự báo lợi suất 1 ngày.
+  - Mô hình: Ridge, SVR, Random Forest, GARCH(1,1), BiLSTM, ARIMA, làm mượt
+    hàm mũ — tất cả so với naive, kiểm định Diebold–Mariano.
+  - Kết quả (Bảng 2–4): R² trên giá của MỌI mô hình là 0,9964–0,9965, của
+    naive là 0,9965; R² trên lợi suất của mọi mô hình ≤ 0. RMSE: RF 52,79,
+    Ridge 52,94, naive 52,98, BiLSTM 53,05 USD. Diebold–Mariano so với naive:
+    RF p = 0,857, BiLSTM p = 0,821, SVR p = 0,491. "Luôn đoán Tăng" đúng hướng
+    55,94%, hơn RF (53,09%) và BiLSTM (49,76%).
+  - Mục 2.4–2.5: phê bình các bài trước — Jabeur et al. (Annals of OR) chia
+    ngẫu nhiên 80/20 trên giá tháng (theo lời Aldemir; em chưa đọc bài gốc);
+    Livieris et al. (2020) chỉ so các kiến trúc với nhau, không so với naive.
+  - Em tính trên dữ liệu của mình, cùng giai đoạn test (605 phiên):
+      naive  RMSE 54,26 USD, MAPE 0,959%, R² giá 0,9963   (bài: 52,98; 0,9965)
+      M2     RMSE 53,90 USD, MAPE 0,950%, R² giá 0,9964
+      M2 so với naive (trên lợi suất): R² ngoài mẫu +1,18%, p = 0,009
+      M2 so với trung bình lịch sử: +0,52%, Diebold–Mariano p = 0,18
+    => Giai đoạn này vàng tăng mạnh nên mô hình có xu hướng tăng thắng naive;
+    so với trung bình lịch sử thì không thắng. Khớp với giải thích của bài.
+  - Lưu ý: MDPI, bài rất mới; một tài sản, một kỳ hạn.
+
+B2. Hassani, Silva, Gupta & Segnon (2015), Forecasting the price of gold.
+    Applied Economics 47(39), 4141–4152. DOI 10.1080/00036846.2015.1026580.
+    [ĐĐ, bản chấp nhận đăng]
+  - Giá vàng theo tháng 1972–2013; 17 phương pháp kinh tế lượng; benchmark
+    random walk; kiểm định Diebold–Mariano, SPA, Model Confidence Set.
+  - Không mô hình nào thắng random walk ở kỳ hạn 1 và 9 tháng (Bảng 3–5).
+    Chú thích 8: Model Confidence Set xếp random walk tốt nhất ở nhiều kỳ hạn
+    (2–8, 10, 22–23 tháng); tác giả không đưa kết quả này vào phần chính.
+  - Lưu ý: không có ML; đánh giá trên mức giá.
+
+
+3. NHÓM C — TỔNG QUAN DL/ML TRONG TÀI CHÍNH CÓ ĐO VẤN ĐỀ ĐÁNH GIÁ
+===============================================================================
+C1. Reis, Serra & Gama (2025), The Role of Deep Learning in Financial Asset
+    Management: A Systematic Review. arXiv:2503.01591.  [ĐĐ, bản preprint]
+  - 612 bài (Scopus 2018–2023), trong đó 449 bài dự báo giá; hàng hoá chiếm
+    52,7% (khi bỏ giá điện).
+  - Chỉ 4,0% bài dự báo giá dùng dự báo naive làm baseline; 2,8% nếu bỏ giá
+    điện; 15,6% nếu chỉ tính tạp chí có trong danh sách ABS (Mục 4.4, 5.1, 5.2).
+  - 65,1% chỉ dùng giá quá khứ làm đầu vào (thường kèm phân rã CEEMDAN/VMD);
+    66,6% chỉ dự báo một bước.
+  - Khuyến nghị: dùng Theil U2 khi không có naive; kiểm định Diebold–Mariano;
+    baseline và thước đo chuẩn; công bố code.
+  - Lưu ý: preprint, một cơ sở dữ liệu (Scopus). Nhóm tác giả có Gama — tác
+    giả bài stream learning trong thư mục tham khảo.
+
+C2. Sezer, Gudelek & Ozbayoglu (2020), Financial time series forecasting
+    with deep learning: A systematic literature review 2005–2019. Applied Soft
+    Computing 90, 106181. DOI 10.1016/j.asoc.2020.106181.  [ĐĐ, arXiv]
+  - 140 bài deep learning trong tài chính. Không thống kê tỉ lệ dùng baseline
+    hay chia dữ liệu. Ghi nhận có bài xáo trộn thứ tự dữ liệu khi train. Mục
+    6.3: chưa thấy nghiên cứu đáng chú ý nào về vàng. Mục 6.5: DL thắng ML
+    "trong đa số" bài — theo lời các bài gốc.
+
+C3. Olorunnimbe & Viktor (2023), Deep learning in the stock market — a
+    systematic survey of practice, backtesting, and applications. Artificial
+    Intelligence Review 56(3), 2057–2109. DOI 10.1007/s10462-022-10226-0. [ĐĐ]
+  - 35 bài về cổ phiếu: k-fold truyền thống không được khuyến nghị cho chuỗi
+    thời gian; chỉ 7/35 bài (20%) công bố code; nhiều bài không có baseline
+    mua-và-giữ; dữ liệu cơ bản phải gắn với ngày công bố (tránh nhìn trước).
+
+C4. Reschenhofer, Mangat, Zwatz & Guzmics (2020), Evaluation of current
+    research on stock return predictability. Journal of Forecasting 39(2),
+    334–351. DOI 10.1002/for.2629.  [TT]
+  - Các bài 2016 trên 96 tạp chí SSCI dự báo hướng cổ phiếu, HÀNG HOÁ, tiền
+    tệ theo ngày: rất ít bài đạt chuẩn; dự báo "tốt" biến mất khi tính chi phí
+    giao dịch và data snooping; lỗi phổ biến: baseline không phù hợp, giai đoạn
+    đánh giá ngắn.
+
+
+4. NHÓM D — PHƯƠNG PHÁP LUẬN ĐÁNH GIÁ DỰ BÁO
+===============================================================================
+D1. Hewamalage, Ackermann & Bergmeir (2023), Forecast evaluation for data
+    scientists: common pitfalls and best practices. Data Mining and Knowledge
+    Discovery 37(2), 788–832. DOI 10.1007/s10618-022-00894-5.  [ĐĐ]
+  - Mục 3.1.1: theo giả thuyết thị trường hiệu quả, giá/lợi suất không nên
+    thắng được naive (còn biến động thì dự báo được). Bảng 1, random walk mô
+    phỏng: RMSE naive 0,96 — RF 1,01, SVM 1,00, mạng neural 0,98. Trên dữ liệu
+    tỉ giá, naive thắng mô hình Autoformer đã công bố ở mọi kỳ hạn.
+  - Mục 3.3: R² giữa dự báo và thực tế là thước đo "khá sai lệch" trên chuỗi
+    random walk — có thể gần 1 mà không có kỹ năng gì.
+  - Mục 3.4: dự báo trễ một nhịp trông rất "khớp" trên đồ thị.
+  - Mục 3.5, Bảng 7: phân rã EMD trên toàn chuỗi làm mô hình trông tốt hơn
+    naive (RMSE 3,12 so với 3,46); làm đúng (không rò rỉ) thì RMSE là 5,65.
+    Đặc trưng không có sẵn tại thời điểm dự báo cũng là rò rỉ.
+  - Mục 4.1–4.3: ưu tiên kiểm định theo thời gian (rolling origin); thước đo
+    tương đối (MASE, RelMAE); kiểm định Diebold–Mariano / Giacomini–White.
+
+D2. Hyndman & Koehler (2006), Another look at measures of forecast accuracy.
+    International Journal of Forecasting 22(4), 679–688.  [ĐĐ, preprint]
+  - Sai số theo thang (MAE, RMSE) không so được giữa các chuỗi; MAPE vỡ khi
+    giá trị gần 0 (như lợi suất). Đề xuất MASE và sai số tương đối so với
+    random walk (RelMAE; Theil U) — "the best available measure" (Mục 3).
+
+D3. Bergmeir, Hyndman & Koo (2018), A note on the validity of cross-validation
+    for evaluating autoregressive time series prediction. Computational
+    Statistics & Data Analysis 120, 70–83.  [ĐĐ, preprint]
+  - k-fold chỉ hợp lệ với chuỗi DỪNG, mô hình thuần tự hồi quy, phần dư không
+    tự tương quan; không dùng khi mô hình thiếu khớp. Kiểm tập cuối vẫn phải
+    theo thời gian.
+    Bổ sung: Cerqueira, Torgo & Mozetič (2020), Machine Learning 109, 1997–
+    2028 [ĐĐ, arXiv]: trên chuỗi KHÔNG dừng, k-fold thuộc nhóm tệ nhất; giữ
+    thứ tự thời gian (holdout lặp, prequential) là tốt nhất.
+
+D4. Makridakis, Spiliotis & Assimakopoulos (2018), Statistical and Machine
+    Learning forecasting methods: Concerns and ways forward. PLOS ONE 13(3),
+    e0194889.  [ĐĐ]
+  - 1.045 chuỗi M3: 6 phương pháp chính xác nhất đều là thống kê. MLP khớp
+    trong mẫu tốt hơn ARIMA nhưng sai số ngoài mẫu tệ hơn (sMAPE 8,39% so với
+    7,19%) — quá khớp. Phê bình các bài ML: ít chuỗi, không có benchmark,
+    khó tái lập. Khuyến nghị: tạp chí phải bắt buộc so với benchmark.
+
+D5. Kapoor & Narayanan (2023), Leakage and the reproducibility crisis in
+    machine-learning-based science. Patterns 4(9), 100804.  [ĐĐ]
+  - Rò rỉ dữ liệu được phát hiện trong 294 bài thuộc 17 lĩnh vực. Phân loại:
+    tiền xử lý trên cả train lẫn test (L1.2), đặc trưng không có tại thời
+    điểm dự báo (L2), rò rỉ thời gian (L3.1)...
+  - Ví dụ: ở 4/12 bài dự báo nội chiến, ưu thế của ML phức tạp biến mất khi
+    sửa rò rỉ; 9/12 bài không có kiểm định thống kê.
+
+D6. Kiểm định so sánh dự báo:
+  - Diebold & Mariano (1995), JBES 13(3) [đọc một phần]; Diebold (2015), JBES
+    33(1) [ĐĐ, NBER WP]: hàng nghìn so sánh chỉ báo điểm ước lượng mà không đánh
+    giá độ bất định; thử nhiều cách chia mẫu cũng là một dạng "khai thác dữ
+    liệu"; dữ liệu vĩ mô phải là số đúng như lúc công bố.
+  - Clark & West (2007), Journal of Econometrics 138(1), 291–311 [ĐĐ, NBER WP]:
+    khi benchmark (random walk / trung bình) lồng trong mô hình, so MSE trực
+    tiếp bị lệch; kiểm định điều chỉnh có kích thước đúng (0,05–0,10 ở mức
+    danh nghĩa 0,10), còn so MSE thô gần như không bao giờ bác bỏ.
+  - Hansen, Lunde & Nason (2011), The Model Confidence Set, Econometrica
+    79(2), 453–497 [ĐĐ, WP]: khi so nhiều mô hình, báo tập mô hình tốt nhất
+    thay vì tuyên bố một mô hình "thắng".
+
+D7. Chọn tham số / cách chia sau khi xem kết quả:
+  - Hansen & Timmermann (2012), Choice of Sample Split in Out-of-Sample
+    Forecast Evaluation [ĐĐ, WP; chưa xác nhận bản tạp chí]: thử mọi điểm chia
+    mẫu từ 10% đến 90%, kiểm định ở mức 5% bác bỏ tới 15% số lần — gấp 3.
+  - Bailey, Borwein, López de Prado & Zhu (2014), Notices of the AMS 61(5),
+    458–471 [ĐĐ]: thử chỉ 10 cấu hình không có kỹ năng đã cho Sharpe trong mẫu
+    kỳ vọng 1,57 trong khi ngoài mẫu bằng 0; phần lớn bài không báo số cấu
+    hình đã thử. Giải pháp: công bố chiến lược trước rồi mới báo kết quả trên
+    dữ liệu chưa thấy (gần với "đăng ký trước").
+
+D8. Benchmark tài chính và R² ngoài mẫu:
+  - Welch & Goyal (2008), RFS 21(4), 1455–1508 [ĐĐ]: R² ngoài mẫu = 1 −
+    MSE(mô hình)/MSE(trung bình lịch sử). Ví dụ "nhìn trước" khi dựng biến:
+    biến cay dựng bằng hệ số toàn mẫu cho R² ngoài mẫu 16,78%; dựng lại chỉ
+    bằng dữ liệu có tại từng thời điểm thì −4,33%.
+  - Campbell & Thompson (2008), RFS 21(4) [ĐĐ, NBER WP]: R² ngoài mẫu nhỏ
+    vẫn có thể có giá trị kinh tế; kiểm định ngoài mẫu có độ mạnh thấp.
+  - Patton (2011), Journal of Econometrics 160(1), 246–256 [ĐĐ, WP]: khi đo
+    biến động bằng proxy nhiễu, chỉ MSE và QLIKE xếp hạng mô hình đúng; MAE
+    hay MSE trên log thì không.
+
+
+5. BẢNG: MỖI LỖI — BÀI NÀO TRONG THƯ MỤC MẮC — TÀI LIỆU NÀO CHỐNG LƯNG
+===============================================================================
+ Lỗi                                Bài mắc (thư mục)   Trích dẫn chính
+ ---------------------------------  ------------------  -----------------------
+ (a) Không so với naive cùng giai   cả 10 bài           D1 (Bảng 1), D4, D8;
+     đoạn test                                          C1 (chỉ 4,0% bài có)
+ (b) Đánh giá trên mức giá, R²      P02, P05, P09       D1 (Mục 3.3), D2, D8;
+     ≈ 0,99 là tầm thường                               B1 (naive R² 0,9965)
+ (c) Chia ngẫu nhiên / k-fold xáo   P04, P05, P09       D1 (4.1), D3, Cerqueira,
+     trộn trên chuỗi không dừng                         D5 (L3.1), C3
+ (d) Chuẩn hoá / phân rã trên toàn  P04                 D5 (L1.2), D1 (Bảng 7),
+     bộ dữ liệu trước khi chia                          D8 (ví dụ cay)
+ (e) Dùng thông tin cùng ngày       P09                 D5 (L2), D1 (3.5),
+                                                        Diebold 2015 (4.2)
+ (f) Không kiểm định thống kê       cả 10 bài           D6 (DM, Clark–West,
+                                                        MCS), D5 (9/12 bài)
+ (g) Chọn cấu hình tốt nhất trên    P07, P10 (chọn      D7 (Hansen–Timmermann,
+     chính tập test                 cấu hình theo       Bailey et al.),
+                                    điểm trên test);    Diebold 2015 (4.1)
+                                    Demirer 2019 (chọn
+                                    cửa sổ tốt nhất)
+
+
+6. ĐỐI CHIẾU VỚI CÁCH EM ĐÁNH GIÁ TRONG ĐỒ ÁN
+===============================================================================
+ Khuyến nghị của tài liệu               Cách em làm
+ -------------------------------------  ---------------------------------------
+ So với naive cùng giai đoạn (D1, D4)   Luôn có 2 baseline: naive (B1) và trung
+                                        bình lịch sử (B0) trong mọi bảng
+ Thước đo tương đối, không dùng R² giá  MAE/RMSE tỉ số với baseline (RelMAE),
+ (D1, D2, D8)                           R² ngoài mẫu so với trung bình lịch sử
+ Đánh giá theo thời gian (D1, D3)       Prequential: dự báo trước, học sau, đi
+                                        một lượt 2009–2026
+ Không rò rỉ (D5, D8)                   Chuẩn hoá nhân quả; lùi các chuỗi theo
+                                        độ trễ công bố; 13 test tự động
+ Kiểm định (D6)                         Diebold–Mariano (HAC), Clark–West,
+                                        bootstrap khối, Romano–Wolf
+ Thước đo đúng cho biến động (D8 —      Báo MSE và QLIKE bên cạnh MAE (từ vòng
+ Patton)                                20)
+ Cố định thiết kế trước (D7)            Ghi tiêu chí vào log đăng ký TRƯỚC khi
+                                        chạy (từ vòng 4), sổ thí nghiệm ghi mọi
+                                        cấu hình đã thử
+ Xác nhận trên dữ liệu chưa thấy (D7)   Vòng 28: kiểm lại kết luận về biến động
+                                        trên bạc và dầu trước khi đổi cấu hình
+
+ Lỗi của chính em mà các tài liệu này giúp phát hiện và đã sửa:
+   - Độ trễ công bố CPI đặt sai (rò rỉ ~4 tuần, loại D5-L2) — vòng 27.
+   - Giá bạc bị lùi 1 ngày trong các vòng cũ làm VIX cùng ngày với bạc (rò
+     rỉ ~3 giờ) — phát hiện ở vòng 28.
+   - Chuẩn hoá theo thống kê cập nhật liên tục làm mô hình kém HAR khi nhãn
+     là mức biến động — vòng 21–22.
+
+
+7. GHI CHÚ
+===============================================================================
+- Bài A2 và B1 đăng trên MDPI (bình duyệt nhanh hơn các tạp chí lớn); C1 là
+  preprint chưa bình duyệt. Em dùng chúng vì số liệu cụ thể, nhưng nên ghi
+  rõ khi trích dẫn.
+- A1, C4 chỉ đọc được tóm tắt; không dùng số liệu ngoài tóm tắt.
+- Chưa tìm được tỉ lệ cụ thể các bài ML/DL về VÀNG dùng k-fold hay chia ngẫu
+  nhiên trong tài liệu đã công bố; con số đó chỉ có từ kiểm tra 10 bài của
+  em (3/10 bài, xem "sosanh-ketqua-voi-paper.txt" mục 6).
+- Số trang/mục ghi theo bản em đọc; bản working paper có thể lệch nhỏ với
+  bản xuất bản.
