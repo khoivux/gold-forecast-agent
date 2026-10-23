@@ -520,3 +520,40 @@ BIEN DONG (4467 phien), MAE: B0 .3895 | HG .3606 | RF-OL .3684 | RF-CL .3684 | R
 CL tu 2009: 1-4 drift moi lan chay, drift dau tien 2011-10-17 (dinh vang 09/2011, bat dau thi truong giam) o 6/7 lan.
   Promote 0-1 / 1-4 candidate; ca 3 lan promote deu lam MAE te hon RF-OL 0.2-0.7% (return seed3, bien dong seed2/3).
 Ket luan giu nguyen: RF du bao bien dong co ky nang (R2 9-11%) nhung kem HAR+GVZ ~1-2%; log return kem B0/M2. CL khong giup RF.
+
+=== VONG 32 (DU BAO HUONG CO CHON LOC -- LOG RETURN 1 NGAY) -- ghi luc 2026-10-23 09:32:41 +0700 ===
+Yeu cau nguoi dung: DA log return THEO NGAY cao hon (muc tieu 54-55%), thu "chi du bao vao ngay mo hinh chac nhat",
+  va toi uu duoc thi toi uu. Chi theo ngay.
+Du lieu: BO DU LIEU BAN DAU (v1_truoc_vong27) nhu vong 29; 10 tai san cua vong 29 (thay gold_price, giu chuoi khac).
+Tin hieu (du bao co san, KHONG doi mo hinh), deu chia vol20 (san 1e-4):
+  S-M2 = du bao M2 (mo hinh log return chot) | S-RF = du bao RF-OL (vong 31 da sua, seed 1) |
+  S-ENS = z(M2) + z(RF), z = chia do lech chuan mo rong nhan qua cua chinh tin hieu | S-TR = TB truot 504 phien (R504).
+Huong du bao = dau cua tin hieu. Chon ngay: du bao chi khi |s_t| >= phan vi q cua |s| cac ngay danh gia TRUOC do
+  (mo rong, nhan qua, can >= 250 gia tri; 250 ngay danh gia dau = lam nong, khong tinh cho MOI cau hinh).
+  q thuoc {0, 0.5, 0.7, 0.8} = do phu {100%, 50%, 30%, 20%}. Luoi = 4 tin hieu x 4 do phu = 16 cau hinh.
+TOI UU (chi tren VANG kiem dinh: het lam nong -> 2017-12-31): chon cau hinh co can duoi Wilson 95% mot phia cua DA
+  chon loc CAO NHAT (can bang DA va so ngay).
+KIEM TRA MOT LAN cau hinh da chon:
+  (a) vang 2018-01-01 -> het; (b) gop 10 tai san (het lam nong -> het).
+  Moc so sanh: luat ngay thuong "luon theo chieu da so" tren TAT CA ngay cung giai doan, p0 = max(ty le tang, 1-ty le tang)
+  (chat hon "luon tang"). Kiem dinh nhi thuc mot phia DA chon loc > p0; gop tai san: z = (tong dung - sum n_i p0_i) /
+  sqrt(sum n_i p0_i (1-p0_i)).
+  "CAI TIEN THAT" chi khi p < 0.05 o CA (a) va (b). Bao cao them: DA >= 54%?, do phu, "luon tang" tren cung cac ngay
+  duoc chon (de thay phan nao la bat thoi diem, phan nao la doan chieu).
+  Do nhay (dat truoc vi biet tu vong 29): (b) bo bach kim + palladium (gia Yahoo dung yen 2008-2009).
+Ngay r = 0 tinh la "khong tang" (nhu cac vong truoc). Ket qua test cua 15 cau hinh khong duoc chon chi in de minh bach,
+  KHONG duoc dung de chon lai.
+
+--- KET QUA VONG 32 (ghi 2026-10-23 09:35:33 +0700) ---
+Kiem dinh vang 2010-01-28 -> 2017-12-31: chon ENS (z(M2)+z(RF)), q=0.8 (can duoi Wilson 56.06%; DA 62.03%, n=187,
+  do phu thuc te 9.4%). Do phu thuc te < danh nghia vi do lon tin hieu giam dan theo thoi gian (nguong la phan vi qua khu).
+KIEM TRA MOT LAN:
+  (a) vang 2018-01 -> 2026-10: n=300 (13.6% so ngay), DA 60.33% vs moc da so 53.76%, p=.0127 -> DAT.
+      "Luon tang" tren chinh cac ngay duoc chon: 58.67% -> phan lon la BAT THOI DIEM (ngay tin hieu tang manh thi vang
+      tang 58.7% so voi 53.8% binh thuong), phan nho la doan chieu.
+  (b) gop 10 tai san: n=8247, DA 51.32% vs moc 51.30%, p=.49 -> KHONG DAT. Bo bach kim+palladium: 51.79% vs 51.16%, p=.16.
+      Tung tai san: bac 59.08% (p=.0009) dat; 9 tai san con lai 48.8-52.9%, khong cai nao p<.05.
+=> Theo dang ky: KHONG DAT "cai tien that" (can ca (a) va (b)).
+Doc: tren VANG, chon loc giu duoc ngoai mau theo thoi gian (60.3% tren ~34 ngay/nam, p=.013) va BAC cung vay (59.1%);
+  khong tong quat sang kim loai cong nghiep, nang luong, nong san. Ket luan hop le: "hieu ung chon loc o kim loai quy
+  (vang, bac)" -- nhung gia thuyet "kim loai quy" dat ra SAU khi xem, can kiem tren du lieu moi truoc khi khang dinh.

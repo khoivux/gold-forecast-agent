@@ -79,8 +79,9 @@ def horizon_for(task: str, cfg: dict) -> int:
             else cfg["tasks"][task].get("horizon") or cfg["target"]["horizon"])
 
 
-def run_rf(task: str, names: list[str], seed: int) -> tuple[pd.DataFrame, dict]:
-    """B1, B0, RF-OL and RF-CL in one prequential pass."""
+def run_rf(task: str, names: list[str], seed: int,
+           frame: pd.DataFrame | None = None) -> tuple[pd.DataFrame, dict]:
+    """B1, B0, RF-OL and RF-CL in one prequential pass (on ``frame``, default: the processed file)."""
     config = load_config()
     config["features"]["round31_set"] = list(names)
     tcfg = config["tasks"][task]
@@ -89,7 +90,8 @@ def run_rf(task: str, names: list[str], seed: int) -> tuple[pd.DataFrame, dict]:
     tcfg["params"] = {**config["learner"]["params"]["arf_reg"], "random_seed": seed}
     cfg, names, kind, target_fn, scale, calibrate = task_setup(task, config)
     horizon = horizon_for(task, cfg)
-    frame = load(ROOT / cfg["data"]["processed_file"])
+    if frame is None:
+        frame = load(ROOT / cfg["data"]["processed_file"])
 
     args = SimpleNamespace(learner=kind, task=task, features="")
     built, learn_from, controllers = build_learners(cfg, frame, names, args, target_fn, scale, horizon)

@@ -21,6 +21,7 @@ lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ li�
 **Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.** **Nhưng chỉ ngang HAR (vòng 20):** HAR fit OLS mỗi ngày đạt 0,931; M2 hơn 0,9%, p=0,30 — kỹ năng biến động chính là hiệu ứng HAR. **Trên RV 5 phút của văn liệu (vòng 21), công thức M2 thua HAR ~6%** — do chuẩn hoá nhân quả, không do học online (RLS online = HAR). Sửa chuẩn hoá trên nhãn của dự án (vòng 22): **không cải thiện** — giữ nguyên.
 **Tái lập kết quả lợi suất mạnh nhất của văn liệu (vòng 23, VRP — Nguyen et al. 2019):** R²oos âm ở mọi kỳ hạn 2014–2026 — **không tái lập**.
 **Kiến trúc M2 đầy đủ trên RV 5 phút (vòng 24):** M2 + 3 feature RV hơn HAR 3% ở h=5 (chưa có ý nghĩa); RLS-32 thắng HAR có ý nghĩa ở h=1 (+1,9% / +2,8%).
+**Vòng 32 — hướng có chọn lọc (log return ngày):** chọn cấu hình trên vàng 2010–2017 → vàng 2018–2026 đạt **DA 60,3% trên 13,6% số ngày** (mốc 53,8%, p=0,013), bạc 59,1%; gộp 10 tài sản thì không (51,3%, p=0,49) → theo đăng ký KHÔNG ĐẠT, hiệu ứng chỉ thấy ở kim loại quý.
 **Vòng 31 — random forest (ARF) cho OL và CL (pretrain 2003–2008, online từ 2009):** biến động: hơn B0 5,4% (R² 9%) nhưng kém HAR+GVZ 0,8–2,1%; log return: kém B0 và M2 (p≤0,01). Cửa kiểm CL loại phần lớn ứng viên RF; các lần promote đều làm tệ hơn.
 **Vòng 29–30 — log return ngày:** chọn trên 10 tài sản chưa dùng → M2 (DA hơn B0 ~1 điểm, MAE/RMSE kém B0 0,2–0,4%). 15 yếu tố kinh tế (+ GLD, CFTC, EPU, EFFR) làm M2 **kém** B0 (MAE −0,64%, p=0,001): các yếu tố giải thích vàng **cùng ngày** (R² 16%) nhưng gần như không gì sang ngày sau (R² 0,2%).
 **Vòng 28 — mô hình biến động CHỐT mới: HAR + GVZ học online (RLS).** Xác nhận trên bạc (VXSLV) và dầu (OVX): biến động kỳ vọng giúp ở cả hai, và HAR+IV thắng M2+IV trên MSE ở cả hai → đổi. Bảng chốt 2009–2026: **0,8978 vs B1, 0,9260 vs B0, R² 15,0%**.
@@ -229,6 +230,33 @@ M2 và HAR-log kém B1 1–2%; nhân mọi dự báo với cùng hệ số mức
 không → báo cả bốn cột. Cấu hình M2 giữ nguyên (đây là benchmark, không phải tinh chỉnh).
 
 So sánh với văn liệu uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-tin.txt`.
+
+---
+
+## Dự báo hướng có chọn lọc — log return ngày (vòng 32)
+
+Câu hỏi: những ngày tín hiệu **mạnh nhất** có đoán hướng tốt hơn không? Mô hình chỉ dự báo khi |tín hiệu| vượt phân vị
+q của |tín hiệu| các ngày trước đó (nhân quả), bỏ qua các ngày còn lại. Tín hiệu có sẵn, không huấn luyện lại: M2, RF-OL
+(vòng 31), ENS = z(M2) + z(RF), TR = TB trượt 504 phiên; đều chia vol20. Dữ liệu ban đầu.
+`experiments/selective_direction.py`.
+
+**Tối ưu đúng cách:** 16 cấu hình (4 tín hiệu × độ phủ 100/50/30/20%) chỉ được so trên **vàng 2010–2017**; chọn
+theo cận dưới Wilson 95% của DA → **ENS, q = 0,8** (DA 62,0%, 187 ngày). Kiểm **một lần** trên vàng 2018–2026 và
+10 tài sản của vòng 29. Mốc: luật "luôn theo chiều đa số" trên mọi ngày cùng giai đoạn.
+
+```
+                          ngay chon (do phu)   DA       moc da so   p       'luon tang' tren ngay chon
+(a) vang 2018 -> 2026     300 (13.6%)          60.33%   53.76%      .013    58.67%
+    bac                   479 (11.4%)          59.08%   51.86%      .0009
+    9 tai san con lai     612-1174             48.8-52.9%           >= .10
+(b) gop 10 tai san        8247                 51.32%   51.30%      .49
+```
+
+**Theo đăng ký: KHÔNG ĐẠT** (cần cả (a) và (b)). Nhưng trên **vàng**, chọn lọc giữ được ngoài mẫu theo thời gian:
+**60,3% trên ~34 ngày/năm** (p = 0,013), và **bạc** cũng vậy (59,1%, p = 0,0009); không tổng quát sang kim loại công
+nghiệp, năng lượng, nông sản. Phần lớn lợi thế là **bắt thời điểm**: vào ngày tín hiệu tăng mạnh, vàng tăng 58,7%
+số lần so với 53,8% bình thường. Giả thuyết "chỉ kim loại quý" đặt ra **sau** khi xem, cần dữ liệu mới để khẳng định.
+Không tối ưu thêm trên 2018–2026 — làm vậy là dùng tập test để chọn.
 
 ---
 
@@ -666,5 +694,6 @@ python experiments/select_return_model.py      # vong 29: chon mo hinh log retur
 python experiments/driver_features.py          # vong 30: 15 yeu to kinh te + ablation (can data/raw/nguon_moi)
 python experiments/driver_timing.py            # vong 30 chan doan: cung ngay vs ngay hom sau
 python experiments/rf_online_continual.py      # vong 31: random forest (ARF) cho OL va CL
+python experiments/selective_direction.py      # vong 32: du bao huong co chon loc (log return ngay)
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.
