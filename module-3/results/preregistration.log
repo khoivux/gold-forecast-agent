@@ -383,3 +383,84 @@ C2 dat o ca hai -> DOI mo hinh bien dong cua vang sang HAR+GVZ hoc online (RLS, 
   M2-31 0.9105 x B1, R2 10.4%. HG vs M2 tren vang: MAE +1.40% (p=.20), MSE +5.10% (chi bao cao).
 Ghi chu: vong 4/19b dung cot silver da lui 1 ngay (VIX cung ngay voi bac) -- vong nay da sua; ket qua cu tren bac
   co the lac quan nhe.
+
+=== VONG 29 (CHON MO HINH LOG RETURN NGAY DUY NHAT) -- ghi luc 2026-10-23 08:41:09 +0700 ===
+Yeu cau: MOT mo hinh du bao log return 1 ngay; tu du bao do tinh DA, MAE, RMSE, R2.
+Du lieu: BO DU LIEU BAN DAU (data/processed/v1_truoc_vong27), nhan log return 1 ngay, 2009-2026.
+Ung vien CO DINH (3): B0 = trung binh lich su mo rong; M2 = cau hinh hien tai (PassiveAggressive, 8 feature);
+  R504 = trung binh truot 504 phien (= cua so cua B2 trong config tu dau, KHONG chon sau khi xem).
+  (Quy tac 252 phien da xem tren vang -> loai.)
+Chon tren 10 tai san CHUA dung de chon: bac (gia goc), bach kim, palladium, dong, dau WTI, khi tu nhien, ngo,
+  lua mi, dau tuong, ca phe -- thay gold_price bang gia tai san, giu nguyen cac chuoi khac.
+So voi B0 (benchmark), gop 10 tai san:
+  DA: kiem dinh dau tren cac ngay hai mo hinh doan KHAC huong (gop), mot phia.
+  MAE, RMSE: ty so gop (tong sai so / tong sai so B0); DM tung tai san.
+Quy tac: ung vien THAY B0 neu (i) DA gop tot hon B0 voi p < 0.05 VA (ii) MAE gop va RMSE gop khong te hon
+  B0 qua 0.5%. Neu ca M2 va R504 dat -> chon cai co DA gop cao hon. Neu khong cai nao dat -> mo hinh log return
+  chot = B0 (trung binh lich su). Vang chi bao cao (da xem), khong dung de chon.
+
+=== VONG 30 (15 FEATURE YEU TO KINH TE + ABLATION, M2) -- ghi luc 2026-10-23 08:57:08 +0700 ===
+Yeu cau nguoi dung: 15 feature, ablation, thu voi M2. Nhan: log return 1 ngay. Du lieu: ban da sua (nguon
+  module-1; CPI lag 45 dung nhu module-1; cot GVZ KHONG dung). Sua loi builder: oil_ret_k khi gia am (2020-04-20) -> 0.
+15 feature (8 chot truoc + 7 them, chi du lieu san co):
+  real_yield_diff_5, dxy_ret_5, vix_diff_5, gpr_ratio_30, breakeven_diff_5, nominal_2y_diff_5, sp500_ret_5, mom_20,
+  vix_level, yield_curve_slope, gpr_threat_minus_act, oil_ret_5, gold_silver_ratio_diff_5, cpi_ret_252, real_yield_level
+Mo hinh: M2 nhu cau hinh return (PassiveAggressive, tham so cu -- KHONG tinh chinh lai, khoi tao tren 2003-2008,
+  canh bao drift, nhan chia vol20). Arms: B1, B0, M2-core (8 ky thuat hien tai), M2-D8 (8 dau), M2-D15.
+Danh gia 2009 -> 10/2026.
+CHINH: M2-D15 vs B0 -- "du bao duoc" chi khi MAE tot hon voi DM p<0.05 VA Clark-West p<0.05.
+PHU: M2-D15 vs M2-core; M2-D8 vs B0; DA vs "luon tang" (kiem dinh dau).
+ABLATION (chan doan, KHONG dung de chon feature): bo tung feature (15 lan), do thay doi MAE va MSE so voi M2-D15,
+  DM p, Holm tren 15. Neu muon rut gon bo feature tu ablation -> phai kiem tren tai san / giai doan moi.
+
+=== SUA DOI VONG 30 TRUOC KHI CHAY (them 4 nguon moi) -- ghi luc 2026-10-23 09:04:42 +0700 ===
+Ly do: nguoi dung yeu cau dung ca dac trung tu nguon moi. CHUA chay ban 15 feature cu o tren -> thay the no.
+Nguon moi (data/raw/nguon_moi, khong commit), lui theo thoi diem cong bo (data_io/drivers.py):
+  GLD (SPDR archive, tan vang trong quy) lui 1 ngay; CFTC COT legacy, COMEX gold 088691, lui 7 ngay (as-of thu Ba,
+  cong bo thu Sau sau gio chot); EPU hang ngay (Baker-Bloom-Davis) lui 1 ngay; EFFR (NY Fed) lui 1 ngay.
+Feature engineering (khong thu nguyen, dung): gldf_level = thay doi log 5 phien cua tan GLD (=0 truoc 60 phien dau
+  sau ra mat 2004-11: giai doan nap vang ban dau); cftcn_level = (NC long - NC short)/OI; epu_log_ratio_30 =
+  ln(EPU / TB 30 phien); effr_diff_20 = thay doi EFFR 20 phien.
+Chuan hoa: nhu pipeline -- chuan hoa nhan qua (TB/do lech mo rong, bien doi truoc roi cap nhat), cat +-3 sigma;
+  nhan chia vol20 (nhu cau hinh return). Khong tinh chinh tham so nao.
+15 feature CHOT (thay danh sach tren):
+  8 yeu to: real_yield_diff_5, dxy_ret_5, vix_diff_5, gpr_ratio_30, breakeven_diff_5, nominal_2y_diff_5,
+            sp500_ret_5, mom_20
+  4 moi:    gldf_level, cftcn_level, epu_log_ratio_30, effr_diff_20
+  3 san co: vix_level, yield_curve_slope, cpi_ret_252
+Du lieu: ban da sua (data/processed/gold_daily.csv, bo cot GVZ) + 4 cot moi. Danh gia 2009-01-01 -> het.
+Arms: B1, B0, M2-core (8 ky thuat), M2-D8, M2-D11 (15 bo 4 moi), M2-D15.
+CHINH (giu nguyen): M2-D15 vs B0 -- "du bao duoc" chi khi MAE tot hon voi DM p<0.05 VA Clark-West p<0.05.
+PHU: M2-D15 vs M2-core; M2-D15 vs M2-D11 (4 nguon moi co giup?); M2-D8 vs B0; DA vs "luon tang" (kiem dinh dau).
+ABLATION (chan doan): bo tung feature (15 lan) -> doi MAE, MSE so voi M2-D15, DM p, Holm tren 15.
+  Khong dung ablation de chon lai feature tren cung du lieu nay.
+Bao cao: MAE, RMSE, R2oos (vs B0), DA, MAE quy ra USD/oz.
+
+--- KET QUA VONG 29 (ghi 2026-10-23 09:05:48 +0700) ---
+Moi tai san 4473 phien (2009 -> 10/2026). GOP 10 tai san (44730 phien):
+  M2   DA 51.07% vs B0 49.98% (dung khi B0 sai 8332 / sai khi B0 dung 7843, p=.0001); MAE/B0 1.0016; RMSE/B0 1.0037 -> DAT
+  R504 DA 50.91% vs B0 49.98% (10725 / 10310, p=.0022); MAE/B0 0.9927; RMSE/B0 0.9935 -> DAT
+=> Theo dang ky (ca hai dat -> chon DA gop cao hon): mo hinh log return CHOT = M2.
+Sau dang ky (chi bao cao): bach kim/palladium Yahoo co chuoi gia dung yen 2008-2009 -> vol20 ~ 0 -> B0 (nhan chia
+  vol20) bung no (bach kim max|B0| lon, R504 R2oos +20% chi do B0 hong). Bo 2 tai san nay (35784 phien):
+  M2 DA 51.15% vs 49.85% (p<.0001), MAE/B0 1.0019, RMSE/B0 1.0039; R504 50.61% (p=.017), 1.0003, 1.0009 -> van M2.
+Doc ket qua: M2 hon B0 ~1 diem DA nhung MAE/RMSE kem B0 0.2-0.4% (trong nguong 0.5%). Vang (tham khao, da xem):
+  DA M2 52.00% < B0 52.76%. Khong mo hinh nao du bao duoc do lon log return tot hon trung binh lich su.
+
+--- KET QUA VONG 30 (ghi 2026-10-23 09:08:36 +0700) ---
+Log return 1 ngay, 4471 phien 2009-01-02 -> 2026-10-14 (du lieu da sua + 4 nguon moi), ngay tang 52.74%.
+  arm      MAE%    RMSE%   R2oos%  DA%     MAE USD  | DM MAE p vs B0  CW p
+  B0       0.7748  1.1085   0.00   52.74   14.64
+  M2-core  0.7741  1.1099  -0.25   52.00   14.62    | 0.51  0.13
+  M2-D8    0.7774  1.1120  -0.63   52.20   14.67    | 0.020 (TE hon) 0.50
+  M2-D11   0.7779  1.1116  -0.56   52.16   14.67    | 0.020 (TE hon) 0.23
+  M2-D15   0.7798  1.1122  -0.66   50.91   14.70    | 0.001 (TE hon) 0.12
+CHINH: M2-D15 vs B0 -> KHONG DAT; nguoc lai MAE KEM hon B0 0.64% (p=.001).
+PHU: D15 vs core MAE -0.73% (p=.001); D15 vs D11 (4 nguon moi) MAE -0.24% (p=.041), MSE -0.10% (p=.65) -> nguon moi
+  khong giup, hoi hai; D8 vs B0 MAE -0.33% (p=.020). DA: khong arm nao hon "luon tang" (p >= .86).
+ABLATION: khong feature nao co ich co y nghia (Holm >= .06 o MAE, >= .96 o MSE); bo phan lon feature lam MAE tot len.
+Chan doan sau (experiments/driver_timing.py, OLS trong mau 2009-2026, 7 yeu to thi truong):
+  R2 cung ngay 16.0% | yeu to t-1 -> vang t 1.96% (chu yeu do gio chot lech: vang 13:30 ET, lai suat/DXY chieu) |
+  yeu to t-2 -> vang t (dung thong tin pipeline duoc thay) 0.22%. => Cac yeu to giai thich vang CUNG NGAY, khong du bao.
+Ket luan vong 30: them yeu to kinh te (ke ca GLD, CFTC, EPU, EFFR) khong lam log return 1 ngay du bao duoc;
+  mo hinh log return van la M2-core (vong 29), khong doi cau hinh.

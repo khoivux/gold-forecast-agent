@@ -46,10 +46,17 @@ LEVEL_SERIES = ("real_yield", "nominal_10y", "nominal_2y", "breakeven", "vix",
                 "gpr", "gpr_threat", "gpr_act",
                 # round 27: CBOE gold implied volatility, already dimensionless
                 # (see data_io.align.add_gvz_columns); 0 before 2009-09
-                "gvzr", "gvzd")
+                "gvzr", "gvzd",
+                # round 30: GLD flow, CFTC net positioning, EPU, EFFR
+                # (see data_io.drivers.add_driver_columns)
+                "gldf", "cftcn", "epu", "effr")
 
 # Round 27: option-implied volatility inputs for the volatility task.
 GVZ_FEATURES = ("gvzr_level", "gvzd_level")
+
+# Round 30: one feature per new driver channel - ETF demand, speculative
+# positioning, policy uncertainty, policy rate.
+DRIVER_FEATURES = ("gldf_level", "cftcn_level", "epu_log_ratio_30", "effr_diff_20")
 
 GOLD_FEATURES = (
     "ret_lag_1", "ret_lag_2", "ret_lag_3", "ret_lag_4", "ret_lag_5",
@@ -168,6 +175,7 @@ class OnlineFeatureBuilder:
         "yield_curve_slope": ("nominal_10y", "nominal_2y"),
         "yield_curve_slope_diff_5": ("nominal_10y", "nominal_2y"),
         "gpr_ratio_30": ("gpr",),
+        "epu_log_ratio_30": ("epu",),
         "gpr_threat_minus_act": ("gpr_threat", "gpr_act"),
         "dxy_vol_14": ("dxy",),
         "dxy_momentum_7d": ("dxy",),
@@ -220,7 +228,7 @@ class OnlineFeatureBuilder:
         if "cpi_ret_252" in self.names:
             need = max(need, 253)
         if any(n in self.names for n in
-               ("gpr_ratio_30", "macd_diff", "bb_width_20", "dxy_vol_14",
+               ("gpr_ratio_30", "epu_log_ratio_30", "macd_diff", "bb_width_20", "dxy_vol_14",
                 "rsi_14", "gold_silver_ratio_diff_5")):
             need = max(need, 31)
         for name in self.names:
@@ -353,6 +361,17 @@ class OnlineFeatureBuilder:
             baseline = float(np.mean(history[-30:]))
             return history[-1] / baseline if baseline > 1e-9 else 1.0
 
+        if name == "epu_log_ratio_30":
+            # Same idea as gpr_ratio_30, in logs: the daily EPU count is far
+            # more right-skewed (a quiet day reads 3, a crisis day 1000), and
+            # a log ratio is symmetric between a doubling and a halving.
+            history = list(self._exog.get("epu", []))
+            if len(history) < 30:
+                return 0.0
+            baseline = float(np.mean(history[-30:]))
+            return (math.log(history[-1] / baseline)
+                    if baseline > 1e-9 and history[-1] > 0 else 0.0)
+
         if name == "gpr_threat_minus_act":
             # Caldara & Iacoviello find threats move prices more than realised
             # acts, because an act is usually already priced by the time it
@@ -433,7 +452,9 @@ class OnlineFeatureBuilder:
         if len(values) < k + 1:
             return 0.0
         if kind == "ret":
-            return math.log(values[-1] / values[-1 - k]) if values[-1 - k] > 0 else 0.0
+            # Both ends must be positive: WTI settled below zero on 2020-04-20.
+            return (math.log(values[-1] / values[-1 - k])
+                    if values[-1] > 0 and values[-1 - k] > 0 else 0.0)
         if kind == "diff":
             return values[-1] - values[-1 - k]
         raise ValueError(f"unhandled feature {name!r}")
