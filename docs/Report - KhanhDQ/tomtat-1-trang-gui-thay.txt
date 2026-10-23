@@ -17,11 +17,10 @@ NĂM KẾT LUẬN CHÍNH
    kết quả VRP dự báo lợi suất (Nguyen et al. 2019) cũng không tái lập được.
 
 2. BIẾN ĐỘNG của vàng thì dự báo được, và kết quả vững.
-   Sai số = 0,9105 lần baseline "biến động giữ nguyên", = 0,9391 lần trung bình
-   lịch sử (p < 0,0001) sau khi thêm biến động kỳ vọng từ quyền chọn (GVZ);
-   thắng baseline ở cả 8/8 giai đoạn thị trường; thắng họ mô hình GARCH.
-   Không có GVZ thì M2 chỉ NGANG mô hình HAR chuẩn của ngành (p = 0,30);
-   thêm GVZ thì cả M2 và HAR đều tốt lên rõ (HAR+GVZ là mô hình tốt nhất).
+   Mô hình chốt: HAR + biến động kỳ vọng từ quyền chọn (GVZ), học online.
+   Sai số = 0,898 lần baseline "biến động giữ nguyên", 0,926 lần trung bình
+   lịch sử (p < 0,0001), R² 15%. Lợi ích của GVZ được xác nhận lại trên bạc
+   và dầu. Không có GVZ thì mô hình chỉ ngang HAR chuẩn của ngành.
 
 3. Vai trò thật của học online: HẠN CHẾ THIỆT HẠI khi quy luật thay đổi,
    và RẺ.

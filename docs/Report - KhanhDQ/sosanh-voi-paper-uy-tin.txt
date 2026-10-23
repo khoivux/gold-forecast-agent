@@ -45,6 +45,11 @@ Số liệu của em: module-3/results/final_metrics.csv, compare_har.csv,
   việc học online (thuật toán online RLS cho kết quả trùng HAR). Em thử sửa
   trên nhãn của dự án (vòng 22): không cải thiện, nên giữ nguyên cấu hình.
 
+- MÔ HÌNH BIẾN ĐỘNG CHỐT (vòng 28, mục 13): HAR + GVZ học online. Lợi ích
+  của biến động kỳ vọng được xác nhận trên bạc và dầu (dữ liệu chưa dùng),
+  và ở cả hai, HAR + biến động kỳ vọng thắng M2 + biến động kỳ vọng. Bảng
+  chốt 2009–2026: 0,898 lần "giữ nguyên", R² 15%.
+
 - THÊM GVZ (vòng 27, mục 12): biến động kỳ vọng từ quyền chọn vàng (CBOE)
   giúp có ý nghĩa: M2 0,9233 → 0,9105 lần "giữ nguyên"; HAR + GVZ còn tốt
   hơn (0,892), hơn HAR 4,2% MAE và 9,6% MSE. Đây là cải thiện lớn hơn mức
@@ -551,3 +556,31 @@ ghi trước. Đánh giá 2011–2026, 3.963 phiên, MAE so với "giữ nguyên
 
 Chạy lại: python build_dataset.py
           python experiments/gvz_volatility.py
+
+
+13. XÁC NHẬN TRÊN TÀI SẢN MỚI VÀ CHỐT MÔ HÌNH BIẾN ĐỘNG (vòng 28)
+===============================================================================
+Vòng 27 đã dùng dữ liệu vàng 2011–2026, nên so lại trên đó không còn là phép
+thử mới. Em kiểm trên hai tài sản có chỉ số biến động kỳ vọng riêng của CBOE,
+tiêu chí ghi trước khi chạy:
+                       HAR+IV so với HAR   M2+IV so với M2   HAR+IV so với M2+IV
+  Bạc (VXSLV, 2012–22)   MSE +8,4%*        MAE +1,0%*        MSE +5,5%*
+  Dầu (OVX, 2011–26)     MSE +8,8%*        MAE +2,0%*        MSE +14,4%*
+  (*) p < 0,05.
+=> Biến động kỳ vọng giúp ở cả hai tài sản (kết quả vòng 27 tổng quát hoá).
+=> HAR + biến động kỳ vọng thắng M2 + biến động kỳ vọng ở cả hai, nên theo
+   quy tắc đã ghi trước, em đổi mô hình biến động của vàng sang HAR + GVZ
+   học online bằng RLS (mỗi ngày cập nhật một ma trận 6×6, không lưu dữ
+   liệu). Bản online trùng hồi quy trên toàn bộ lịch sử đến 10⁻⁷.
+
+Bảng chốt trên vàng, 2009–2026 (4.467 phiên):
+                          so với "giữ nguyên"   so với TB lịch sử   R²
+  M2 + GVZ                0,911                 0,939               10,4%
+  HAR + GVZ online (chốt) 0,898 [0,864; 0,927]  0,926               15,0%
+
+Ghi chú: trong quá trình này em phát hiện các vòng cũ (4, 19b) dùng giá bạc
+đã bị lùi 1 ngày, làm VIX nằm cùng ngày với giá bạc (rò rỉ khoảng 3 giờ).
+Vòng 28 đã dùng giá gốc; kết quả cũ trên bạc có thể hơi lạc quan.
+
+Chạy lại: python experiments/iv_confirm.py
+          python experiments/final_metrics.py

@@ -310,6 +310,11 @@ từ quyền chọn vàng (GVZ của CBOE). GVZ giúp có ý nghĩa: mô hình b
 từ 0,9233 xuống 0,9105 lần "giữ nguyên", R² từ 7,5% lên 10,4%. Chi tiết:
 mục 12 của file "sosanh-voi-paper-uy-tin.txt".
 
+[Bổ sung 23/10 — vòng 28] Lợi ích của biến động kỳ vọng được xác nhận lại
+trên bạc và dầu (dữ liệu chưa dùng). Ở cả hai, HAR + biến động kỳ vọng thắng
+mô hình M2, nên em chốt mô hình biến động là HAR + GVZ học online (RLS):
+0,898 lần "giữ nguyên", R² 15% trên 2009–2026. Chi tiết: mục 13.
+
 Em cũng tính TRẦN của R² cho nhiệm vụ này, vì nhãn đo biến động 5 phiên tới
 bằng chỉ 5 quan sát, nên một phần lớn phương sai của nhãn là nhiễu ước lượng
 mà KHÔNG mô hình nào dự được:

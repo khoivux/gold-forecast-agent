@@ -21,6 +21,7 @@ lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ li�
 **Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.** **Nhưng chỉ ngang HAR (vòng 20):** HAR fit OLS mỗi ngày đạt 0,931; M2 hơn 0,9%, p=0,30 — kỹ năng biến động chính là hiệu ứng HAR. **Trên RV 5 phút của văn liệu (vòng 21), công thức M2 thua HAR ~6%** — do chuẩn hoá nhân quả, không do học online (RLS online = HAR). Sửa chuẩn hoá trên nhãn của dự án (vòng 22): **không cải thiện** — giữ nguyên.
 **Tái lập kết quả lợi suất mạnh nhất của văn liệu (vòng 23, VRP — Nguyen et al. 2019):** R²oos âm ở mọi kỳ hạn 2014–2026 — **không tái lập**.
 **Kiến trúc M2 đầy đủ trên RV 5 phút (vòng 24):** M2 + 3 feature RV hơn HAR 3% ở h=5 (chưa có ý nghĩa); RLS-32 thắng HAR có ý nghĩa ở h=1 (+1,9% / +2,8%).
+**Vòng 28 — mô hình biến động CHỐT mới: HAR + GVZ học online (RLS).** Xác nhận trên bạc (VXSLV) và dầu (OVX): biến động kỳ vọng giúp ở cả hai, và HAR+IV thắng M2+IV trên MSE ở cả hai → đổi. Bảng chốt 2009–2026: **0,8978 vs B1, 0,9260 vs B0, R² 15,0%**.
 **Vòng 27 — sửa dữ liệu + GVZ (đổi cấu hình):** CPI lag 15→45 ngày, bỏ 4 phiên không chốt giá (không đổi kết quả); OHLC Yahoo bị loại vì sai đến 2020; thêm GVZ (CBOE) vào nhiệm vụ biến động: **M2 0,9233 → 0,9105 vs B1 (0,9391 vs B0, R² 10,4%)**. HAR+GVZ (OLS) còn tốt hơn M2+GVZ.
 **RLS trên dữ liệu ban đầu (vòng 22, 26):** biến động h=5 ngang M2; lợi suất ngày MAE/B0 = 1,0000, R²oos −0,23% — không dự báo được. Ưu thế của RLS chỉ thấy trên dữ liệu 5 phút Risk Lab.
 **Đối đầu Gupta & Pierdzioch 2022 trên dữ liệu & thước đo của họ (vòng 25):** RLS-32 thắng benchmark của bài ở h=5 (+15,5%, p≈0,02–0,03, cả 2 cột Risk Lab); M2-32 +13,6% (p≈0,06); phần lớn lợi thế đến từ cửa sổ mở rộng so với cửa sổ trượt 250 ngày của bài.
@@ -226,6 +227,40 @@ M2 và HAR-log kém B1 1–2%; nhân mọi dự báo với cùng hệ số mức
 không → báo cả bốn cột. Cấu hình M2 giữ nguyên (đây là benchmark, không phải tinh chỉnh).
 
 So sánh với văn liệu uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-tin.txt`.
+
+---
+
+## Xác nhận trên tài sản mới + mô hình biến động chốt (vòng 28) — ĐỔI CẤU HÌNH
+
+Vòng 27 đã nhìn dữ liệu vàng 2011–2026, nên so lại HAR+GVZ với M2+GVZ trên đó không còn là phép thử mới.
+Phép thử mới: hai tài sản có chỉ số biến động kỳ vọng riêng của CBOE — **bạc** (SI=F + VXSLV, đánh giá
+2012–01/2022 vì VXSLV đứt 02/2022→05/2025) và **dầu WTI** (CL=F + OVX, 2011–2026). Giá gốc, không lùi
+(vòng 4/19b dùng cột `silver` đã lùi 1 ngày → VIX cùng ngày với bạc, rò rỉ ~3 giờ; đã sửa ở đây).
+`experiments/iv_confirm.py`.
+
+```
+                        HAR+IV vs HAR (MSE)   M2+IV vs M2 (MAE)    HAR+IV vs M2+IV (MSE)
+bac  (2481 phien)       +8.4% (p=.0001)       +1.0% (p=.018)       +5.5% (p=.007)
+dau  (3963 phien)       +8.8% (p<.0001)       +2.0% (p=.0001)      +14.4% (p<.0001)
+```
+
+**C1 đạt ở cả hai** → "biến động kỳ vọng giúp" tổng quát hoá. **C2 đạt ở cả hai** → theo đăng ký, mô hình
+biến động của vàng đổi sang **HAR + GVZ học online bằng RLS** (`learners/har_online.py`; khi chưa đủ 250
+nhãn có GVZ thì dùng HAR thuần học cùng cách). Bản online trùng OLS mở rộng đến 9,4·10⁻⁸. Config:
+`tasks.volatility.chosen_model: har_iv_online` (xoá dòng này = quay lại M2).
+
+Bảng chốt 2009–2026 (`experiments/final_metrics.py`, 4.467 phiên):
+
+```
+        MAE     RMSE    R2      x B1                    x B0
+M2     .3657   .4729   .1039   0.9105 [0.884, 0.936]   0.9391
+HG     .3606   .4607   .1496   0.8978 [0.864, 0.927]   0.9260
+HG vs M2: MAE +1.40% (p=.20), MSE +5.10%  (chi bao cao; quyet dinh dua tren bac + dau)
+```
+
+Đọc: trên dữ liệu ngày, mô hình tốt nhất cho biến động là mô hình **đơn giản nhất có đúng thông tin** —
+HAR (trí nhớ biến động) + biến động kỳ vọng từ quyền chọn. SGD 31 feature (M2) không thêm được gì; RLS
+giữ nguyên tính học online (chỉ lưu ma trận 6×6) và cho đúng nghiệm OLS.
 
 ---
 
@@ -516,5 +551,7 @@ python experiments/vs_gupta_pierdzioch.py --column qmle   # vong 25 hau kiem
 python experiments/rls_return_daily.py         # vong 26: RLS, loi suat ngay, du lieu ban dau
 python build_dataset.py                        # vong 27: dung lai du lieu (CPI lag 45, bo 4 phien, them GVZ)
 python experiments/gvz_volatility.py           # vong 27: GVZ cho nhiem vu bien dong
+python experiments/iv_confirm.py               # vong 28: xac nhan tren bac (VXSLV) va dau (OVX)
+python experiments/final_metrics.py            # bang chot: M2 va HG (HAR+GVZ online)
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.

@@ -57,6 +57,8 @@ Nhưng M2 và M1a **thực chất hoà** (DM p = 0,787 và 0,171), và trên nhi
 
 > **Vòng 24 — M2 đầy đủ trên RV 5 phút.** M2 + 3 input RV Risk Lab hơn HAR ~3% ở h=5 (chưa có ý nghĩa), ngang RLS-32; RLS-32 thắng HAR có ý nghĩa ở h=1. M2 với 29 input từ lợi suất ngày kém HAR 7%.
 
+> **Vòng 28 — mô hình biến động CHỐT: HAR + GVZ học online (RLS).** Xác nhận đăng ký trước trên bạc (VXSLV) và dầu (OVX): biến động kỳ vọng giúp ở cả hai tài sản, và HAR+IV thắng M2+IV trên MSE ở cả hai. Bảng chốt 2009–2026: **0,8978 vs B1 [0,864; 0,927], 0,9260 vs B0, R² 15,0%** (M2+GVZ: 0,9105, R² 10,4%). `learners/har_online.py`.
+
 > **Vòng 27 — GVZ (ĐỔI CẤU HÌNH).** Thêm biến động kỳ vọng từ quyền chọn vàng (CBOE GVZ) vào nhiệm vụ biến động: M2 **0,9233 → 0,9105** vs B1, **0,9391** vs B0, R² 10,4% (đăng ký trước, p=0,0002). HAR+GVZ (OLS) còn tốt hơn: 0,892 vs B1 trên 2011–2026.
 
 > **Vòng 25 — đối đầu Gupta & Pierdzioch (2022), bài dùng đúng Risk Lab.** Trên nhãn và loss của bài (2009–2019): RLS-32 hơn HAR cửa sổ trượt 250 ngày của bài 15,5% ở h=5 (p≈0,02–0,03), M2-32 hơn 13,6% (p≈0,06). Phần lớn lợi thế là do cửa sổ mở rộng — HAR mở rộng đơn thuần đã hơn bài 14%.
