@@ -298,6 +298,10 @@ tasks:
     learner: sgd
     # Vong 27 (dang ky truoc, dat tieu chi): them 2 feature GVZ -> 31. Cau hinh cu: features: vol (29).
     features: vol_gvz      # full 21 + 8 feature HAR/bat doi xung + 2 GVZ = 31
+    # Vong 28 (dang ky truoc, xac nhan tren bac + dau WTI): mo hinh bien dong CHOT = HAR + GVZ hoc
+    # online bang RLS (learners/har_online.py). M2 (SGD, 31 feature) van chay de so sanh.
+    # Xoa dong duoi = quay lai M2 lam mo hinh chot.
+    chosen_model: har_iv_online
     calibrate: true        # co lai du bao theo cov(y,yhat)/var(yhat) hoc truc tuyen
     # Vong 19 (2026-10-20): tinh chinh DONG THOI tren pretrain, chon ben (top 25%
     # o ca 2005-07 lan 2008), danh gia 1 lan: 0.9284 -> 0.9233, p=0.0165.

@@ -355,3 +355,31 @@ PHU HAR+GVZ vs HAR: MAE +4.15%, MSE +9.56%, QLIKE +10.27% (p<=.0002).
 PHU M2-31 vs HAR+GVZ: MAE -1.70% (p=.14), MSE -5.54% (p=.007), QLIKE -4.27% (p=.07) -> HAR+GVZ tot hon M2-31.
 => Theo dang ky: DOI cau hinh bien dong sang M2 + GVZ (tasks.volatility.features: vol_gvz). HAR+GVZ la mo hinh
    tot nhat nhung viec dung no lam cau hinh chua dang ky -> de vong sau (RLS tren feature HAR+GVZ = ban online).
+
+=== VONG 28 (XAC NHAN "BIEN DONG KY VONG GIUP" TREN TAI SAN MOI) -- ghi luc 2026-10-23 08:06:48 +0700 ===
+Ly do: vong 27 (GVZ, vang) da xem du lieu 2011-2026; so lai HAR+GVZ vs M2+GVZ tren cung du lieu khong con
+  la phep thu moi. Xac nhan tren 2 tai san CHUA dung cho GVZ, moi tai san co chi so bien dong ky vong rieng
+  cua CBOE: BAC (SI=F + VXSLV, tu 2011-03; dut 2022-02 -> 2025-05) va DAU WTI (CL=F + OVX, tu 2009-09).
+Du lieu: gia GOC (khong lui) -- vong 4/19b dung cot silver da lui 1 ngay (VIX thanh cung ngay voi bac:
+  ro ri nho ~3 gio) -> lan nay sua. Dau: bo ngay gia <= 0 (2020-04-20). IV lui 1 ngay; cu hon 7 ngay = thieu = 0.
+Nhan & thiet ke: nhu vong 27 (bien dong h=5, log ty so); M2 khoi tao tren 2003-2008 cua tai san do.
+Danh gia: bac 2012-01-01 -> 2022-01-31; dau 2011-01-01 -> 10/2026.
+Mo hinh: B1, HAR-log, HAR-log+IV (OLS mo rong), M2-29, M2-31 (+IV).
+C1 (tai lap "IV giup"): moi tai san: HAR+IV vs HAR (MSE, DM p<0.05) VA M2-31 vs M2-29 (MAE, DM p<0.05).
+  Tong quat hoa neu dat o CA HAI tai san.
+C2 (quyet dinh cau hinh vang): neu HAR+IV thang M2-31 tren MSE (p<0.05) o CA HAI tai san -> doi bien dong
+  cua vang sang RLS tren feature HAR+GVZ (ban online chinh xac cua HAR+GVZ). Neu khong -> giu M2-31.
+Khong doi gi sau khi xem.
+
+--- KET QUA VONG 28 (ghi 2026-10-23 08:13:01 +0700) ---
+BAC (VXSLV, 2012-03 -> 2022-01, 2481 phien): HAR+IV vs HAR MSE +8.36% (p=.0001); M2-31 vs M2-29 MAE +0.98% (p=.018);
+  HAR+IV vs M2-31 MSE +5.48% (p=.007).
+DAU (OVX, 2011-01 -> 2026-10, 3963 phien): HAR+IV vs HAR MSE +8.77% (p<.0001); M2-31 vs M2-29 MAE +2.00% (p=.0001);
+  HAR+IV vs M2-31 MSE +14.41% (p<.0001).
+C1 dat o ca hai tai san -> "bien dong ky vong giup" TONG QUAT HOA.
+C2 dat o ca hai -> DOI mo hinh bien dong cua vang sang HAR+GVZ hoc online (RLS, learners/har_online.py).
+  Kiem tra cai dat: ban online trung OLS mo rong den 9.4e-08 (sau khi doi xung hoa P).
+  Bang chot 2009-2026 (4467 phien): HG 0.8978 x B1 [0.8642, 0.9266], 0.9260 x B0, R2 14.96%;
+  M2-31 0.9105 x B1, R2 10.4%. HG vs M2 tren vang: MAE +1.40% (p=.20), MSE +5.10% (chi bao cao).
+Ghi chu: vong 4/19b dung cot silver da lui 1 ngay (VIX cung ngay voi bac) -- vong nay da sua; ket qua cu tren bac
+  co the lac quan nhe.

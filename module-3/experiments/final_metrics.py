@@ -42,6 +42,7 @@ from experiments.run_experiment import build_learners              # noqa: E402
 from features.online_features import OnlineFeatureBuilder          # noqa: E402
 from learners.base import CausalMeanForecast                       # noqa: E402
 from metrics import inference                                      # noqa: E402
+from learners.har_online import run_har_iv                         # noqa: E402
 
 TASKS = (("return", "Return h=1 (san pham cuoi)", True),
          ("return_h5", "Return h=5", True),
@@ -80,6 +81,16 @@ def main() -> None:
     rows = []
     for task, label, pct in TASKS:
         pred, lag, cfg = run(task, config, frame)
+        arms = ("B1", "B0", "M2")
+        if task == "volatility" and cfg["tasks"]["volatility"].get("chosen_model") == "har_iv_online":
+            # Round 28: the chosen volatility model, HAR + GVZ learned online (RLS).
+            from experiments.gvz_volatility import add_gvz   # local: avoids an import cycle
+            g = add_gvz(frame)
+            online = run_har_iv(g["gold_price"].to_numpy(), g["gvz_raw"].to_numpy(),
+                                g["gvz_raw"].shift(5).to_numpy())
+            pred["HG"] = online[frame.index.get_indexer(pred.index)]
+            pred = pred.dropna(subset=["HG"])
+            arms = ("B1", "B0", "M2", "HG")
         y = pred["y_true"]
         scale = 100.0 if pct else 1.0
         unit = "%" if pct else "(log ty so)"
@@ -87,7 +98,7 @@ def main() -> None:
               f"{pred.index[0].date()} -> {pred.index[-1].date()}\n{'=' * 96}")
         print(f"  {'':<4} {'MAE ' + unit:>16} {'RMSE ' + unit:>17} {'R2':>8} "
               f"{'p vs B1':>8} {'p vs B0':>8} {'CW vs B0':>9}")
-        for arm in ("B1", "B0", "M2"):
+        for arm in arms:
             e = y - pred[arm]
             row = {"task": label, "arm": arm,
                    "mae": scale * float(e.abs().mean()),
@@ -120,11 +131,17 @@ def main() -> None:
             print(f"  {arm:<4} {row['mae']:16.4f} {row['rmse']:17.4f} {row['r2']:8.4f} "
                   f"{fmt(row['p_vs_B1'], 'wins_vs_B1')} {fmt(row['p_vs_B0'], 'wins_vs_B0')}"
                   f"{cw_txt}")
-        m2 = rows[-1]
-        print(f"\n  M2 / B1 = {m2['ratio_vs_B1']:.4f}  CI95 [{m2['ci_vs_B1'][0]:.4f}, "
-              f"{m2['ci_vs_B1'][1]:.4f}]")
-        print(f"  M2 / B0 = {m2['ratio_vs_B0']:.4f}  CI95 [{m2['ci_vs_B0'][0]:.4f}, "
-              f"{m2['ci_vs_B0'][1]:.4f}]")
+        for m2 in rows[-(len(arms) - 2):]:
+            print(f"\n  {m2['arm']} / B1 = {m2['ratio_vs_B1']:.4f}  CI95 [{m2['ci_vs_B1'][0]:.4f}, "
+                  f"{m2['ci_vs_B1'][1]:.4f}]")
+            print(f"  {m2['arm']} / B0 = {m2['ratio_vs_B0']:.4f}  CI95 [{m2['ci_vs_B0'][0]:.4f}, "
+                  f"{m2['ci_vs_B0'][1]:.4f}]")
+        if "HG" in arms:
+            e_hg, e_m2 = y - pred["HG"], y - pred["M2"]
+            dm = inference.diebold_mariano(e_hg, e_m2, lag)
+            print(f"  HG vs M2: MAE {100 * (1 - e_hg.abs().mean() / e_m2.abs().mean()):+.2f}% "
+                  f"(DM p={dm['p_value']:.4f}); MSE "
+                  f"{100 * (1 - (e_hg ** 2).mean() / (e_m2 ** 2).mean()):+.2f}%")
         print("  (dau + / - sau p: thang / thua baseline do)")
 
     out = pd.DataFrame(rows)
