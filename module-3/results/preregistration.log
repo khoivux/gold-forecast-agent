@@ -499,3 +499,24 @@ CL (RF-CL vs RF-OL): 3-5 drift xac nhan moi lan chay; candidate RF bi cua kiem l
   .3665 (te hon 1.1%). Co che CL khong giup RF; cua kiem lam dung viec chan candidate xau.
 Ket luan: RF hoc online du bao bien dong tot hon B0/B1 ro rang (R2 8-10%) nhung kem HAR+GVZ tuyen tinh 1.6-2.8%;
   tren log return RF kem ca B0 va M2 co y nghia. Cau hinh chot CHUA doi -- cho nguoi dung quyet.
+
+=== SUA THIET KE VONG 31 (sau khi chay ban dau) -- ghi luc 2026-10-23 09:25:15 +0700 ===
+Nguoi dung chi ra: ban dau RF-OL/RF-CL hoc online, phat hien drift va chay CL ngay TU 2003 (duong M1a) -- KHONG dung
+  thiet ke M2 cua du an (pretrain 2003-2008, online tu 2009). Ket qua ban dau giu nguyen o tren (khong xoa).
+Sua: ca hai arm PRETRAIN tren ma tran pretrain 2003-2008 cua M2 (core/pretrain.build_pretrain_matrix: cung chuan
+  hoa nhan qua, cung nhan), ARF hoc mot luot theo dung thu tu thoi gian (pretrain chuan cho cay Hoeffding; nhieu
+  luot lap lai mau se vi pham gia dinh doc lap cua chan Hoeffding). Tu 2009: hoc online, bo dieu khien drift va
+  hieu chinh co bat dau (nhu M2). RF-CL: pretrain di qua learner CL -> 2003-2008 la segment 0 trong replay buffer
+  (bo nho regime cu); drift/candidate/promote chi tu 2009.
+Moi thu khac (tham so ARF, dau vao, seed, quy tac doc) GIU NGUYEN.
+
+--- KET QUA VONG 31 SAU KHI SUA THIET KE (pretrain 2003-2008, online tu 2009) (ghi 2026-10-23 09:26:23 +0700) ---
+LOG RETURN (4471 phien), MAE %: B0 .7748 | M2 .7741 | RF-OL .7804 | RF-CL .7804
+  RF-OL seed1: 1.0072 x B0 (p=.011), 1.0082 x M2 (p=.008), DA 53.61%. Seed 2/3: 1.0144 / 1.0113 x M2 (p<=.0004), DA 51.4/51.2%.
+  Theo chu quy tac: seed 1 "ngang" (kem 0.82% <= 1%) nhung kem co y nghia; seed 2/3 "kem". DA 53.6% khong lap lai o seed khac.
+BIEN DONG (4467 phien), MAE: B0 .3895 | HG .3606 | RF-OL .3684 | RF-CL .3684 | RF 31 feat .3857
+  RF-OL seed1: 0.9458 x B0, R2 9.1%; 1.0214 x HG (p=.024) -> "RF kem". Seed 2: 1.0079 (p=.36), seed 3: 1.0122 (p=.16) -> "ngang".
+  Pretrain dung thiet ke lam RF tot hon ban dau (seed1 .3708 -> .3684).
+CL tu 2009: 1-4 drift moi lan chay, drift dau tien 2011-10-17 (dinh vang 09/2011, bat dau thi truong giam) o 6/7 lan.
+  Promote 0-1 / 1-4 candidate; ca 3 lan promote deu lam MAE te hon RF-OL 0.2-0.7% (return seed3, bien dong seed2/3).
+Ket luan giu nguyen: RF du bao bien dong co ky nang (R2 9-11%) nhung kem HAR+GVZ ~1-2%; log return kem B0/M2. CL khong giup RF.

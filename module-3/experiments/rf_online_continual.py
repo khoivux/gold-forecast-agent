@@ -6,11 +6,21 @@ Adaptive Random Forest regressor (ARF-Reg, Gomes et al. 2018) in both roles,
 with everything else held fixed - causal standardisation, the drift controller,
 the task's shrinkage calibration, the evaluation window:
 
-    RF-OL  ARF learning online from 2003 (2003-2008 is its warm-up, i.e. a
-           streamed pretrain), scored from 2009. Drift adaptation is ARF's own:
-           every tree carries ADWIN warning/drift detectors and a background
-           tree that replaces it when its error drifts.
-    RF-CL  the project's continual learner (M3) with ARF inside: a confirmed
+Both follow M2's design: pretrain on 2003-2008, then online from 2009. A forest
+has no weight vector to seed, so it is pretrained the standard way for Hoeffding
+trees - one pass over M2's pretrain matrix (same causal standardisation, same
+label) in time order. Several passes would repeat samples and break the
+independence the Hoeffding bound already over-trusts. From 2009 the forest
+learns online and the drift controller and the calibration start, as for M2.
+(The first run of this round let both arms learn and detect drift from 2003;
+the user pointed out that is not M2's design. Both runs are in the log.)
+
+    RF-OL  pretrained ARF learning online from 2009. Drift adaptation is ARF's
+           own: every tree carries ADWIN warning/drift detectors and a
+           background tree that replaces it when its error drifts.
+    RF-CL  the project's continual learner (M3) with ARF inside, pretrained
+           through the same learner so 2003-2008 is segment 0 of its replay
+           buffer (the memory of the oldest regime). From 2009 a confirmed
            drift builds a fresh ARF streamed over replay samples (older regimes
            first) and then the 500 most recent samples, runs it in shadow for 20
            sessions, and promotes it only if it beats the champion by 2% on new
@@ -43,6 +53,7 @@ warnings.filterwarnings("ignore")
 from continual.continual_learner import ContinualLearner           # noqa: E402
 from continual.replay import SegmentedReplayBuffer                 # noqa: E402
 from core.prequential import run_prequential                       # noqa: E402
+from core.pretrain import build_pretrain_matrix                    # noqa: E402
 from data_io.align import load                                     # noqa: E402
 from experiments.fix_scaling import compare                        # noqa: E402
 from experiments.regime_library import task_setup                  # noqa: E402
@@ -111,23 +122,38 @@ def run_rf(task: str, names: list[str], seed: int) -> tuple[pd.DataFrame, dict]:
         alpha = cfg["tasks"][task].get("calibration_alpha", cfg["metrics"]["fading_alpha"])
         cl_outer = ShrinkageCalibrator(rf_cl, alpha=alpha, name="RF-CL")
 
+    # Pretrain 2003-2008, as M2: one ordered pass over M2's pretrain matrix. The
+    # calibration wrapper is left untouched, as M2's is, and starts in 2009.
+    x_pre, y_pre = build_pretrain_matrix(
+        frame, names, pd.Timestamp(cfg["split"]["pretrain_end"]), horizon=horizon,
+        vol_window=cfg["target"]["vol_window"], clip_sigma=cfg["features"]["winsorize_sigma"],
+        scale_target=scale, target_fn=target_fn)
+    rf_ol = built["M2"]
+    rf_ol_inner = getattr(rf_ol, "inner", rf_ol)
+    for x, y in zip(x_pre, y_pre):
+        rf_ol_inner.learn(x, y)
+        rf_cl.learn(x, y)
+
     learners = {"B1": built["B1"], "B0": CausalMeanForecast("B0"),
-                "RF-OL": built["M1a"], "RF-CL": cl_outer}
+                "RF-OL": rf_ol, "RF-CL": cl_outer}
     start = frame.index[0]
+    online_from = pd.Timestamp(cfg["split"]["eval_start"])
     result = run_prequential(
         frame=frame, learners=learners, feature_names=names, horizon=horizon,
         eval_start=pd.Timestamp(cfg["split"]["eval_start"]),
         vol_window=cfg["target"]["vol_window"], clip_sigma=cfg["features"]["winsorize_sigma"],
-        learn_from={"B1": learn_from["B1"], "B0": start, "RF-OL": start, "RF-CL": start},
+        learn_from={"B1": learn_from["B1"], "B0": start, "RF-OL": online_from, "RF-CL": online_from},
         scale_target=scale, target_fn=target_fn,
         builder=OnlineFeatureBuilder(names, vol_window=cfg["target"]["vol_window"]),
-        drift_controllers={"RF-OL": controllers["M1a"], "RF-CL": controllers["M3"]},
+        drift_controllers={"RF-OL": controllers["M2"], "RF-CL": controllers["M3"]},
     )
     events = result.drift_events
     drifts = (events[(events["level"] == "drift")].groupby("config").size().to_dict()
               if len(events) else {})
-    stats = {**rf_cl.report(), "drift_RF-OL": int(drifts.get("RF-OL", 0)),
-             "drift_RF-CL": int(drifts.get("RF-CL", 0))}
+    stats = {**rf_cl.report(), "pretrain_samples": len(y_pre),
+             "drift_RF-OL": int(drifts.get("RF-OL", 0)), "drift_RF-CL": int(drifts.get("RF-CL", 0)),
+             "first_drift": (str(events.loc[events["level"] == "drift", "timestamp"].min().date())
+                             if len(events) and (events["level"] == "drift").any() else "")}
     return result.predictions, stats
 
 
