@@ -57,6 +57,8 @@ Nhưng M2 và M1a **thực chất hoà** (DM p = 0,787 và 0,171), và trên nhi
 
 > **Vòng 24 — M2 đầy đủ trên RV 5 phút.** M2 + 3 input RV Risk Lab hơn HAR ~3% ở h=5 (chưa có ý nghĩa), ngang RLS-32; RLS-32 thắng HAR có ý nghĩa ở h=1. M2 với 29 input từ lợi suất ngày kém HAR 7%.
 
+> **Vòng 31 — random forest (ARF-Reg) làm learner online và continual.** Biến động: RF học online hơn trung bình lịch sử 4,8% (R² 8%) nhưng kém HAR+GVZ tuyến tính 2,8% (p=0,003). Log return: kém cả trung bình lịch sử và M2 (p=0,001). Continual learner với ARF (`ContinualLearner(candidate_builder=...)`): cửa kiểm loại gần hết ứng viên, RF-CL ≈ RF-OL. `experiments/rf_online_continual.py`.
+
 > **Vòng 29–30 — log return ngày.** Chọn một mô hình trên 10 tài sản chưa dùng (đăng ký trước): **M2** (DA hơn trung bình lịch sử ~1 điểm, MAE/RMSE kém 0,2–0,4%). Cho M2 thấy 15 yếu tố kinh tế, gồm 4 nguồn mới (dòng vàng ETF GLD, định vị đầu cơ CFTC, EPU, lãi suất Fed funds — `data_io/drivers.py`): MAE **kém** trung bình lịch sử 0,64% (p=0,001); ablation không có feature nào có ích. Lý do (`experiments/driver_timing.py`): các yếu tố giải thích vàng **cùng ngày** (R² 16%), sang ngày hôm sau gần như hết (R² 0,2%).
 
 > **Vòng 28 — mô hình biến động CHỐT: HAR + GVZ học online (RLS).** Xác nhận đăng ký trước trên bạc (VXSLV) và dầu (OVX): biến động kỳ vọng giúp ở cả hai tài sản, và HAR+IV thắng M2+IV trên MSE ở cả hai. Bảng chốt 2009–2026: **0,8978 vs B1 [0,864; 0,927], 0,9260 vs B0, R² 15,0%** (M2+GVZ: 0,9105, R² 10,4%). `learners/har_online.py`.

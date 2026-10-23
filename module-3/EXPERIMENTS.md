@@ -21,6 +21,7 @@ lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ li�
 **Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.** **Nhưng chỉ ngang HAR (vòng 20):** HAR fit OLS mỗi ngày đạt 0,931; M2 hơn 0,9%, p=0,30 — kỹ năng biến động chính là hiệu ứng HAR. **Trên RV 5 phút của văn liệu (vòng 21), công thức M2 thua HAR ~6%** — do chuẩn hoá nhân quả, không do học online (RLS online = HAR). Sửa chuẩn hoá trên nhãn của dự án (vòng 22): **không cải thiện** — giữ nguyên.
 **Tái lập kết quả lợi suất mạnh nhất của văn liệu (vòng 23, VRP — Nguyen et al. 2019):** R²oos âm ở mọi kỳ hạn 2014–2026 — **không tái lập**.
 **Kiến trúc M2 đầy đủ trên RV 5 phút (vòng 24):** M2 + 3 feature RV hơn HAR 3% ở h=5 (chưa có ý nghĩa); RLS-32 thắng HAR có ý nghĩa ở h=1 (+1,9% / +2,8%).
+**Vòng 31 — random forest (ARF) cho OL và CL:** biến động: hơn B0 4,8% (R² 8%) nhưng kém HAR+GVZ 2,8% (p=0,003); log return: kém B0 và M2 (p=0,001). Cửa kiểm CL loại gần hết ứng viên RF → RF-CL ≈ RF-OL.
 **Vòng 29–30 — log return ngày:** chọn trên 10 tài sản chưa dùng → M2 (DA hơn B0 ~1 điểm, MAE/RMSE kém B0 0,2–0,4%). 15 yếu tố kinh tế (+ GLD, CFTC, EPU, EFFR) làm M2 **kém** B0 (MAE −0,64%, p=0,001): các yếu tố giải thích vàng **cùng ngày** (R² 16%) nhưng gần như không gì sang ngày sau (R² 0,2%).
 **Vòng 28 — mô hình biến động CHỐT mới: HAR + GVZ học online (RLS).** Xác nhận trên bạc (VXSLV) và dầu (OVX): biến động kỳ vọng giúp ở cả hai, và HAR+IV thắng M2+IV trên MSE ở cả hai → đổi. Bảng chốt 2009–2026: **0,8978 vs B1, 0,9260 vs B0, R² 15,0%**.
 **Vòng 27 — sửa dữ liệu + GVZ (đổi cấu hình):** CPI lag 15→45 ngày, bỏ 4 phiên không chốt giá (không đổi kết quả); OHLC Yahoo bị loại vì sai đến 2020; thêm GVZ (CBOE) vào nhiệm vụ biến động: **M2 0,9233 → 0,9105 vs B1 (0,9391 vs B0, R² 10,4%)**. HAR+GVZ (OLS) còn tốt hơn M2+GVZ.
@@ -228,6 +229,39 @@ M2 và HAR-log kém B1 1–2%; nhân mọi dự báo với cùng hệ số mức
 không → báo cả bốn cột. Cấu hình M2 giữ nguyên (đây là benchmark, không phải tinh chỉnh).
 
 So sánh với văn liệu uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-tin.txt`.
+
+---
+
+## Random forest cho học online và continual learning (vòng 31)
+
+Thay learner tuyến tính bằng **Adaptive Random Forest** (ARF-Reg, Gomes et al. 2018 — mỗi cây có ADWIN
+riêng và cây nền thay thế khi cây drift), giữ nguyên mọi thứ khác (chuẩn hoá nhân quả, bộ điều khiển drift,
+hiệu chỉnh co của nhiệm vụ, cửa sổ đánh giá). Tham số ARF có sẵn trong config (10 cây, grace 400,
+split confidence 0,001), không tinh chỉnh lại. `experiments/rf_online_continual.py`.
+
+- **RF-OL**: ARF học online từ 2003 (2003–2008 = làm nóng theo dòng), đo từ 2009.
+- **RF-CL**: continual learner của dự án với ARF bên trong — drift xác nhận → ARF ứng viên học theo dòng trên
+  replay (regime cũ trước) rồi 500 mẫu gần nhất, shadow 20 phiên, cửa kiểm 2% / 5%
+  (`ContinualLearner(candidate_builder=...)`).
+
+```
+                       MAE        x B0            x mo hinh chot     R2
+Log return (%)  B0     .7748
+                M2     .7741      0.9990          --
+                RF-OL  .7814      1.0084 (p=.001) 1.0094 (p=.001)   seed 2/3: 1.0111 / 1.0122 x M2
+Bien dong h=5   B0     .3895
+                HG     .3606      0.9259          --                .150
+                RF-OL  .3708      0.9521 (p<.0001) 1.0283 (p=.003) .082   seed 2/3: 1.0223 / 1.0163 x HG
+                RF 31 feature .3852 0.9891        1.0682            .024
+```
+
+Đọc: trên **biến động**, RF học online dự báo được thật (hơn B0 4,8%, R² 8–10%) nhưng kém HAR+GVZ tuyến tính
+1,6–2,8%; đưa cho RF cả 31 feature của M2 thì tệ hơn nhiều (cây tốn mẫu cho feature nhiễu). Trên **log return**,
+RF kém cả trung bình lịch sử lẫn M2 có ý nghĩa ở cả 3 seed. Theo đúng chữ quy tắc đăng ký, seed 1 return "ngang" M2
+(kém 0,94% ≤ ngưỡng 1%) — ngưỡng 1% đặt quá rộng cho log return, ghi nhận sau khi xem.
+**Continual learning:** 3–5 drift xác nhận mỗi lần chạy; cửa kiểm loại gần hết ứng viên RF (promote 0–1/3–5), nên
+RF-CL gần như trùng RF-OL; lần promote ở biến động seed 3 làm tệ hơn 1,1%. Cơ chế CL không giúp RF — cửa kiểm làm
+đúng việc chặn ứng viên xấu. Cấu hình chốt **chưa đổi** (người dùng quyết).
 
 ---
 
@@ -623,5 +657,6 @@ python experiments/final_metrics.py            # bang chot: M2 va HG (HAR+GVZ on
 python experiments/select_return_model.py      # vong 29: chon mo hinh log return tren 10 tai san
 python experiments/driver_features.py          # vong 30: 15 yeu to kinh te + ablation (can data/raw/nguon_moi)
 python experiments/driver_timing.py            # vong 30 chan doan: cung ngay vs ngay hom sau
+python experiments/rf_online_continual.py      # vong 31: random forest (ARF) cho OL va CL
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.
