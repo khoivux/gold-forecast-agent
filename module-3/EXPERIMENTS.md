@@ -21,6 +21,7 @@ lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ li�
 **Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.** **Nhưng chỉ ngang HAR (vòng 20):** HAR fit OLS mỗi ngày đạt 0,931; M2 hơn 0,9%, p=0,30 — kỹ năng biến động chính là hiệu ứng HAR. **Trên RV 5 phút của văn liệu (vòng 21), công thức M2 thua HAR ~6%** — do chuẩn hoá nhân quả, không do học online (RLS online = HAR). Sửa chuẩn hoá trên nhãn của dự án (vòng 22): **không cải thiện** — giữ nguyên.
 **Tái lập kết quả lợi suất mạnh nhất của văn liệu (vòng 23, VRP — Nguyen et al. 2019):** R²oos âm ở mọi kỳ hạn 2014–2026 — **không tái lập**.
 **Kiến trúc M2 đầy đủ trên RV 5 phút (vòng 24):** M2 + 3 feature RV hơn HAR 3% ở h=5 (chưa có ý nghĩa); RLS-32 thắng HAR có ý nghĩa ở h=1 (+1,9% / +2,8%).
+**Vòng 29–30 — log return ngày:** chọn trên 10 tài sản chưa dùng → M2 (DA hơn B0 ~1 điểm, MAE/RMSE kém B0 0,2–0,4%). 15 yếu tố kinh tế (+ GLD, CFTC, EPU, EFFR) làm M2 **kém** B0 (MAE −0,64%, p=0,001): các yếu tố giải thích vàng **cùng ngày** (R² 16%) nhưng gần như không gì sang ngày sau (R² 0,2%).
 **Vòng 28 — mô hình biến động CHỐT mới: HAR + GVZ học online (RLS).** Xác nhận trên bạc (VXSLV) và dầu (OVX): biến động kỳ vọng giúp ở cả hai, và HAR+IV thắng M2+IV trên MSE ở cả hai → đổi. Bảng chốt 2009–2026: **0,8978 vs B1, 0,9260 vs B0, R² 15,0%**.
 **Vòng 27 — sửa dữ liệu + GVZ (đổi cấu hình):** CPI lag 15→45 ngày, bỏ 4 phiên không chốt giá (không đổi kết quả); OHLC Yahoo bị loại vì sai đến 2020; thêm GVZ (CBOE) vào nhiệm vụ biến động: **M2 0,9233 → 0,9105 vs B1 (0,9391 vs B0, R² 10,4%)**. HAR+GVZ (OLS) còn tốt hơn M2+GVZ.
 **RLS trên dữ liệu ban đầu (vòng 22, 26):** biến động h=5 ngang M2; lợi suất ngày MAE/B0 = 1,0000, R²oos −0,23% — không dự báo được. Ưu thế của RLS chỉ thấy trên dữ liệu 5 phút Risk Lab.
@@ -227,6 +228,72 @@ M2 và HAR-log kém B1 1–2%; nhân mọi dự báo với cùng hệ số mức
 không → báo cả bốn cột. Cấu hình M2 giữ nguyên (đây là benchmark, không phải tinh chỉnh).
 
 So sánh với văn liệu uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-tin.txt`.
+
+---
+
+## 15 yếu tố kinh tế + 4 nguồn mới cho log return ngày (vòng 30) — ÂM
+
+Câu hỏi: M2 có dự báo được log return 1 ngày khi được thấy các **yếu tố kinh tế** thay vì giá quá khứ của vàng?
+15 feature chọn **trước khi xem kết quả** theo các kênh văn liệu nêu (WGC GRAM + định vị đầu cơ, cầu ETF,
+chính sách), trong đó 4 từ nguồn mới thêm cho vòng này (`data_io/drivers.py`, lùi theo giờ công bố):
+
+```
+8 yeu to   real_yield_diff_5, dxy_ret_5, vix_diff_5, gpr_ratio_30, breakeven_diff_5, nominal_2y_diff_5, sp500_ret_5, mom_20
+4 moi      gldf_level   (thay doi log 5 phien cua tan vang GLD -- SPDR, lui 1 ngay)
+           cftcn_level  ((NC long - NC short)/OI, CFTC COT COMEX gold 088691 -- lui 7 ngay)
+           epu_log_ratio_30 (ln EPU / TB 30 phien -- Baker-Bloom-Davis, lui 1 ngay)
+           effr_diff_20 (thay doi EFFR 20 phien -- NY Fed, lui 1 ngay)
+3 san co   vix_level, yield_curve_slope, cpi_ret_252
+```
+
+Feature engineering: mọi input không thứ nguyên (log change, hiệu, tỷ số); chuẩn hoá nhân quả của pipeline
+(TB/độ lệch mở rộng, biến đổi trước rồi cập nhật), cắt ±3σ; nhãn chia vol20. M2 giữ nguyên tham số.
+`experiments/driver_features.py`, 4.471 phiên 2009–10/2026:
+
+```
+          MAE%    RMSE%   R2oos%   DA%    MAE USD | DM MAE p vs B0   CW p
+B0       .7748   1.1085    0.00   52.74   14.64
+M2-core  .7741   1.1099   -0.25   52.00   14.62   | .51              .13
+M2-D8    .7774   1.1120   -0.63   52.20   14.67   | .020 (te hon)    .50
+M2-D11   .7779   1.1116   -0.56   52.16   14.67   | .020 (te hon)    .23
+M2-D15   .7798   1.1122   -0.66   50.91   14.70   | .001 (te hon)    .12
+```
+
+**CHÍNH không đạt** — ngược lại, D15 **kém** B0 0,64% MAE (p=0,001). 4 nguồn mới (D15 vs D11): MAE −0,24%
+(p=0,041) — không giúp. Không arm nào hơn "luôn tăng" về DA. Ablation bỏ từng feature: không feature nào có
+ích có ý nghĩa (Holm ≥ 0,06); bỏ phần lớn feature làm MAE tốt lên — đúng chi phí k/n của ước lượng.
+
+Vì sao — chẩn đoán `experiments/driver_timing.py` (OLS trong mẫu 2009–2026, 7 yếu tố thị trường):
+
+```
+R2 cung ngay          (yeu to ngay t   -> vang ngay t)  16.0%
+R2 ngay hom sau       (yeu to ngay t-1 -> vang ngay t)   1.96%   <- phan lon do gio chot lech (vang 13:30 ET)
+R2 thong tin pipeline (yeu to ngay t-2 -> vang ngay t)   0.22%
+```
+
+Các yếu tố **giải thích** vàng rất rõ trong cùng ngày (DXY tương quan −0,35, lợi suất thực −0,25) nhưng thị
+trường hấp thụ chúng ngay trong ngày; sang ngày sau gần như không còn gì. Mô hình log return giữ M2-core (vòng 29).
+
+---
+
+## Chọn MỘT mô hình log return ngày (vòng 29)
+
+Trên vàng các chỉ số bất đồng (M2 MAE thấp nhất, B0 RMSE thấp nhất, trend 2 năm DA cao nhất) và vàng
+2009–2026 đã bị xem quá nhiều. Ứng viên cố định: B0, M2 (8 feature core), R504 (TB trượt 504 phiên); chọn
+trên **10 tài sản chưa dùng** (bạc, bạch kim, palladium, đồng, WTI, khí, ngô, lúa mì, đậu tương, cà phê),
+dữ liệu ban đầu. Quy tắc: DA gộp hơn B0 với p<0,05 (kiểm định dấu trên các ngày đoán khác hướng) VÀ MAE,
+RMSE gộp không kém B0 quá 0,5%. `experiments/select_return_model.py`.
+
+```
+Gop 10 tai san (44.730 phien)   DA      vs B0 49.98%   MAE/B0   RMSE/B0
+M2                              51.07%  p=.0001        1.0016   1.0037   -> DAT
+R504                            50.91%  p=.0022        0.9927   0.9935   -> DAT
+```
+
+→ Theo đăng ký: **M2**. Hậu kiểm: chuỗi Yahoo của bạch kim/palladium đứng giá nhiều ngày 2008–2009 → vol20 ≈ 0
+→ B0 (nhãn chia vol20) bùng nổ; bỏ 2 tài sản này vẫn ra M2 (DA 51,15% vs 49,85%, p<0,0001). Đọc đúng: M2 hơn
+B0 ~1 điểm DA nhưng kém B0 0,2–0,4% về MAE/RMSE — **không mô hình nào dự báo được độ lớn log return tốt hơn
+trung bình lịch sử**. Trên vàng (tham khảo): DA M2 52,00% < "luôn tăng" 52,76%.
 
 ---
 
@@ -553,5 +620,8 @@ python build_dataset.py                        # vong 27: dung lai du lieu (CPI 
 python experiments/gvz_volatility.py           # vong 27: GVZ cho nhiem vu bien dong
 python experiments/iv_confirm.py               # vong 28: xac nhan tren bac (VXSLV) va dau (OVX)
 python experiments/final_metrics.py            # bang chot: M2 va HG (HAR+GVZ online)
+python experiments/select_return_model.py      # vong 29: chon mo hinh log return tren 10 tai san
+python experiments/driver_features.py          # vong 30: 15 yeu to kinh te + ablation (can data/raw/nguon_moi)
+python experiments/driver_timing.py            # vong 30 chan doan: cung ngay vs ngay hom sau
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.

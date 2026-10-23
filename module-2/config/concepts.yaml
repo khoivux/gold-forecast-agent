@@ -590,3 +590,40 @@ concepts:
         positive: "GVZ tang {value:+.1%} trong 5 phien"
         negative: "GVZ giam {value:+.1%} trong 5 phien"
         unit: log_change
+
+  # Vong 30 (2026-10-23): cau dau tu qua ETF va dinh vi dau co (nguon moi, data_io/drivers.py).
+  # Chi dung trong thi nghiem log return (experiments/driver_features.py); khong vao cau hinh chot.
+  ETF & Positioning (M3 daily):
+    description: "Dong vang vao/ra quy ETF lon nhat (GLD) va vi the rong cua gioi dau co tren COMEX (CFTC)"
+    positive_direction: up
+    owner: M3
+    features:
+      - gldf_level
+      - cftcn_level
+    evidence_templates:
+      gldf_level:
+        positive: "Quy GLD tang luong vang nam giu {value:+.2%} trong 5 phien"
+        negative: "Quy GLD giam luong vang nam giu {value:+.2%} trong 5 phien"
+        unit: log_change
+      cftcn_level:
+        positive: "Gioi dau co mua rong {value:.0%} hop dong mo (CFTC, tre 1 tuan)"
+        negative: "Gioi dau co ban rong {value:.0%} hop dong mo (CFTC, tre 1 tuan)"
+        unit: share
+
+  # Vong 30 (2026-10-23): bat dinh chinh sach va lai suat dieu hanh (nguon moi, data_io/drivers.py).
+  Policy (M3 daily):
+    description: "Bat dinh chinh sach kinh te My (EPU theo bao chi) va thay doi lai suat Fed funds"
+    positive_direction: neutral
+    owner: M3
+    features:
+      - epu_log_ratio_30
+      - effr_diff_20
+    evidence_templates:
+      epu_log_ratio_30:
+        positive: "Bat dinh chinh sach cao hon muc 30 phien gan day (log ty so {value:+.2f})"
+        negative: "Bat dinh chinh sach thap hon muc 30 phien gan day (log ty so {value:+.2f})"
+        unit: log_ratio
+      effr_diff_20:
+        positive: "Lai suat Fed funds tang {value:+.2f} diem % trong 20 phien"
+        negative: "Lai suat Fed funds giam {value:+.2f} diem % trong 20 phien"
+        unit: percentage_points

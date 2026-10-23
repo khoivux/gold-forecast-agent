@@ -15,6 +15,10 @@ NĂM KẾT LUẬN CHÍNH
    đều thất bại; các lần kiểm cuối em đăng ký tiêu chí trước khi chạy. Một quy
    luật đã công bố (hiệu ứng tháng 9/11 của vàng, Baur 2013) đảo ngược sau 2010;
    kết quả VRP dự báo lợi suất (Nguyen et al. 2019) cũng không tái lập được.
+   Cho mô hình thấy 15 yếu tố kinh tế (USD, lợi suất thực, VIX, rủi ro địa
+   chính trị, dòng vàng ETF GLD, vị thế đầu cơ CFTC, bất định chính sách EPU,
+   lãi suất Fed...) còn làm sai số TĂNG (p=0,001): các yếu tố này giải thích
+   vàng trong CÙNG ngày (R² 16%) nhưng sang ngày hôm sau gần như hết (R² 0,2%).
 
 2. BIẾN ĐỘNG của vàng thì dự báo được, và kết quả vững.
    Mô hình chốt: HAR + biến động kỳ vọng từ quyền chọn (GVZ), học online.
