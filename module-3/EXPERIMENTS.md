@@ -258,6 +258,11 @@ nghiệp, năng lượng, nông sản. Phần lớn lợi thế là **bắt th�
 số lần so với 53,8% bình thường. Giả thuyết "chỉ kim loại quý" đặt ra **sau** khi xem, cần dữ liệu mới để khẳng định.
 Không tối ưu thêm trên 2018–2026 — làm vậy là dùng tập test để chọn.
 
+**Nếu phải đoán MỌI ngày** (sau đăng ký, theo yêu cầu): ngày tín hiệu mạnh theo ENS, ngày khác theo dấu B0. Vàng 2018–2026:
+**53,98%** vs "luôn tăng" 53,76% (p = 0,18); vàng 2010–2017: 51,15% vs 51,20%; gộp 10 tài sản 50,25% vs 50,22%. Tức là
+khi đoán mọi ngày, DA bằng tỷ lệ ngày tăng của giai đoạn — 54% ở 2018–2026 là do vàng tăng mạnh, không phải kỹ năng.
+Phần chọn lọc chỉ còn giá trị như **mức tự tin** đi kèm dự báo hằng ngày.
+
 ---
 
 ## Random forest cho học online và continual learning (vòng 31)

@@ -61,7 +61,7 @@ def signals(file: str | None) -> pd.DataFrame:
     rf, _ = run_rf("return", list(config["features"]["core_set"]), 1, frame)
     r = np.log(frame["gold_price"]).diff()
     sigma = r.rolling(20).std(ddof=1).clip(lower=1e-4).reindex(pred.index)
-    out = pd.DataFrame({"y": pred["y_true"],
+    out = pd.DataFrame({"y": pred["y_true"], "B0": pred["B0"],
                         "M2": pred["M2"] / sigma,
                         "RF": rf["RF-OL"].reindex(pred.index) / sigma,
                         "TR": r.rolling(WINDOW).mean().reindex(pred.index) / sigma})
@@ -155,6 +155,35 @@ def main() -> None:
           f"{100 * b2['p0']:.2f}% p={b2['p']:.4f}")
     ok = p_a < 0.05 and b["p"] < 0.05
     print(f"\n=> CAI TIEN THAT (dang ky: p<0.05 o ca (a) va (b))? {'DAT' if ok else 'KHONG DAT'}")
+
+    # After the registered test, at the user's request: a forecast EVERY day.
+    # Strong days follow the chosen signal, every other day the sign of B0 (the
+    # historical mean) - the benchmark forecaster, so no new choice is made.
+    print("\nSAU DANG KY -- DU BAO MOI NGAY (ngay manh theo tin hieu, ngay khac theo dau B0):")
+    every = []
+    for name, frame in frames.items():
+        up = frame["y"].to_numpy() > 0
+        s = frame[sig].to_numpy()
+        b0_up = frame["B0"].to_numpy() > 0
+        call_up = np.where(chosen_days(s, q), s > 0, b0_up)
+        live = np.arange(len(s)) >= WARMUP
+        parts = ([("kiem dinh", live & (frame.index <= VALID_END)),
+                  ("test", live & (frame.index >= TEST_START))]
+                 if name == "vang" else [("toan bo", live)])
+        for label, m in parts:
+            n, hits, b0_hits = int(m.sum()), int((call_up == up)[m].sum()), int((b0_up == up)[m].sum())
+            w = int(((call_up == up) & (b0_up != up) & m).sum())     # right where B0 is wrong
+            l = int(((call_up != up) & (b0_up == up) & m).sum())
+            p_vs_b0 = binomtest(w, w + l, 0.5, alternative="greater").pvalue if w + l else float("nan")
+            every.append({"asset": name, "period": label, "n": n, "hits": hits, "b0_hits": b0_hits,
+                          "always_up": float(up[m].mean()), "p_vs_b0": p_vs_b0})
+            print(f"  {name:<13} {label:<9} n={n:>5} DA {100 * hits / n:6.2f}% | dau B0 {100 * b0_hits / n:6.2f}% "
+                  f"| luon tang {100 * up[m].mean():6.2f}% | p vs B0 {p_vs_b0:.3f}")
+    ev = pd.DataFrame(every)
+    rest = ev[ev["asset"] != "vang"]
+    print(f"  gop 10 tai san: DA {100 * rest.hits.sum() / rest.n.sum():.2f}% | dau B0 "
+          f"{100 * rest.b0_hits.sum() / rest.n.sum():.2f}%")
+    ev.to_csv(ROOT / "results" / "selective_direction_every_day.csv", index=False)
 
     print("\nCHAN DOAN (khong dung de chon): moi cau hinh tren (a) vang test va (b) gop 10 tai san")
     diag = []
