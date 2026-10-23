@@ -21,6 +21,7 @@ lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ li�
 **Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.** **Nhưng chỉ ngang HAR (vòng 20):** HAR fit OLS mỗi ngày đạt 0,931; M2 hơn 0,9%, p=0,30 — kỹ năng biến động chính là hiệu ứng HAR. **Trên RV 5 phút của văn liệu (vòng 21), công thức M2 thua HAR ~6%** — do chuẩn hoá nhân quả, không do học online (RLS online = HAR). Sửa chuẩn hoá trên nhãn của dự án (vòng 22): **không cải thiện** — giữ nguyên.
 **Tái lập kết quả lợi suất mạnh nhất của văn liệu (vòng 23, VRP — Nguyen et al. 2019):** R²oos âm ở mọi kỳ hạn 2014–2026 — **không tái lập**.
 **Kiến trúc M2 đầy đủ trên RV 5 phút (vòng 24):** M2 + 3 feature RV hơn HAR 3% ở h=5 (chưa có ý nghĩa); RLS-32 thắng HAR có ý nghĩa ở h=1 (+1,9% / +2,8%).
+**Vòng 33 — pretrain đến 2017, online từ 2018:** DA M2 52,1% → 53,4% (đoán "tăng" nhiều hơn), vẫn dưới "luôn tăng" 53,8%.
 **Vòng 32 — hướng có chọn lọc (log return ngày):** chọn cấu hình trên vàng 2010–2017 → vàng 2018–2026 đạt **DA 60,3% trên 13,6% số ngày** (mốc 53,8%, p=0,013), bạc 59,1%; gộp 10 tài sản thì không (51,3%, p=0,49) → theo đăng ký KHÔNG ĐẠT, hiệu ứng chỉ thấy ở kim loại quý.
 **Vòng 31 — random forest (ARF) cho OL và CL (pretrain 2003–2008, online từ 2009):** biến động: hơn B0 5,4% (R² 9%) nhưng kém HAR+GVZ 0,8–2,1%; log return: kém B0 và M2 (p≤0,01). Cửa kiểm CL loại phần lớn ứng viên RF; các lần promote đều làm tệ hơn.
 **Vòng 29–30 — log return ngày:** chọn trên 10 tài sản chưa dùng → M2 (DA hơn B0 ~1 điểm, MAE/RMSE kém B0 0,2–0,4%). 15 yếu tố kinh tế (+ GLD, CFTC, EPU, EFFR) làm M2 **kém** B0 (MAE −0,64%, p=0,001): các yếu tố giải thích vàng **cùng ngày** (R² 16%) nhưng gần như không gì sang ngày sau (R² 0,2%).
@@ -230,6 +231,27 @@ M2 và HAR-log kém B1 1–2%; nhân mọi dự báo với cùng hệ số mức
 không → báo cả bốn cột. Cấu hình M2 giữ nguyên (đây là benchmark, không phải tinh chỉnh).
 
 So sánh với văn liệu uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-tin.txt`.
+
+---
+
+## Pretrain đến hết 2017, online từ 2018 (vòng 33)
+
+Theo yêu cầu: pretrain 2003–2017 thay vì 2003–2008, online từ 2018; so với bản hiện tại trên **cùng** 2018–2026,
+đoán hướng **mọi ngày**. Dữ liệu ban đầu. `experiments/pretrain_2017.py`. (Cửa sổ 2018–2026 đã được xem ở vòng 32
+— đây là so sánh thiết kế, không phải tập test mới.)
+
+```
+          MAE %   DA %    doan tang   p DA vs "luon tang"
+B0        .7688   53.76   100%        --          ("luon tang" = 53.76%)
+M2-P08    .7679   52.13    84%        .98
+M2-P17    .7673   53.44    90%        .70
+RF-P08    .7746   51.22    59%        .97
+RF-P17    .7751   52.35    60%        .86
+```
+
+M2-P17 hơn M2-P08 về DA +1,3 điểm (p = 0,014) nhưng chỉ vì nó đoán "tăng" nhiều hơn (84% → 90% số ngày), nên DA tiến
+về mức "luôn tăng" — **không vượt** (53,44% < 53,76%). MAE không đổi (p = 0,19). Với cả giai đoạn từ 2003 (học online
+thuần M1a, chấm được từ 2003): "luôn tăng" 52,75%, M1a 52,15%.
 
 ---
 
@@ -700,5 +722,6 @@ python experiments/driver_features.py          # vong 30: 15 yeu to kinh te + ab
 python experiments/driver_timing.py            # vong 30 chan doan: cung ngay vs ngay hom sau
 python experiments/rf_online_continual.py      # vong 31: random forest (ARF) cho OL va CL
 python experiments/selective_direction.py      # vong 32: du bao huong co chon loc (log return ngay)
+python experiments/pretrain_2017.py            # vong 33: pretrain 2003-2017, online tu 2018
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.

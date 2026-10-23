@@ -564,3 +564,30 @@ Ngay tin hieu manh theo ENS (cau hinh da chon), ngay khac theo dau B0 (trung bin
   Gop 10 tai san: 50.25% vs dau B0 50.22%.
 => Khi phai doan MOI ngay, DA = ty le ngay tang cua giai doan (+0.2 diem, khong y nghia). 54% o 2018-2026 la do vang
    tang manh giai doan do ("luon tang" cung 53.76%), khong phai ky nang. Phan chon loc chi con gia tri nhu MUC TU TIN.
+
+--- GHI CHU (ghi 2026-10-23 09:55:17 +0700): DA moi ngay tu 2003 (hoc online thuan M1a, khong pretrain nen cham tu 2003 duoc) ---
+Du lieu ban dau, 2003-02-03 -> 2026-10-14 (5954 phien): luon tang 52.75% | B0 52.47% | M1a 52.15% (p vs luon tang .91).
+  2003-2008: luon tang 52.73%, M1a 51.65%. 2009-2026: luon tang 52.76%, M1a 52.31%.
+
+=== VONG 33 (PRETRAIN DEN HET 2017, ONLINE TU 2018) -- ghi luc 2026-10-23 09:55:17 +0700 ===
+Yeu cau nguoi dung: pretrain den 2018 roi moi online. Nhan: log return 1 ngay, du bao MOI ngay. Du lieu ban dau.
+Arms tren CUNG cua so 2018-01-01 -> het:
+  M2-P08 (cau hinh hien tai: pretrain 2003-2008, online tu 2009) | M2-P17 (pretrain Huber 2003-2017, online tu 2018,
+  moi tham so khac giu nguyen) | RF-P08 / RF-P17 (ARF seed 1, pretrain mot luot theo thu tu, nhu vong 31 da sua) |
+  B0 (TB lich su tu 2003) | B1 | "luon tang".
+Bao cao: MAE, RMSE, R2oos vs B0, DA; DA kiem dinh dau vs "luon tang" va vs dau B0 (ngay bat dong), DM MAE vs B0.
+Doc: P17 "tot hon" P08 neu MAE DM p<0.05 hoac DA hon voi p<0.05 (dau, ngay bat dong). Ghi ro: cua so 2018-2026 da
+  duoc xem o vong 32 (test) va o tong the cac vong truoc -- day khong con la tap test moi. "Luon tang" = 53.76% o day.
+
+--- KET QUA VONG 33 (ghi 2026-10-23 09:57:08 +0700) ---
+2018-01-02 -> 2026-10-14, 2210 phien, du bao moi ngay; luon tang 53.76%.
+  arm      MAE%    DA%     doan tang  p DA vs luon tang
+  B0       .7688   53.76   100%       --
+  M2-P08   .7679   52.13    84%       .98
+  M2-P17   .7673   53.44    90%       .70
+  RF-P08   .7746   51.22    59%       .97
+  RF-P17   .7751   52.35    60%       .86
+M2-P17 vs M2-P08: DA +1.31 diem (p=.014) -> theo quy tac "P17 tot hon P08"; MAE +0.08% (p=.19), MSE +0.04% (p=.80).
+RF-P17 vs RF-P08: DA +1.13 (p=.18), MAE -0.06% (p=.87) -> khong khac.
+Doc: pretrain dai hon lam M2 doan "tang" nhieu hon (84% -> 90% so ngay) nen DA tien ve muc "luon tang" -- KHONG vuot no
+  (53.44% < 53.76%). Khong mo hinh nao hon "luon tang" / dau B0 ve DA tren 2018-2026.

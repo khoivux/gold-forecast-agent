@@ -79,10 +79,14 @@ def horizon_for(task: str, cfg: dict) -> int:
             else cfg["tasks"][task].get("horizon") or cfg["target"]["horizon"])
 
 
-def run_rf(task: str, names: list[str], seed: int,
-           frame: pd.DataFrame | None = None) -> tuple[pd.DataFrame, dict]:
-    """B1, B0, RF-OL and RF-CL in one prequential pass (on ``frame``, default: the processed file)."""
+def run_rf(task: str, names: list[str], seed: int, frame: pd.DataFrame | None = None,
+           split: dict | None = None) -> tuple[pd.DataFrame, dict]:
+    """B1, B0, RF-OL and RF-CL in one prequential pass (on ``frame``, default: the processed file).
+
+    ``split`` overrides ``config["split"]`` (round 33: pretrain to 2017, online from 2018).
+    """
     config = load_config()
+    config["split"].update(split or {})
     config["features"]["round31_set"] = list(names)
     tcfg = config["tasks"][task]
     tcfg["features"] = "round31"
