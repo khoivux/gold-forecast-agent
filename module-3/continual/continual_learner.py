@@ -67,6 +67,11 @@ class ContinualLearner(BaseLearner):
         online learner. This is the parameter-level link between the offline
         candidate and the online challenger, and it is what lets a candidate
         start from the retrained solution rather than from zero.
+    candidate_builder:
+        ``(name, features, labels, weights) -> learner``. Replaces the
+        batch-fit-then-seed route for learners that have no weight vector to
+        seed (round 31: a random forest is trained by streaming the candidate
+        set through it). ``None`` keeps the linear route.
     recent_window, replay_samples:
         Size of the two halves of the candidate's training set. Their ratio is
         the adapt-versus-remember dial and is worth ablating.
@@ -93,6 +98,7 @@ class ContinualLearner(BaseLearner):
         huber_delta: float = 1.5,
         min_candidate_samples: int = 100,
         batch_fit: Callable | None = None,
+        candidate_builder: Callable | None = None,
     ):
         super().__init__(name)
         self.factory = factory
@@ -111,6 +117,7 @@ class ContinualLearner(BaseLearner):
         # passes a logistic fit instead, since a Huber fit on a 0/1 label would
         # produce a linear probability model that leaves [0, 1].
         self.batch_fit = batch_fit or self._huber_fit
+        self.candidate_builder = candidate_builder
 
         self.champion = factory(f"{name}:champion")
         self.challenger: BaseLearner | None = None
@@ -174,6 +181,19 @@ class ContinualLearner(BaseLearner):
         features, labels, weights = self._candidate_dataset()
         if features is None:
             return "insufficient_data"
+
+        if self.candidate_builder is not None:
+            # A streamed learner remembers the last samples best, so the replay
+            # (older regimes) goes first and the recent window last, in order.
+            n_recent = len(self._recent)
+            order = np.r_[np.arange(n_recent, len(labels)), np.arange(n_recent)]
+            features, labels, weights = features[order], labels[order], weights[order]
+            self.challenger = self.candidate_builder(
+                f"{self.name}:candidate{self.n_candidates}", features, labels, weights)
+            self.n_candidates += 1
+            self._shadow_champion.clear()
+            self._shadow_candidate.clear()
+            return f"candidate_{self.n_candidates - 1}_shadow"
 
         try:
             coef, intercept = self.batch_fit(features, labels, weights)

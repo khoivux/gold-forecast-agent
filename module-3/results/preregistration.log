@@ -464,3 +464,38 @@ Chan doan sau (experiments/driver_timing.py, OLS trong mau 2009-2026, 7 yeu to t
   yeu to t-2 -> vang t (dung thong tin pipeline duoc thay) 0.22%. => Cac yeu to giai thich vang CUNG NGAY, khong du bao.
 Ket luan vong 30: them yeu to kinh te (ke ca GLD, CFTC, EPU, EFFR) khong lam log return 1 ngay du bao duoc;
   mo hinh log return van la M2-core (vong 29), khong doi cau hinh.
+
+=== VONG 31 (RANDOM FOREST CHO HOC ONLINE VA CONTINUAL LEARNING) -- ghi luc 2026-10-23 09:16:41 +0700 ===
+Yeu cau nguoi dung: dung random forest cho OL va CL. Learner: ARF-Reg (Gomes et al. 2018; CapyMOA
+  AdaptiveRandomForestRegressor): 10 cay ARFFIMTDD, grace 400, split confidence 0.001 (tham so da co trong config
+  tu truoc, KHONG tinh chinh lai), max_features 0.6, lambda 6, moi cay co ADWIN canh bao/drift + cay nen (mac dinh MOA).
+Arms (moi nhiem vu, cung bo chuan hoa nhan qua, cung bo dieu khien drift va hieu chinh co nhu M2 cua nhiem vu do):
+  RF-OL: ARF hoc online tu 2003 (2003-2008 la giai doan lam nong = pretrain theo dong), do tu 2009.
+         Thich nghi drift nam TRONG ARF (thay cay khi ADWIN cua cay bao).
+  RF-CL: continual learner cua du an (M3) voi ARF: drift xac nhan -> candidate ARF moi hoc theo dong tren
+         mau replay (cu truoc) roi 500 mau gan nhat (dung thu tu), chay shadow 20 phien, cua kiem: tot hon
+         champion 2% tren du lieu moi VA khong kem qua 5% tren tap thi cac regime cu (config continual).
+         Trong so tuoi cua replay KHONG dung duoc voi ARF (khong co API trong so mau) -> ghi ro.
+Dau vao: return = core 8 (nhu M2-core). Bien dong: CHINH = bo thong tin HAR+GVZ (abs_ret_1, log_vol_5,
+  log_vol_20, gvzr_level, gvzd_level); PHU = vol_gvz 31 feature (nhu M2).
+Nhan: return 1 ngay (chia vol20 nhu M2); bien dong h=5 log ty so (nhan du an). Danh gia 2009-01-01 -> het.
+  Du lieu: ban da sua (gold_daily.csv, co GVZ).
+So sanh: B1, B0, mo hinh chot hien tai (return: M2-core PassiveAggressive; bien dong: HG = HAR+GVZ RLS online).
+Doc ket qua (dat truoc): MAE ty so vs mo hinh chot va vs B0, DM HAC; "RF ngang mo hinh chot" neu MAE kem <= 1%
+  hoac DM p >= 0.05; "RF kem" neu kem > 1% VA DM p < 0.05. PHU: RF-CL vs RF-OL (co che CL co giup RF?),
+  so drift / candidate / promote. Seed ARF: 1 la chinh; 2, 3 bao cao do on dinh.
+Doi cau hinh chot sang RF: do NGUOI DUNG quyet sau khi xem; khong doi ket luan cac vong truoc.
+
+--- KET QUA VONG 31 (ghi 2026-10-23 09:19:43 +0700) ---
+LOG RETURN 1 NGAY (4471 phien 2009 -> 10/2026), MAE %: B0 .7748 | M2 (chot) .7741 | RF-OL .7814 | RF-CL .7814
+  RF-OL seed1: 1.0084 x B0 (p=.001), 1.0094 x M2 (p=.001), DA 51.26%. Seed 2/3: 1.0111 / 1.0122 x M2 (p<=.0004).
+  Theo quy tac: seed 1 kem M2 0.94% <= 1% -> "ngang" THEO CHU; nhung kem co y nghia (p=.001), kem ca B0, va seed 2/3
+  vuot nguong 1% -> "kem". Nguong 1% dat qua rong cho log return (khoang cach B0-M2 chi 0.1%) -- ghi nhan sau khi xem.
+BIEN DONG h=5 (4467 phien), MAE: B1 .4017 | B0 .3895 | HG (chot) .3606 | RF-OL .3708 | RF-CL .3708 | RF 31 feat .3852
+  RF-OL seed1: 0.9231 x B1, 0.9521 x B0 (p<.0001), R2 8.2%; 1.0283 x HG (p=.003) -> "RF kem" theo quy tac.
+  Seed 2: 1.0223 x HG (p=.014) kem; seed 3: 1.0163 (p=.064) ngang. RF tren 31 feature cua M2: 1.0682 x HG -- te hon nhieu.
+CL (RF-CL vs RF-OL): 3-5 drift xac nhan moi lan chay; candidate RF bi cua kiem loai gan het (promote 0-1 / 3-5).
+  Khi khong promote, RF-CL = RF-OL; 2 lan promote: return seed2 MAE .7825 vs .7827 (ngang), bien dong seed3 .3705 vs
+  .3665 (te hon 1.1%). Co che CL khong giup RF; cua kiem lam dung viec chan candidate xau.
+Ket luan: RF hoc online du bao bien dong tot hon B0/B1 ro rang (R2 8-10%) nhung kem HAR+GVZ tuyen tinh 1.6-2.8%;
+  tren log return RF kem ca B0 va M2 co y nghia. Cau hinh chot CHUA doi -- cho nguoi dung quyet.
