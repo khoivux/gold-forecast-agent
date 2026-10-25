@@ -4,6 +4,16 @@
 
 ---
 
+> ## 🔄 CẬP NHẬT 2026-10-24 (sau P0–P2 — xem `CHANGELOG_M1.md`)
+> - **Feature Store hiện tại:** `features_point_in_time.parquet` = **5.952 dòng × 47 cột** (2003-02-14 → 2026-10-23): `date`, `timestamp_utc`, `gold_close`, `target_return_next_24h` + **39 model features** + 5 cột evidence `*_level` (`dxy_level`, `sp500_level`, `oil_level`, `us10y_level`, `gold_sma_50_level`). Danh sách chính xác nằm trong `features_manifest.json` (`model_features`, `evidence_columns`). Bản 22 feature cũ: `data/processed/archive/`. Các bảng mô tả field bên dưới là bản gốc 22 feature, chưa liệt kê feature mới.
+> - **Feature mới (P1):** `gold_momentum_20d`, `gold_dist_sma_20/50`, `gold_sma_20_50_spread`, `gold_bb_width_20`, `gold_atr_14_pct`, `vix_level`, `breakeven_10y`, `us02y_change_5d`, `t5yifr_change_5d`, `credit_spread_baa10y`, `financial_stress_index`, `usd_broad_return_24h`, `gvz_change_24h`, `gpr_threat_score`, `gpr_act_score`; feature lịch (P2): `is_fomc_day`, `is_cpi_day`, `is_nfp_day`, `days_to_next_event`. `vix_level` là model feature dù có hậu tố `_level`.
+> - **Feature tin tức = tuỳ chọn** (`USE_NEWS_FEATURES=true`): `news_sentiment_mean`, `news_volume`, `russia_us_conflict_intensity`, `epu_zscore`, `gdelt_*`. Mặc định **không** có trong parquet.
+> - **Số liệu thực tế:** `news_evidence` chỉ **4 bài** (mục 2.4 ghi 163 bài là chưa đúng); KG 196 node / 321 edge; `raw_macro` ~64.8k dòng gồm 13 chuỗi FRED; `raw_market_quotes` có thêm `gld` (đối chiếu GC=F).
+> - **Bảng SQLite mới:** `raw_macro_vintage` (CPI công bố đầu tiên + ngày công bố thật, ALFRED), `event_calendar` (FOMC/CPI/NFP), `gdelt_events_daily` (thống kê GDELT Events), `ingest_log` (audit mỗi lần nạp); các bảng raw có thêm cột `ingested_at`.
+> - **Mốc chốt phiên:** snapshot 17:00 New York; riêng giá đóng cửa thực của từng tài sản khác giờ (vàng COMEX settle ~13:30 NY, S&P 16:00, VIX 16:15) — dữ liệu daily nên không gây rò rỉ, nhưng không phải cùng một thời điểm.
+
+---
+
 ## 1. DỮ LIỆU FEATURE STORE (ĐÃ XỬ LÝ ĐỂ HUẤN LUYỆN MODEL M2)
 
 ### 📌 `features_point_in_time.parquet` / `features_point_in_time.csv`
@@ -131,3 +141,31 @@
 | `tone` | `float` | Điểm sắc thái cảm xúc $[-1.0, 1.0]$ chấm bởi mô hình Deep Learning FinBERT. | $\rightarrow$ `news_sentiment_mean` (lấy trung bình cộng trong ngày) |
 | `source` | `string` | Tên miền / cơ quan báo chí xuất bản tin tức. | Bằng chứng trích dẫn nguồn cho Agent |
 | `url` | `string` | Đường link URL gốc để kiểm chứng bài viết thực tế. | Bằng chứng trích dẫn link cho Agent & UI |
+
+---
+
+### 📌 2.5. Đồ Thị Tri Thức Ngữ Nghĩa (Knowledge Graph: bảng `kg_nodes` & `kg_edges`)
+* **Vị trí lưu trữ:** SQLite `data/raw/market_quotes_raw.sqlite` (bảng `kg_nodes`, `kg_edges`).
+* **Định dạng:** Property Graph (Nodes & Directed Weighted Edges) lưu trữ dạng bảng quan hệ SQLite.
+* **Quy mô hiện hành:** Đã đồng bộ 196 Nodes, 321 Edges (gồm toàn bộ bài báo và 30 phiên thị trường gần nhất).
+* **Ý nghĩa toàn bộ dữ liệu:** Cung cấp mạng lưới liên kết ngữ nghĩa đa tầng (Multi-hop Reasoning) kết nối:  
+  $$\text{Date} \xrightarrow{\text{OCCURRED\_ON}} \text{Event/Article} \xrightarrow{\text{MENTIONS}} \text{Entity} \xrightarrow{\text{RELATES\_TO}} \text{Concept} \xrightarrow{\text{IMPACTS}} \text{Target (Gold Return)}$$
+  Giúp AI Agent và tầng Context XAI (Member 2) không chỉ trích dẫn văn bản rời rạc mà còn giải thích được **chuỗi nguyên nhân - kết quả** dẫn dắt thị trường.
+
+#### Bảng `kg_nodes` (Các Thực thể & Khái niệm trong đồ thị)
+| Tên cột | Kiểu dữ liệu | Ý nghĩa | Ví dụ |
+| :--- | :---: | :--- | :--- |
+| `id` | `TEXT` (PK) | Mã định danh duy nhất có tiền tố phân loại. | `date:2026-10-04`, `entity:fed`, `concept:monetary_policy`, `event:a1b2c3d4` |
+| `label` | `TEXT` | Loại Node trong đồ thị. | `Date`, `Event`, `Entity`, `Concept`, `MarketMetric` |
+| `name` | `TEXT` | Tên hiển thị của nút. | `"Federal Reserve (Fed)"`, `"2026-10-04"`, `"Biến động DXY: -0.0035"` |
+| `properties` | `TEXT` (JSON) | Thuộc tính mở rộng dạng JSON. | `{"source": "Reuters", "risk_score": 0.8, "tone": -0.45, "url": "..."}` |
+
+#### Bảng `kg_edges` (Các Mối quan hệ định hướng có trọng số)
+| Tên cột | Kiểu dữ liệu | Ý nghĩa | Ví dụ |
+| :--- | :---: | :--- | :--- |
+| `source_id` | `TEXT` (FK) | Nút nguồn của mối quan hệ. | `event:a1b2c3d4`, `date:2026-10-04` |
+| `target_id` | `TEXT` (FK) | Nút đích của mối quan hệ. | `entity:fed`, `concept:monetary_policy` |
+| `relation` | `TEXT` | Loại quan hệ ngữ nghĩa. | `OCCURRED_ON`, `MENTIONS`, `CLASSIFIED_AS`, `RELATES_TO`, `RECORDED_METRIC`, `IMPACTS` |
+| `weight` | `REAL` | Trọng số mối quan hệ $[-1.0, 1.0]$. | `1.0` (quan hệ trực tiếp), `-0.85` (tương quan nghịch DXY $\rightarrow$ Vàng) |
+| `properties` | `TEXT` (JSON) | Metadata bổ sung của cạnh. | `{}` |
+
