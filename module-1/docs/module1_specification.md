@@ -311,10 +311,72 @@ def get_top_news(date: str, topic: str = "geopolitics", limit: int = 3) -> List[
         return [dict(row) for row in rows]
 ```
 
+### 3.5. Kiến trúc Đồ Thị Tri Thức Đa Tầng (Knowledge Graph Engine & Multi-hop Reasoning)
+
+Nhằm nâng cấp khả năng giải thích từ mức **"trích dẫn bài báo rời rạc"** lên **"suy luận đường đi nhân quả" (Causal Path Reasoning)** cho Agent và tầng Context XAI (Member 2), M1 triển khai module `knowledge_graph/` với mô hình Property Graph lưu trữ trực tiếp trên SQLite.
+
+#### 1. Mô hình Đồ thị Tri thức 3 Tầng (3-Tier Semantic Graph Model)
+
+```mermaid
+graph LR
+    Date["📅 Node: Date<br/>(date:YYYY-MM-DD)"]
+    Event["📰 Node: Event/Article<br/>(event:hash)"]
+    Entity["🏢 Node: Entity<br/>(Fed, Treasury, NATO, Oil)"]
+    Concept["💡 Node: Concept<br/>(monetary_policy, geopolitics)"]
+    Metric["📊 Node: MarketMetric<br/>(DXY, VIX, US10Y)"]
+    Target["🎯 Node: Target Metric<br/>(gold_return_24h)"]
+
+    Date -->|OCCURRED_ON| Event
+    Date -->|RECORDED_METRIC| Metric
+    Event -->|MENTIONS| Entity
+    Event -->|CLASSIFIED_AS| Concept
+    Entity -->|RELATES_TO| Concept
+    Metric -->|RELATES_TO| Concept
+    Concept -->|IMPACTS| Target
+```
+
+#### 2. Cấu trúc bảng SQLite Knowledge Graph (`kg_nodes`, `kg_edges`)
+
+```sql
+CREATE TABLE IF NOT EXISTS kg_nodes (
+    id TEXT PRIMARY KEY,                 -- Ví dụ: date:2026-10-04, entity:fed, concept:monetary_policy
+    label TEXT NOT NULL,                 -- Date, Event, Entity, Concept, MarketMetric
+    name TEXT NOT NULL,                  -- Tên hiển thị của nút
+    properties TEXT DEFAULT '{}'         -- Metadata JSON (tone, risk_score, source, url...)
+);
+CREATE INDEX IF NOT EXISTS idx_kg_nodes_label ON kg_nodes(label);
+
+CREATE TABLE IF NOT EXISTS kg_edges (
+    source_id TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    relation TEXT NOT NULL,              -- OCCURRED_ON, MENTIONS, CLASSIFIED_AS, RELATES_TO, RECORDED_METRIC, IMPACTS
+    weight REAL DEFAULT 1.0,             -- Trọng số quan hệ [-1.0, 1.0]
+    properties TEXT DEFAULT '{}',
+    PRIMARY KEY (source_id, target_id, relation)
+);
+CREATE INDEX IF NOT EXISTS idx_kg_edges_source ON kg_edges(source_id, relation);
+CREATE INDEX IF NOT EXISTS idx_kg_edges_target ON kg_edges(target_id, relation);
+```
+
+#### 3. Các thành phần chính trong package `knowledge_graph/`
+
+| Tệp tin | Lớp / Hàm chính | Chức năng |
+| :--- | :--- | :--- |
+| `schema.py` | `NodeLabel`, `RelationType`, `KGNode`, `KGEdge`, `SubGraph` | Định nghĩa chuẩn kiểu dữ liệu đồ thị và các quan hệ ngữ nghĩa. |
+| `graph_store.py` | `GraphStore` | Tầng truy cập CSDL SQLite: upsert nodes/edges, duyệt lân cận theo hướng (`in`/`out`), và thuật toán BFS trích xuất đồ thị con `find_subgraph()`. |
+| `builder.py` | `KGBuilder` | Tự động bóc tách thực thể (`entity:fed`, `entity:middle_east`, `entity:us_treasury`...), thiết lập liên kết sự kiện với Concept kinh tế và gắn các chỉ số biến động thị trường trong ngày. |
+| `query.py` | `KGQueryEngine` | Cung cấp hàm `explain_concept_for_date()` phục vụ Agent giải thích chuỗi nhân quả và hàm `get_visualization_data()` xuất JSON cho giao diện người dùng. |
+
+#### 4. Cơ chế tích hợp vào Luồng Ingestion & Agent
+
+1. **Khâu nạp dữ liệu (Ingestion Pipeline):** Mỗi khi `features/evidence_store.save_news_evidence()` hoặc `scripts/sync_knowledge_graph.py` chạy, hệ thống tự động bóc tách từ khóa để tạo liên kết đồ thị song song với việc lưu bảng thô.
+2. **Khâu giải thích suy luận (Agent Inference):** Khi nhận được kết quả dự báo và Contexts từ M2 (ví dụ: *Safe-Haven Demand*), Agent gọi tool `query_knowledge_graph(date, concept)` để truy vấn chuỗi quan hệ:
+   $$\text{Phiên } 2026\text{-}10\text{-}04 \longrightarrow \text{Tin bắn tên lửa} \longrightarrow \text{Thực thể NATO/Nga} \longrightarrow \text{Concept Địa chính trị} \longrightarrow \text{Thúc đẩy Vàng tăng}$$
 
 ---
 
 ## 4. XÂY DỰNG DATA COLLECTION AGENT (AUTOMATED WORKER)
+
 
 ### 4.1. Kiến trúc tác vụ nền bất đồng bộ theo phiên giao dịch (Trading Session Scheduler)
 

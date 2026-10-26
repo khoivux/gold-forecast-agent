@@ -20,19 +20,21 @@ flowchart LR
         CLEAN["Cleaner & Imputation<br/>(ffill max 3, NO bfill)"]
         FS[(Feature Store<br/>Parquet)]
         EVID[(Evidence Store<br/>SQLite)]
+        KG[(Knowledge Graph<br/>kg_nodes & kg_edges)]
     end
 
     subgraph SERVING["3. Phục Vụ & Điều Phối"]
-        M2_OUT["Bàn giao M2:<br/>18 Features Parquet"]
+        M2_OUT["Bàn giao M2:<br/>39 Features Parquet + manifest"]
         M3_OUT["Bàn giao M3:<br/>Nhãn đáo hạn 24h"]
-        AGENT["LangGraph Agent<br/>(6 Tools Điều Phối)"]
+        AGENT["LangGraph Agent<br/>(8 Tools + KG Reasoning)"]
         UI["FastAPI Gateway<br/>+ Streamlit Dashboard"]
     end
 
     INGESTION --> RAW --> CLEAN
     CLEAN --> FS --> M2_OUT
-    CLEAN --> EVID
+    CLEAN --> EVID --> KG
     FS --> M3_OUT
+    KG --> AGENT
     EVID --> AGENT
     M2_OUT -.-> AGENT
     M3_OUT -.-> AGENT
@@ -41,8 +43,8 @@ flowchart LR
 
 Module 1 đóng vai trò **"xương sống hạ tầng và bộ mặt giao tiếp"** của toàn bộ hệ thống qua 3 trụ cột:
 1. **Hạ tầng Dữ liệu (Data Engineering):** Thu thập đa nguồn, đồng bộ múi giờ, xử lý mất dữ liệu chuẩn xác, đảm bảo 100% **Zero Data Leakage**.
-2. **Feature Store & Evidence Store:** Xuất bản ma trận đặc trưng chuẩn hóa dạng cột (`.parquet`) cho Member 2 và quản lý kho lưu trữ bài báo thực tế (`.sqlite`) phục vụ giải thích XAI.
-3. **Agent Orchestration & Frontend:** Điều phối hội thoại thông minh bằng LangGraph, kết nối các service của M1, M2, M3 và hiển thị trực quan trên Web Streamlit.
+2. **Feature Store, Evidence Store & Knowledge Graph:** Xuất bản ma trận đặc trưng chuẩn hóa dạng cột (`.parquet`) cho Member 2, quản lý kho lưu trữ bài báo thực tế (`.sqlite`), và xây dựng **Đồ thị Tri thức (Knowledge Graph)** liên kết đa tầng `Ngày ➔ Sự kiện ➔ Thực thể ➔ Concept ➔ Target Return` phục vụ suy luận nhân quả XAI.
+3. **Agent Orchestration & Frontend:** Điều phối hội thoại thông minh bằng LangGraph kết hợp truy vấn đồ thị tri thức, kết nối các service của M1, M2, M3 và hiển thị trực quan trên Web Streamlit.
 
 ---
 
@@ -75,7 +77,7 @@ Thị trường tài chính thế giới luân chuyển liên tục qua **3 phi�
 
 ### 📌 3.1. Bàn giao cho Member 2 (ML Modeling & Context XAI)
 1. **Feature Store (`data/processed/features_point_in_time.parquet`):**
-   * Ma trận 18 đặc trưng Point-in-time chuẩn hóa theo 6 concept kinh tế (USD Weakness, Safe-Haven, Real Yield, Momentum, Commodity, Monetary Policy).
+   * Ma trận **39 đặc trưng** Point-in-time (35 feature số + 4 feature lịch sự kiện FOMC/CPI/NFP) theo ~11 concept kinh tế, kèm `features_manifest.json` (hash, git sha, quality) và bản phiên bản hoá `data/processed/versions/`. Feature tin tức là tuỳ chọn (`USE_NEWS_FEATURES`). Xuất theo quy ước M2 bằng `python -m scripts.export_for_m2`.
    * Chặn hoàn toàn rò rỉ tương lai (`pytest tests/test_leakage.py` đạt 100% pass).
 2. **Grounded Text Evidence (Evidence Store):**
    * Hàm `get_top_news(date, topic="geopolitics", limit=3)`: Cung cấp tiêu đề bài báo thực tế để M2 đưa vào trường `"evidence"` trong `Explanation Object`.
@@ -84,7 +86,7 @@ Thị trường tài chính thế giới luân chuyển liên tục qua **3 phi�
 * **API Đẩy Nhãn Đáo Hạn:** Khi nến $t+24\text{h}$ xuất hiện, worker nền tự động tính lợi suất thực tế $y_t$ và gọi `POST /api/v1/continual/labels` sang M3 phục vụ đánh giá tiền suy luận (Prequential Evaluation).
 
 ### 📌 3.3. Bàn giao cho Người Dùng Cuối (User & Hội Đồng Đồ Án)
-* **LangGraph AI Agent (6 Tools):**
+* **LangGraph AI Agent (8 Tools, đa intent, tổng hợp bằng LLM tuỳ chọn có guardrail số liệu):**
   1. `get_latest_market_data()`: Giá vàng, DXY, VIX, US10Y hiện hành.
   2. `get_top_news()`: Trích dẫn bài báo thực tế làm bằng chứng giải thích.
   3. `get_gold_prediction()`: Dự đoán xu hướng giá $24\text{h}$ từ M2.
@@ -118,11 +120,23 @@ module-1/
 │   ├── sentiment_features.py             # GPR Scale, Lexicon Conflict, GDELT Tone
 │   └── evidence_store.py                 # SQLite news_evidence & get_top_news()
 │
+├── knowledge_graph/                      # Đồ thị Tri thức Đa tầng (Graph Store & Engine)
+│   ├── schema.py                         # Models: NodeLabel, RelationType, KGNode, KGEdge
+│   ├── graph_store.py                    # SQLite Property Graph Engine & BFS Subgraph
+│   ├── builder.py                        # Trích xuất Entity, ánh xạ Concept & Metric
+│   └── query.py                          # Multi-hop Reasoning & Visualization JSON
+│
 ├── agent/                                # Trợ lý AI Điều phối (LangGraph)
-│   ├── graph.py                          # Đồ thị StateGraph, conditional edges
-│   ├── state.py                          # AgentState TypedDict
-│   ├── tools.py                          # 6 Tool bindings kết nối M1, M2, M3
+│   ├── graph.py                          # Đồ thị StateGraph, conditional edges, KG reasoning
+│   ├── state.py                          # AgentState TypedDict (kèm kg_evidence)
+│   ├── tools.py                          # 8 Tool bindings kết nối M1, M2, M3, KG
 │   └── prompts.py                        # System prompt chống ảo giác (Guardrails)
+│
+├── scripts/                              # Kịch bản Vận hành & Đồng bộ
+│   ├── backfill.py                       # Tải lịch sử & dựng Feature Store
+│   ├── sync_knowledge_graph.py           # Đồng bộ bài báo & metrics vào Knowledge Graph
+│   ├── ingest_gdelt_events.py            # Nạp lịch sử GDELT Events daily (feature tin tức tuỳ chọn, có resume)
+│   └── export_for_m2.py                  # Xuất Feature Store theo quy ước M2 (timestamp/gold_price/target_return)
 │
 ├── api/                                  # FastAPI Backend Gateway
 │   ├── main.py                           # Routers & async endpoints
@@ -144,9 +158,9 @@ module-1/
 ```
 
 - **Tuần 1 – 2:** Thu thập 6 mã thị trường, 6 chuỗi vĩ mô FRED, tải GPR Index và cào tin tức GDELT; lưu vào SQLite Raw.
-- **Tuần 3:** Feature Engineering 18 cột đặc trưng, xây dựng `evidence_store.py`, xuất file Parquet và chạy bộ test `test_leakage.py`. *(Bàn giao cho M2 bắt đầu train model)*.
+- **Tuần 3:** Feature Engineering (nay 39 cột đặc trưng), xây dựng `evidence_store.py`, xuất file Parquet và chạy bộ test `test_leakage.py`. *(Bàn giao cho M2 bắt đầu train model)*.
 - **Tuần 4:** Thiết lập APScheduler chạy nền tự động, tích hợp logic đối soát nhãn $24\text{h}$ và gọi API sang M3.
-- **Tuần 5:** Xây dựng đồ thị điều phối LangGraph với 6 tools và prompt guardrails.
+- **Tuần 5:** Xây dựng đồ thị điều phối LangGraph với 8 tools và prompt guardrails.
 - **Tuần 6:** Dựng backend FastAPI và hoàn thiện giao diện Streamlit Dashboard tương tác 2 cột.
 - **Tuần 7:** Tích hợp đầu cuối End-to-End với hệ thống thật của M2 (Model Serving/XAI) và M3 (Drift/Retrain).
 - **Tuần 8:** Stress-test hệ thống, đóng gói Docker Compose và hoàn thiện báo cáo đồ án tốt nghiệp.
@@ -155,8 +169,10 @@ module-1/
 
 ## 6. DANH MỤC TÀI LIỆU LIÊN QUAN
 
+> 🧾 Mọi thay đổi gần đây (P0–P3: Quality Gate, nguồn FRED mới, lịch sự kiện, manifest, Agent guardrail, CI) được ghi tại [`docs/CHANGELOG_M1.md`](docs/CHANGELOG_M1.md).
+
 Để xem chi tiết từng khía cạnh, vui lòng tham khảo các tài liệu chuyên sâu:
-1. 📖 [module1_specification.md](file:///c:/Users/TRONG%20KHOI/Desktop/PTIT/DATN/module-1/module1_specification.md): Đặc tả kiến trúc, công thức 18 features, schema CSDL và mã nguồn mẫu.
+1. 📖 [module1_specification.md](file:///c:/Users/TRONG%20KHOI/Desktop/PTIT/DATN/module-1/module1_specification.md): Đặc tả kiến trúc, công thức features, schema CSDL và mã nguồn mẫu.
 2. 📅 [module1_8week_plan.md](file:///c:/Users/TRONG%20KHOI/Desktop/PTIT/DATN/module-1/module1_8week_plan.md): Kế hoạch công việc chi tiết theo từng ngày trong 8 tuần.
 3. 🤝 [m1_m2_collaboration_spec.md](file:///c:/Users/TRONG%20KHOI/Desktop/PTIT/DATN/module-1/m1_m2_collaboration_spec.md): Hợp đồng giao tiếp, schema JSON và phân định trách nhiệm M1 ↔ M2 ↔ M3.
 4. 🌐 [data_sources_guide.md](file:///c:/Users/TRONG%20KHOI/Desktop/PTIT/DATN/module-1/data_sources_guide.md): Cẩm nang chi tiết về API keys, rate limits, code cào và phương án 3 trụ cột.

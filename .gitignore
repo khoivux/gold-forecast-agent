@@ -46,15 +46,6 @@ venv.bak/
 secrets/
 .streamlit/secrets.toml
 
-# ==============================================================================
-# Data & Storage (Zero Leakage / No Large Files in Git)
-# ==============================================================================
-data/raw/*
-!data/raw/.gitkeep
-data/processed/*
-!data/processed/.gitkeep
-data/external/*
-!data/external/.gitkeep
 
 # Database & Tabular / Columnar Formats
 *.sqlite
@@ -174,3 +165,27 @@ docs/member2_plan.md
 
 # File khoa tam cua Word
 ~$*
+
+# ==============================================================================
+# Module 1: dữ liệu sinh ra, cache, tệp cục bộ
+# ==============================================================================
+# Feature Store / bản phiên bản / archive (*.parquet, *.csv đã bị chặn ở trên) và manifest sinh tự động
+module-1/data/processed/versions/
+module-1/data/processed/archive/
+module-1/data/processed/features_manifest.json
+# File tải về từ nguồn ngoài (GPR .xls đã bị chặn ở trên; thêm gói nén GDELT)
+*.zip
+*.gz
+*.tar
+*.7z
+# Sao lưu / output nền
+*.bak
+nohup.out
+
+# ==============================================================================
+# Claude Code / graphify
+# ==============================================================================
+# Bỏ qua toàn bộ thư mục Claude Code (settings, skills, worktrees) và graphify (graph, wiki, cache)
+.claude/
+graphify-out/
+.github/
