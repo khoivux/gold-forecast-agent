@@ -21,6 +21,7 @@ lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ li�
 **Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.** **Nhưng chỉ ngang HAR (vòng 20):** HAR fit OLS mỗi ngày đạt 0,931; M2 hơn 0,9%, p=0,30 — kỹ năng biến động chính là hiệu ứng HAR. **Trên RV 5 phút của văn liệu (vòng 21), công thức M2 thua HAR ~6%** — do chuẩn hoá nhân quả, không do học online (RLS online = HAR). Sửa chuẩn hoá trên nhãn của dự án (vòng 22): **không cải thiện** — giữ nguyên.
 **Tái lập kết quả lợi suất mạnh nhất của văn liệu (vòng 23, VRP — Nguyen et al. 2019):** R²oos âm ở mọi kỳ hạn 2014–2026 — **không tái lập**.
 **Kiến trúc M2 đầy đủ trên RV 5 phút (vòng 24):** M2 + 3 feature RV hơn HAR 3% ở h=5 (chưa có ý nghĩa); RLS-32 thắng HAR có ý nghĩa ở h=1 (+1,9% / +2,8%).
+**Vòng 35 — mọi mô hình, từng mốc chia (dữ liệu module-2):** kết luận vòng 34 không đổi theo mốc; không cấu hình nào thắng B0/"luôn tăng" ổn định.
 **Vòng 34 — model module-2 vs hiện tại (dữ liệu module-1):** cả 6 model module-2 kém trung bình lịch sử và kém M2 hiện tại 2,3–21,7% (p ≤ 0,002): feature dạng mức, quá phức tạp, học nhiễu.
 **Vòng 33 — pretrain đến 2017, online từ 2018:** DA M2 52,1% → 53,4% (đoán "tăng" nhiều hơn), vẫn dưới "luôn tăng" 53,8%.
 **Vòng 32 — hướng có chọn lọc (log return ngày):** chọn cấu hình trên vàng 2010–2017 → vàng 2018–2026 đạt **DA 60,3% trên 13,6% số ngày** (mốc 53,8%, p=0,013), bạc 59,1%; gộp 10 tài sản thì không (51,3%, p=0,49) → theo đăng ký KHÔNG ĐẠT, hiệu ứng chỉ thấy ở kim loại quý.
@@ -232,6 +233,34 @@ M2 và HAR-log kém B1 1–2%; nhân mọi dự báo với cùng hệ số mức
 không → báo cả bốn cột. Cấu hình M2 giữ nguyên (đây là benchmark, không phải tinh chỉnh).
 
 So sánh với văn liệu uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-tin.txt`.
+
+---
+
+## Mọi mô hình, từng mốc chia, trên dữ liệu module-2 (vòng 35)
+
+Mỗi fold của TimeSeriesSplit là một **mốc chia** riêng (train = mọi ngày trước mốc, test = fold đó, 363 phiên). Ngoài 6
+mô hình module-2, **mọi cấu hình module-3 chạy trên chính 22 feature module-1** bằng vòng lặp prequential của dự án (bộ tạo
+feature chỉ đọc cột có sẵn): B2, M1a, M1b@k (khởi động lạnh tại mốc), M2@k (seed trên dữ liệu trước mốc rồi online), M3,
+POOL, RF-OL, RF-CL. Kết quả ghi file mới. `experiments/module2_folds.py`.
+
+```
+Gop 5 moc (1814 phien; luon tang 54.24%)      MAE %   MSE %^2  RMSE %  MAE USD  DA %   moc MAE<B0  moc DA>luon tang
+M2 pretrain 2017      (du lieu module-3)      .8283   1.4020   1.1840  21.88    53.97      3            3
+M2 pretrain 2009      (du lieu module-3)      .8291   1.4028   1.1844  21.89    52.98      3            1
+B0 (= luon tang ve DA)                        .8300   1.4018   1.1840  21.94    54.24      -            -
+POOL                  (22 feature module-1)   .8311   1.4047   1.1852  21.94    54.24      2            3
+M1b@k / M1a / M3      (22 feature module-1)   .8312-.8325                       52.3-52.8  1-2          0-1
+RF-CL / RF-OL         (22 feature module-1)   .8390 / .8413                     52.4       0            1
+M2@k                  (22 feature module-1)   .8460   1.4515   1.2048  22.17    53.75      2            3
+AdaBoost / LightGBM / XGBoost   (module-2)    .8481 / .8529 / .8671             52.6-53.5  0-1          1-2
+B2                    (22 feature module-1)   .8815
+RandomForest / LinearRegression / GB (module-2)  .8947 / .9048 / 1.0089        51.2-52.6  0-1          1
+```
+
+Kết luận vòng 34 **không phụ thuộc mốc chia**: module-3 (kể cả khi chạy trên dữ liệu module-2) xếp trên module-2 ở gộp và
+ở đa số mốc; mọi mô hình module-2 kém B0 có ý nghĩa khi gộp (p ≤ 0,002). Không cấu hình nào thắng B0 hay "luôn tăng" ổn
+định qua các mốc. Mốc 4 (11/2023–05/2025, vàng tăng mạnh) là ngoại lệ: gần như mọi mô hình thắng B0 về MAE và M2@k đạt
+DA 59,8% (luôn tăng 58,1%). M2@k ở mốc 1 (seed trên ~1 năm dữ liệu) tệ nhất (0,917) — seed trên quá ít dữ liệu có hại.
 
 ---
 
@@ -792,5 +821,6 @@ python experiments/rf_online_continual.py      # vong 31: random forest (ARF) ch
 python experiments/selective_direction.py      # vong 32: du bao huong co chon loc (log return ngay)
 python experiments/pretrain_2017.py            # vong 33: pretrain 2003-2017, online tu 2018
 python experiments/module2_vs_current.py       # vong 34: model module-2 vs model hien tai (du lieu module-1)
+python experiments/module2_folds.py            # vong 35: moi model, tung moc chia, du lieu module-2
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.

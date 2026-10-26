@@ -377,4 +377,5 @@ M3 (nếu có) ─────────────────────�
 | 2026-10-23 | M3 | Vòng 32: `experiments/selective_direction.py` — dự báo hướng có chọn lọc cho log return ngày (chỉ dự báo ngày tín hiệu mạnh); vàng 2018–2026 DA 60,3% trên 13,6% số ngày (p=0,013), không tổng quát sang 10 tài sản. `run_rf` nhận `frame` |
 | 2026-10-23 | M3 | Thêm `docs/Report - KhanhDQ/chungminh-con-so-hop-ly.txt`: văn liệu uy tín đối chiếu từng con số của module-3 (R²oos log return, đúng hướng ngày, ngày tự tin cao, yếu tố hấp thụ trong ngày, R² và hướng biến động) |
 | 2026-10-26 | M3 | Vòng 34: `module-3/experiments/module2_vs_current.py` — dựng lại bộ đặc trưng module-1 và chạy 6 mô hình module-2 với đúng tham số; cả 6 kém trung bình lịch sử và kém M2 của module-3 (2,3–21,7% MAE). Chẩn đoán: feature dạng mức, quá phức tạp, học nhiễu |
+| 2026-10-26 | M3 | Vòng 35: `module-3/experiments/module2_folds.py` — mọi cấu hình module-3 chạy trên 22 feature module-1 (bộ tạo feature đọc cột có sẵn) và 6 mô hình module-2, đánh giá theo từng mốc chia của TimeSeriesSplit |
 | | | *(Thêm dòng mới khi có thay đổi)* |

@@ -647,3 +647,31 @@ Them vao bang (du bao co san cua vong 31/33, khong chay lai, khong chon lai): M2
   Tot nhat moi cot sai so: M2 pretrain 2017 (MAE .8289%, MSE 1.4031 %^2) va M2 hien tai (MAE USD 21.92, RMSE USD 38.16);
   DA cao nhat trong model: M2 pretrain 2017 53.99% (B0/"luon tang" 54.27%). AdaBoost tot nhat module-2: MAE +2.31% vs M2
   (p=.0015), MSE +2.16% (p=.20), DA 53.50% vs 53.00% (p=.74).
+
+=== VONG 35 (TUNG MOC CHIA TREN DU LIEU MODULE-2) -- ghi luc 2026-10-26 16:08:51 +0700 ===
+Yeu cau nguoi dung: ket qua theo tung moc chia, CHI tren du lieu module-2 (bo dac trung module-1, vong 34).
+Moc chia = 5 fold TimeSeriesSplit cua module-2. Moi fold k: train = moi ngay truoc fold k, test = fold k.
+Arms moi fold: B1, B0 (TB nhan qua tu 2018), "luon tang"; 6 model module-2 (fit lai tren train fold k, tham so goc);
+  ONL-22@k (cach hoc online cua M2 tren 22 feature: seed tren train fold k = "pretrain den moc", online trong fold k);
+  tham khao (moc co dinh, khong theo fold): M2 hien tai (pretrain den 2009), M2 pretrain 2017, RF-OL.
+Bao cao moi fold: MAE %, MSE %^2, RMSE %, MAE USD, DA %. Tong hop: so fold thang B0 (MAE, MSE), so fold DA > "luon tang",
+  hang trung binh. Khong chon cau hinh nao tu bang nay.
+SUA DOI VONG 35 TRUOC KHI CHAY (nguoi dung: "thu tat ca model", "dung xoa cai cu"): ngoai 6 model module-2, chay MOI cau
+  hinh cua module-3 TREN 22 feature module-1 bang dung vong lap prequential cua du an (bo tao feature = doc cot co san):
+  B2 (retrain dinh ky 504/63), M1a (online tu 2018), M1b@k (khoi dong lanh tai moc k), M2@k (seed Huber tren train fold k,
+  online tu moc k -- "pretrain den moc"), M3 (continual), POOL (zero/PA/ARF), RF-OL (ARF), RF-CL (ARF + continual).
+  Nhan cua module-3 = log return chia vol20 (nhu du an), doi sang loi suat don de cham cung nhan module-2.
+  Bo ONL-22 (thay bang M2@k day du, co bo dieu khien drift). Ket qua ghi FILE MOI, khong ghi de ket qua cu.
+
+--- KET QUA VONG 35 (ghi 2026-10-26 16:13:37 +0700) ---
+5 moc chia cua module-2 (moi moc 363 phien; 07/2019, 01/2021, 06/2022, 11/2023, 05/2025). Gop 1814 phien, luon tang 54.24%.
+  MAE % gop (p vs B0; so moc MAE<B0; so moc DA>luon tang):
+  M2 pretrain 2017 (du lieu M3) .8283 (.31; 3; 3) | M2 pretrain 2009 (du lieu M3) .8291 (.59; 3; 1) | B0 .8300
+  Tren 22 feature module-1: POOL .8311 (.57; 2; 3) | M1b@k .8312 | M1a .8324 | M3 .8325 | RF-CL .8390 | RF-OL .8413 |
+    M2@k .8460 (.029 -- kem B0; moc 1 seed tren ~1 nam du lieu: .9170) | B2 .8815
+  Module-2: AdaBoost .8481 (.002) | LightGBM .8529 | XGBoost .8671 | RF .8947 | LR .9048 | GB 1.0089 (moi p <= .002, kem B0).
+  DA gop: cao nhat POOL 54.24% (= luon tang), M2-P17 53.97%; khong model nao hon luon tang khi gop.
+  Theo moc: moc 4 (11/2023-05/2025, vang tang manh) gan nhu moi model thang B0 ve MAE (vd M2@k .7871 vs .8008,
+    RF module-2 .7901) va DA M2@k 59.78% vs luon tang 58.13%; cac moc khac thi khong.
+Doc: ket luan vong 34 KHONG phu thuoc moc chia -- module-3 (ke ca tren du lieu module-2) xep tren module-2 o gop va o
+  da so moc; khong cau hinh nao thang B0 / luon tang mot cach on dinh qua cac moc. Seed tren it du lieu (M2@k moc 1) co hai.
