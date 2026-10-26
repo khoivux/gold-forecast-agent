@@ -240,15 +240,19 @@ def chosen_m2() -> pd.Series:
 
 # --------------------------------------------------------------------- scoring
 
-def score(y: np.ndarray, table: pd.DataFrame, b0: np.ndarray, ref: np.ndarray) -> pd.DataFrame:
+def score(y: np.ndarray, table: pd.DataFrame, b0: np.ndarray, ref: np.ndarray,
+          price: np.ndarray) -> pd.DataFrame:
     up = y > 0
     rows = []
     for arm in table.columns:
         f = table[arm].to_numpy(dtype=float)
         e = y - f
+        usd = price * e                      # simple-return error x P_t = error of the implied price
         hit = (f > 0) == up
         w, l = int((hit & ~up).sum()), int((~hit & up).sum())
-        row = {"arm": arm, "MAE %": 100 * np.mean(np.abs(e)), "RMSE %": 100 * np.sqrt(np.mean(e ** 2)),
+        row = {"arm": arm, "MAE %": 100 * np.mean(np.abs(e)), "MSE %^2": 1e4 * np.mean(e ** 2),
+               "RMSE %": 100 * np.sqrt(np.mean(e ** 2)),
+               "MAE USD": np.mean(np.abs(usd)), "MSE USD^2": np.mean(usd ** 2), "RMSE USD": np.sqrt(np.mean(usd ** 2)),
                "R2oos vs B0 %": 100 * inference.r2_oos_vs(y, b0, f), "DA %": 100 * hit.mean(),
                "p DA vs luon tang": binomtest(w, w + l, 0.5, alternative="greater").pvalue if w + l else np.nan,
                "do lon du bao %": 100 * np.mean(np.abs(f))}
@@ -258,6 +262,11 @@ def score(y: np.ndarray, table: pd.DataFrame, b0: np.ndarray, ref: np.ndarray) -
             c = compare(y, f, ref, 5)
             row["MAE vs M2 %"] = -100 * c["mae_gain"]       # + = worse than the current model
             row["p MAE vs M2"] = c["p_mae"]
+            row["MSE vs M2 %"] = -100 * c["mse_gain"]
+            row["p MSE vs M2"] = c["p_mse"]
+            ref_hit = (ref > 0) == up
+            w2, l2 = int((hit & ~ref_hit).sum()), int((~hit & ref_hit).sum())
+            row["p DA vs M2"] = binomtest(w2, w2 + l2, 0.5).pvalue if w2 + l2 else np.nan
         rows.append(row)
     return pd.DataFrame(rows).set_index("arm")
 
@@ -281,13 +290,25 @@ def main() -> None:
         table[name] = preds[name]
     table["M2 (hien tai)"] = chosen_m2().reindex(test_days)
     table["ONL-22"] = online_on_module1(data, first_test).reindex(test_days)
+    # Other module-3 log-return models, from their own runs on the original dataset
+    # (rounds 31 and 33): converted to simple returns like M2.
+    other = pd.read_csv(ROOT / "results" / "pretrain_2017_predictions.csv", index_col=0, parse_dates=True)
+    table["M2 pretrain 2017"] = np.expm1(other["M2-P17"]).reindex(test_days)
+    table["RF-OL (ARF)"] = np.expm1(other["RF-P08"]).reindex(test_days)
     keep = table.notna().all(axis=1)
     table, y = table[keep], data.loc[table.index[keep], "target_return"].to_numpy()
 
     print(f"Ngay test chung (hop 5 fold): {len(y)} phien {table.index[0].date()} -> {table.index[-1].date()}"
           f" | luon tang {100 * np.mean(y > 0):.2f}%")
-    main_table = score(y, table, table["B0"].to_numpy(), table["M2 (hien tai)"].to_numpy())
-    print(main_table.round(4).to_string())
+    price = data.loc[table.index, "gold_close"].to_numpy()
+    main_table = score(y, table, table["B0"].to_numpy(), table["M2 (hien tai)"].to_numpy(), price)
+    error_cols = ["MAE %", "MSE %^2", "RMSE %", "MAE USD", "MSE USD^2", "RMSE USD", "DA %", "R2oos vs B0 %"]
+    print("\nSai so va dung huong (B0 doan 'tang' moi ngay => DA cua B0 = 'luon tang'):")
+    print(main_table[error_cols].round(4).to_string())
+    print("\nKiem dinh (DM HAC lag 5 cho MAE/MSE; dau cho DA):")
+    test_cols = ["MAE vs M2 %", "p MAE vs M2", "MSE vs M2 %", "p MSE vs M2", "p DA vs M2", "p MAE vs B0",
+                 "p DA vs luon tang", "do lon du bao %"]
+    print(main_table[test_cols].round(4).to_string())
 
     # module-2's own report: metrics averaged over the folds, no baseline
     folds = preds.loc[table.index, "fold"].to_numpy()

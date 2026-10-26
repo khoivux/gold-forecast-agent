@@ -257,6 +257,27 @@ LinearRegression     .9054    52.62   +9.14%
 GradientBoosting    1.0094    51.79  +21.67%             (p < .0001 cho moi dong tu XGBoost tro xuong)
 ```
 
+Bảng đầy đủ (cùng 1.815 ngày; USD = sai số của giá suy ra, P_t × sai số lợi suất; thêm 2 mô hình module-3 từ vòng
+31/33, dự báo có sẵn):
+
+```
+                    MAE %   MSE %^2  RMSE %   MAE USD  RMSE USD   DA %
+B0 (= luon tang)    .8307   1.4031   1.1845   21.97    38.20      54.27
+M2 pretrain 2017    .8289   1.4031   1.1845   21.91    38.18      53.99   <- module-3
+M2 (hien tai)       .8296   1.4039   1.1849   21.92    38.16      53.00   <- module-3
+RF-OL (ARF)         .8360   1.4260   1.1942   22.10    38.56      52.29   <- module-3
+ONL-22              .8458   1.4417   1.2007   22.35    38.78      52.29   <- module-3 (22 feature module-1)
+AdaBoost            .8488   1.4341   1.1976   22.37    38.17      53.50   <- module-2 tot nhat
+LightGBM            .8537   1.4499   1.2041   22.63    38.61      52.56
+XGBoost             .8678   1.4761   1.2150   23.01    38.85      52.89
+RandomForest        .8953   1.5513   1.2455   23.67    39.87      51.18
+LinearRegression    .9054   1.5892   1.2606   23.37    38.80      52.62
+GradientBoosting   1.0094   1.9575   1.3991   27.12    46.12      51.79
+```
+
+AdaBoost so với M2 hiện tại: MAE +2,31% (p = 0,0015), MSE +2,16% (p = 0,20), DA 53,50% so với 53,00% (p = 0,74) — tức
+chỉ MAE kém có ý nghĩa, MSE và DA không phân biệt được. Không mô hình nào (cả hai module) hơn "luôn tăng" về DA.
+
 Cả 6 mô hình module-2 **kém trung bình lịch sử** (p ≤ 0,002) và kém M2 hiện tại, dù chúng còn được thấy giá DXY/
 S&P/VIX/dầu **cùng ngày** (lợi thế giờ chốt) mà M2 không có. Vì sao — ba chẩn đoán:
 

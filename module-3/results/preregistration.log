@@ -641,3 +641,9 @@ final_metrics.py: MSE va QLIKE tren thang phuong sai (hieu chinh muc nhan qua nh
   HG: MSE 0.7119 x B1, 0.7179 x B0; QLIKE 0.8307 x B1, 0.8291 x B0 (moi p < .0001).
   M2: MSE 0.7242 x B1, 0.7304 x B0; QLIKE 0.8707 x B1, 0.8690 x B0.
   HG vs M2: MSE +1.70% (p=.66), QLIKE +4.60% (p=.053). Ket luan khong doi; ky nang bien dong ro hon tren thuoc do ben.
+
+--- GHI CHU VONG 34 (ghi 2026-10-26 15:24:46 +0700): bang day du MAE/MSE/RMSE (%, USD) va DA, them 2 model module-3 ---
+Them vao bang (du bao co san cua vong 31/33, khong chay lai, khong chon lai): M2 pretrain 2017, RF-OL (ARF).
+  Tot nhat moi cot sai so: M2 pretrain 2017 (MAE .8289%, MSE 1.4031 %^2) va M2 hien tai (MAE USD 21.92, RMSE USD 38.16);
+  DA cao nhat trong model: M2 pretrain 2017 53.99% (B0/"luon tang" 54.27%). AdaBoost tot nhat module-2: MAE +2.31% vs M2
+  (p=.0015), MSE +2.16% (p=.20), DA 53.50% vs 53.00% (p=.74).
