@@ -142,6 +142,39 @@ def main() -> None:
             print(f"  HG vs M2: MAE {100 * (1 - e_hg.abs().mean() / e_m2.abs().mean()):+.2f}% "
                   f"(DM p={dm['p_value']:.4f}); MSE "
                   f"{100 * (1 - (e_hg ** 2).mean() / (e_m2 ** 2).mean()):+.2f}%")
+        if task == "volatility":
+            # Patton (2011): with a noisy volatility proxy only MSE and QLIKE rank
+            # forecasts correctly; MAE on a log ratio does not. Both on the
+            # variance scale, after the causal level correction used since round
+            # 20 (a log-ratio forecast is a median of the variance, not its mean).
+            from experiments.compare_har import H, qlike     # local: import cycle
+            from experiments.literature_rv import hac_dm
+            sd20 = (np.log(frame["gold_price"]).diff().rolling(20).std(ddof=1)
+                    .reindex(pred.index).to_numpy())
+            rv = (sd20 * np.exp(y.to_numpy())) ** 2
+            losses = {}
+            for arm in arms:
+                fv = (sd20 * np.exp(pred[arm].to_numpy())) ** 2
+                level = pd.Series(rv / fv).expanding().mean().shift(H).fillna(1.0).to_numpy()
+                losses[arm] = {"mse_var": (rv - fv * level) ** 2, "qlike": qlike(rv, fv * level)}
+            print("\n  Thuoc do ben (Patton 2011), thang phuong sai, sau hieu chinh muc nhan qua:")
+            for row in rows[-len(arms):]:
+                arm, parts = row["arm"], []
+                for loss in ("mse_var", "qlike"):
+                    row[loss] = float(losses[arm][loss].mean())
+                    for ref in ("B1", "B0"):
+                        if arm == ref:
+                            continue
+                        row[f"{loss}_ratio_vs_{ref}"] = row[loss] / float(losses[ref][loss].mean())
+                        row[f"{loss}_p_vs_{ref}"] = hac_dm(losses[arm][loss], losses[ref][loss], lag)
+                        parts.append(f"{'MSE' if loss == 'mse_var' else 'QLIKE'} x {ref} "
+                                     f"{row[f'{loss}_ratio_vs_{ref}']:.4f} (p={row[f'{loss}_p_vs_{ref}']:.4f})")
+                print(f"  {arm:<4} " + (" | ".join(parts) if parts else "--"))
+            if "HG" in arms:
+                for loss in ("mse_var", "qlike"):
+                    gain = 1 - losses["HG"][loss].mean() / losses["M2"][loss].mean()
+                    p = hac_dm(losses["HG"][loss], losses["M2"][loss], lag)
+                    print(f"  HG vs M2 {'MSE' if loss == 'mse_var' else 'QLIKE'}: {100 * gain:+.2f}% (p={p:.4f})")
         print("  (dau + / - sau p: thang / thua baseline do)")
 
     out = pd.DataFrame(rows)

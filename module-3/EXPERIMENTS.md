@@ -458,7 +458,16 @@ Bảng chốt 2009–2026 (`experiments/final_metrics.py`, 4.467 phiên):
 M2     .3657   .4729   .1039   0.9105 [0.884, 0.936]   0.9391
 HG     .3606   .4607   .1496   0.8978 [0.864, 0.927]   0.9260
 HG vs M2: MAE +1.40% (p=.20), MSE +5.10%  (chi bao cao; quyet dinh dua tren bac + dau)
+
+Thuoc do ben (Patton 2011), thang phuong sai, hieu chinh muc nhan qua -- them 26/10:
+        MSE x B1   MSE x B0   QLIKE x B1   QLIKE x B0      (moi p < .0001)
+M2      0.7242     0.7304     0.8707       0.8690
+HG      0.7119     0.7179     0.8307       0.8291
+HG vs M2: MSE +1.70% (p=.66), QLIKE +4.60% (p=.053)
 ```
+
+Theo Patton (2011), khi proxy biến động nhiễu chỉ MSE và QLIKE xếp hạng mô hình đúng; MAE trên log tỉ số thì không.
+Trên hai thước đo bền này, kỹ năng của HG còn rõ hơn: sai số bình phương bằng 0,72 lần, QLIKE 0,83 lần baseline.
 
 Đọc: trên dữ liệu ngày, mô hình tốt nhất cho biến động là mô hình **đơn giản nhất có đúng thông tin** —
 HAR (trí nhớ biến động) + biến động kỳ vọng từ quyền chọn. SGD 31 feature (M2) không thêm được gì; RLS

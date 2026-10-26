@@ -37,8 +37,8 @@ Hai điều phải nói thật khi trình bày:
   - Các bài cổ phiếu (Fischer & Krauss, Krauss et al., Jiang et al.) đo theo
     mặt cắt (vượt trung vị cả rổ, mốc 50%), còn em đo một tài sản theo thời
     gian (mốc "luôn tăng") — ghi rõ khi so.
-  - Theo Patton (2011), MAE trên log không phải thước đo bền cho biến động;
-    bảng chốt nên đặt thêm MSE và QLIKE cạnh MAE.
+  - Theo Patton (2011), MAE trên log không phải thước đo bền cho biến động; em
+    đã bổ sung MSE (0,712 lần baseline) và QLIKE (0,831 lần) vào bảng chốt.
 
 
 1. CÁC CON SỐ CỦA EM CẦN CHỨNG MINH
@@ -380,9 +380,9 @@ GVZ cho vàng (chỉ đọc tóm tắt, không dùng số):
 CẢNH BÁO VỀ THƯỚC ĐO (Patton 2011, bản WP UTS QFRC 175 [ĐĐ]):
   - Trong 9 hàm loss phổ biến, chỉ MSE và QLIKE xếp hạng đúng khi proxy nhiễu;
     MAE không bền (tối ưu là trung vị có điều kiện), MSE trên log cũng không.
-  - Thước đo chính trong bảng chốt của em là MAE trên log tỉ số -> khi viết báo
-    cáo cần đặt MSE và QLIKE (trên thang phương sai) cạnh MAE. Vòng 27–28 đã có
-    MSE và QLIKE cho các so sánh GVZ; bảng chốt cuối cùng nên bổ sung.
+  - Bảng chốt của em ban đầu dùng MAE trên log tỉ số -> ĐÃ BỔ SUNG (26/10) MSE và
+    QLIKE trên thang phương sai: HAR+GVZ MSE 0,712 lần, QLIKE 0,831 lần baseline
+    "biến động giữ nguyên" (p < 0,0001) — kỹ năng còn rõ hơn so với MAE.
 
 
 7. CON SỐ "QUÁ ĐẸP" LÀ DẤU HIỆU LỖI, KHÔNG PHẢI KỸ NĂNG

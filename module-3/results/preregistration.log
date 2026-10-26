@@ -635,3 +635,9 @@ CHAN DOAN (MAE %, goc -> sau chan doan):
 Ket luan: module-2 kem vi (1) feature muc khong dung, (2) do phuc tap qua lon so voi ~1.800 mau -> hoc nhieu,
   (3) refit theo khoi khong co chuan hoa/nhan chia vol; du lieu module-1 khong phai nguyen nhan chinh (ONL-22 tot hon
   moi model module-2) nhung 22 feature van kem 8 feature core (+1.95%, p=.012).
+
+--- GHI CHU (ghi 2026-10-26 15:21:49 +0700): them thuoc do ben Patton (2011) vao bang chot bien dong (khong phai thi nghiem moi) ---
+final_metrics.py: MSE va QLIKE tren thang phuong sai (hieu chinh muc nhan qua nhu vong 20/27), DM HAC lag 5.
+  HG: MSE 0.7119 x B1, 0.7179 x B0; QLIKE 0.8307 x B1, 0.8291 x B0 (moi p < .0001).
+  M2: MSE 0.7242 x B1, 0.7304 x B0; QLIKE 0.8707 x B1, 0.8690 x B0.
+  HG vs M2: MSE +1.70% (p=.66), QLIKE +4.60% (p=.053). Ket luan khong doi; ky nang bien dong ro hon tren thuoc do ben.
