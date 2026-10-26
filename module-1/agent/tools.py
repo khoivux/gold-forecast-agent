@@ -16,6 +16,15 @@ def _load_features() -> pd.DataFrame:
     return pd.read_parquet(config.FEATURE_STORE_PATH)
 
 
+def _latest_features_row() -> dict[str, Any]:
+    """Hàng feature mới nhất (JSON-safe) để gửi cho M2 explain."""
+    df = _load_features()
+    if df.empty:
+        return {}
+    row = df.iloc[-1].drop(labels=["date", "timestamp_utc", "target_return_next_24h"], errors="ignore")
+    return {k: (None if pd.isna(v) else float(v)) for k, v in row.items()}
+
+
 def get_latest_market_data() -> dict[str, Any]:
     df = _load_features()
     if df.empty:
@@ -40,7 +49,7 @@ def get_xai_explanation(features_row: dict[str, Any] | None = None) -> dict[str,
         r.raise_for_status()
         return r.json()
     return {  # Mock theo contract v1.0
-        "contract_version": "1.0", "prediction_id": "mock",
+        "is_mock": True, "contract_version": "1.0", "prediction_id": "mock",
         "prediction": {"horizon": "24h", "expected_return": 0.0045, "direction": "bullish",
                        "confidence_interval_95": [-0.002, 0.011], "model_version": "mock"},
         "contexts": [
@@ -55,7 +64,8 @@ def get_xai_explanation(features_row: dict[str, Any] | None = None) -> dict[str,
 
 
 def get_gold_prediction() -> dict[str, Any]:
-    return get_xai_explanation()["prediction"]
+    exp = get_xai_explanation(_latest_features_row())
+    return {**exp["prediction"], **({"is_mock": True} if exp.get("is_mock") else {})}
 
 
 def check_drift_status() -> dict[str, Any]:
@@ -63,7 +73,7 @@ def check_drift_status() -> dict[str, Any]:
         r = httpx.get(f"{config.M3_CONTINUAL_URL}/api/v1/continual/drift-status", timeout=15)
         r.raise_for_status()
         return r.json()
-    return {"champion_model": "mock", "drift_detected": False, "signals": {"D1": "ok", "D2": "ok", "D3": "ok", "D4": "ok"}}
+    return {"is_mock": True, "champion_model": "mock", "drift_detected": False, "signals": {"D1": "ok", "D2": "ok", "D3": "ok", "D4": "ok"}}
 
 
 def trigger_retrain_task() -> dict[str, Any]:
@@ -71,4 +81,27 @@ def trigger_retrain_task() -> dict[str, Any]:
         r = httpx.post(f"{config.M3_CONTINUAL_URL}/api/v1/continual/retrain", timeout=15)
         r.raise_for_status()
         return r.json()
-    return {"status": "accepted (mock)"}
+    return {"is_mock": True, "status": "accepted (mock)"}
+
+
+def query_knowledge_graph(date: str | None = None, concept: str | None = None) -> dict[str, Any]:
+    """Truy vấn đồ thị tri thức để tìm liên kết nhân quả (Date -> Event -> Entity -> Concept)."""
+    if date is None:
+        snap = get_latest_market_data()
+        date = snap.get("date")
+    if not date:
+        return {"error": "Chưa có thông tin ngày giao dịch"}
+    from knowledge_graph.query import KGQueryEngine
+    return KGQueryEngine().explain_concept_for_date(date, concept or "geopolitics")
+
+
+def get_kg_visualization(date: str | None = None) -> dict[str, Any]:
+    """Xuất cấu trúc đồ thị dạng Nodes/Links để hiển thị trực quan."""
+    if date is None:
+        snap = get_latest_market_data()
+        date = snap.get("date")
+    if not date:
+        return {"nodes": [], "links": []}
+    from knowledge_graph.query import KGQueryEngine
+    return KGQueryEngine().get_visualization_data(date)
+

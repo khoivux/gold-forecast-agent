@@ -1,8 +1,8 @@
 import re
 import logging
-from typing import Optional
 import pandas as pd
 
+from data_agent import config
 from data_agent.storage import read_sql
 
 logger = logging.getLogger(__name__)
@@ -79,6 +79,17 @@ def normalize_gpr(gprd: pd.Series) -> pd.Series:
 def build_sentiment_features(p: pd.DataFrame) -> pd.DataFrame:
     f = pd.DataFrame(index=p.index)
     f["geopolitical_risk_score"] = normalize_gpr(p["gprd"]) if "gprd" in p else float("nan")
+    f["gpr_threat_score"] = normalize_gpr(p["gprd_threat"]) if "gprd_threat" in p else float("nan")
+    f["gpr_act_score"] = normalize_gpr(p["gprd_act"]) if "gprd_act" in p else float("nan")
+    if not config.USE_NEWS_FEATURES:
+        return f  # feature tin tức là optional (xem config.USE_NEWS_FEATURES)
+    for col in ("gdelt_tone_mean", "gdelt_goldstein_mean", "gdelt_conflict_share", "gdelt_rus_usa_conflict_share"):
+        if col in p:
+            f[col] = p[col]
+    if "epu_daily" in p:
+        # z-score expanding (causal): chỉ dùng quá khứ tới t
+        mu, sd = p["epu_daily"].expanding(60).mean(), p["epu_daily"].expanding(60).std()
+        f["epu_zscore"] = (p["epu_daily"] - mu) / sd
 
     news = read_sql("SELECT date, risk_score, tone, headline FROM news_evidence")
     if news.empty:
