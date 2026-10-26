@@ -591,3 +591,47 @@ M2-P17 vs M2-P08: DA +1.31 diem (p=.014) -> theo quy tac "P17 tot hon P08"; MAE 
 RF-P17 vs RF-P08: DA +1.13 (p=.18), MAE -0.06% (p=.87) -> khong khac.
 Doc: pretrain dai hon lam M2 doan "tang" nhieu hon (84% -> 90% so ngay) nen DA tien ve muc "luon tang" -- KHONG vuot no
   (53.44% < 53.76%). Khong mo hinh nao hon "luon tang" / dau B0 ve DA tren 2018-2026.
+
+=== VONG 34 (MO HINH MODULE-2 SO VOI MO HINH HIEN TAI, TREN DU LIEU KIEU MODULE-2) -- ghi luc 2026-10-23 17:31:00 +0700 ===
+Yeu cau nguoi dung: danh gia model co san o module-2 so voi model hien tai va vi sao kem hon; "dung data nhu module 2".
+Du lieu: dung lai DUNG bo dac trung module-1 (features_point_in_time) theo code module-1 (features/*.py,
+  data_agent/cleaner.py, config.py) tu file tho cua module-3 (cung nguon Yahoo/FRED/GPR):
+  22 feature, nhan = target_return_next_24h (loi suat DON phien sau), 2018-01-02 -> het, bo 30 dong dau.
+  Khac biet bat buoc (ghi ro): (1) FEDFUNDS thang dung TB thang cua EFFR NY Fed (FEDFUNDS = TB thang EFFR), lag 30;
+  (2) tin tuc (3 cot) = 0 nhu module-1 khi chua backfill tin; (3) CPI YoY tinh tren chuoi CPI day du (tranh NaN nam 2018).
+  Gia thi truong (DXY, VIX, S&P, dau, bac) CUNG NGAY nhu module-1 (khong lui) -- chot 17:00 NY.
+Mo hinh module-2 (dung tham so trong module-2/models/*.py, nhanh fix/module1-module2-compatibility @6fa4144):
+  LinearRegression, RandomForest(100, depth 10), GradientBoosting(300, depth 5, lr .05), AdaBoost(200, lr .05, cay depth 4),
+  XGBoost(500, depth 6, ...), LightGBM(500, depth 6, ...). Giao thuc module-2: TimeSeriesSplit 5 fold, fit lai moi fold, khong
+  chuan hoa.
+So sanh tren CUNG cac ngay test (hop 5 fold test): B1 (loi suat 0), B0 (TB lich su), "luon tang", 6 model module-2,
+  va mo hinh hien tai: (a) M2 chot (PassiveAggressive, 8 feature core, pretrain 2003-2008, online) tren du lieu module-3;
+  (b) cung kien truc online (chuan hoa nhan qua, nhan chia vol20, PA) tren CHINH 22 feature module-1 -- de tach "model"
+  khoi "du lieu".
+Bao cao: MAE, RMSE, R2oos vs B0, DA; DM MAE vs B0 va vs M2; ty le du bao cua tung model (do lon); ly do: chan doan bang
+  (i) bo feature muc (gold_silver_ratio, tips_real_yield, yield_curve_slope, cpi_yoy_latest, fed_funds_rate, gold_rsi_14,
+  gold_macd_diff, gold_volatility_30d), (ii) giam do phuc tap, (iii) kiem dinh hoan vi nhan. Chan doan khong doi ket luan chinh.
+
+--- KET QUA VONG 34 (ghi 2026-10-26 15:19:54 +0700) ---
+Du lieu kieu module-1 dung lai: 2180 dong x 22 feature, 2018-02-15 -> 2026-10-14. Ngay test chung (hop 5 fold
+  TimeSeriesSplit): 1815 phien 2019-07-31 -> 2026-10-14; luon tang 54.27%.
+  arm               MAE%    RMSE%   R2oos%   DA%    MAE vs M2   p
+  M2 (hien tai)     .8296   1.1849  -0.06    53.00   --
+  B0                .8307   1.1845   0       54.27  +0.13%      .57
+  B1                .8335   1.1857  -0.19    45.73  +0.47%      .08
+  ONL-22 (M2 tren 22 feature module-1)  .8458  1.2007  -2.75  52.29  +1.95%  .012
+  AdaBoost          .8488   1.1976  -2.21    53.50  +2.31%      .0015
+  LightGBM          .8537   1.2041  -3.34    52.56  +2.90%      .0003
+  XGBoost           .8678   1.2150  -5.20    52.89  +4.60%      <.0001
+  RandomForest      .8953   1.2455 -10.57    51.18  +7.91%      <.0001
+  LinearRegression  .9054   1.2606 -13.26    52.62  +9.14%      <.0001
+  GradientBoosting 1.0094   1.3991 -39.51    51.79 +21.67%      <.0001
+  Ca 6 model module-2 kem B0 co y nghia (p <= .002) va kem M2 hien tai (p <= .0015); khong model nao hon "luon tang" ve DA.
+  Luu y: module-2 duoc thay gia thi truong CUNG NGAY (loi the gio chot), M2 hien tai thi khong -- van thua.
+CHAN DOAN (MAE %, goc -> sau chan doan):
+  (i) bo 8 feature muc: LR .9054->.8442, RF .8953->.8433, GB 1.0094->.8770, Ada .8488->.8347, XGB .8678->.8637, LGBM .8537->.8511
+  (ii) do phuc tap nho: RF .8953->.8311 (1.0006 x B0), GB 1.0094->.8374, XGB .8678->.8358
+  (iii) nhan xao tron: 4/6 model TOT HON khi hoc nhan xao (LR .8719, RF .8732, GB .9747, Ada .8406) -> dang hoc nhieu.
+Ket luan: module-2 kem vi (1) feature muc khong dung, (2) do phuc tap qua lon so voi ~1.800 mau -> hoc nhieu,
+  (3) refit theo khoi khong co chuan hoa/nhan chia vol; du lieu module-1 khong phai nguyen nhan chinh (ONL-22 tot hon
+  moi model module-2) nhung 22 feature van kem 8 feature core (+1.95%, p=.012).

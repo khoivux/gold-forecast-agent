@@ -57,6 +57,8 @@ Nhưng M2 và M1a **thực chất hoà** (DM p = 0,787 và 0,171), và trên nhi
 
 > **Vòng 24 — M2 đầy đủ trên RV 5 phút.** M2 + 3 input RV Risk Lab hơn HAR ~3% ở h=5 (chưa có ý nghĩa), ngang RLS-32; RLS-32 thắng HAR có ý nghĩa ở h=1. M2 với 29 input từ lợi suất ngày kém HAR 7%.
 
+> **Vòng 34 — mô hình module-2 so với mô hình hiện tại** (trên chính dữ liệu module-1 mà module-2 dùng, dựng lại đúng công thức). Cả 6 mô hình module-2 (LR, RF, GB, AdaBoost, XGBoost, LightGBM) kém trung bình lịch sử và kém M2 hiện tại 2,3–21,7% MAE (p ≤ 0,002). Nguyên nhân: feature dạng mức, mô hình quá phức tạp so với ~1.800 mẫu, và học nhiễu (4/6 mô hình tốt hơn khi học nhãn bị xáo trộn). `experiments/module2_vs_current.py`.
+
 > **Vòng 32 — dự báo hướng có chọn lọc (log return ngày).** Chỉ dự báo vào ngày tín hiệu mạnh nhất (ngưỡng = phân vị của các ngày trước, nhân quả); cấu hình chọn trên vàng 2010–2017. Kiểm một lần: vàng 2018–2026 **DA 60,3% trên 13,6% số ngày** (mốc đa số 53,8%, p=0,013), bạc 59,1% (p=0,0009); gộp 10 tài sản 51,3% (p=0,49) → theo đăng ký **không đạt**: hiệu ứng chỉ thấy ở kim loại quý. `experiments/selective_direction.py`.
 
 > **Vòng 31 — random forest (ARF-Reg) làm learner online và continual** (như M2: pretrain 2003–2008, online từ 2009). Biến động: hơn trung bình lịch sử 5,4% (R² 9%) nhưng kém HAR+GVZ tuyến tính 0,8–2,1% tuỳ seed. Log return: kém cả trung bình lịch sử và M2 (p≤0,01). Continual learner với ARF (`ContinualLearner(candidate_builder=...)`): drift đầu tiên 17/10/2011; cửa kiểm loại phần lớn ứng viên, các lần promote đều làm tệ hơn. `experiments/rf_online_continual.py`.

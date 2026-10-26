@@ -21,6 +21,7 @@ lần xác nhận ngoài mẫu và nằm ở trần phát hiện của dữ li�
 **Nhiệm vụ biến động:** dương và vững — cấu hình đăng ký ban đầu 0,9284 so với B1, 0,9578 so với B0 (p=0,0002); ~40% phần hơn B1 là độ chệch của nhãn. **Sau tinh chỉnh đồng thời (vòng 19): 0,9233 so với B1, 0,9525 so với B0.** **Nhưng chỉ ngang HAR (vòng 20):** HAR fit OLS mỗi ngày đạt 0,931; M2 hơn 0,9%, p=0,30 — kỹ năng biến động chính là hiệu ứng HAR. **Trên RV 5 phút của văn liệu (vòng 21), công thức M2 thua HAR ~6%** — do chuẩn hoá nhân quả, không do học online (RLS online = HAR). Sửa chuẩn hoá trên nhãn của dự án (vòng 22): **không cải thiện** — giữ nguyên.
 **Tái lập kết quả lợi suất mạnh nhất của văn liệu (vòng 23, VRP — Nguyen et al. 2019):** R²oos âm ở mọi kỳ hạn 2014–2026 — **không tái lập**.
 **Kiến trúc M2 đầy đủ trên RV 5 phút (vòng 24):** M2 + 3 feature RV hơn HAR 3% ở h=5 (chưa có ý nghĩa); RLS-32 thắng HAR có ý nghĩa ở h=1 (+1,9% / +2,8%).
+**Vòng 34 — model module-2 vs hiện tại (dữ liệu module-1):** cả 6 model module-2 kém trung bình lịch sử và kém M2 hiện tại 2,3–21,7% (p ≤ 0,002): feature dạng mức, quá phức tạp, học nhiễu.
 **Vòng 33 — pretrain đến 2017, online từ 2018:** DA M2 52,1% → 53,4% (đoán "tăng" nhiều hơn), vẫn dưới "luôn tăng" 53,8%.
 **Vòng 32 — hướng có chọn lọc (log return ngày):** chọn cấu hình trên vàng 2010–2017 → vàng 2018–2026 đạt **DA 60,3% trên 13,6% số ngày** (mốc 53,8%, p=0,013), bạc 59,1%; gộp 10 tài sản thì không (51,3%, p=0,49) → theo đăng ký KHÔNG ĐẠT, hiệu ứng chỉ thấy ở kim loại quý.
 **Vòng 31 — random forest (ARF) cho OL và CL (pretrain 2003–2008, online từ 2009):** biến động: hơn B0 5,4% (R² 9%) nhưng kém HAR+GVZ 0,8–2,1%; log return: kém B0 và M2 (p≤0,01). Cửa kiểm CL loại phần lớn ứng viên RF; các lần promote đều làm tệ hơn.
@@ -231,6 +232,43 @@ M2 và HAR-log kém B1 1–2%; nhân mọi dự báo với cùng hệ số mức
 không → báo cả bốn cột. Cấu hình M2 giữ nguyên (đây là benchmark, không phải tinh chỉnh).
 
 So sánh với văn liệu uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-tin.txt`.
+
+---
+
+## Mô hình module-2 so với mô hình hiện tại, trên dữ liệu của module-2 (vòng 34)
+
+Module-2 (nhánh `fix/module1-module2-compatibility`, commit 6fa4144) huấn luyện 6 mô hình theo lô — Linear Regression,
+Random Forest, Gradient Boosting, AdaBoost, XGBoost, LightGBM — trên bộ đặc trưng của module-1 (22 feature, lợi suất
+đơn phiên sau, từ 2018), TimeSeriesSplit 5 fold. File parquet của module-1 không có trong repo nên được **dựng lại
+đúng công thức của module-1** từ dữ liệu thô cùng nguồn (khác biệt bắt buộc: FEDFUNDS = TB tháng của EFFR; 3 cột tin
+tức = 0 như module-1 khi chưa backfill; CPI YoY tính trên chuỗi đầy đủ). Tham số mô hình chép nguyên từ module-2.
+`experiments/module2_vs_current.py`. Chấm trên cùng 1.815 ngày test (hợp 5 fold, 07/2019–10/2026; "luôn tăng" 54,27%).
+
+```
+                     MAE %    DA %    MAE so voi M2 hien tai
+M2 (hien tai)        .8296    53.00   --
+B0 (TB lich su)      .8307    54.27   +0.13%  (p=.57)
+ONL-22               .8458    52.29   +1.95%  (p=.012)   <- cach hoc online cua M2 tren 22 feature module-1
+AdaBoost             .8488    53.50   +2.31%  (p=.0015)  <- tot nhat cua module-2
+LightGBM             .8537    52.56   +2.90%
+XGBoost              .8678    52.89   +4.60%
+RandomForest         .8953    51.18   +7.91%
+LinearRegression     .9054    52.62   +9.14%
+GradientBoosting    1.0094    51.79  +21.67%             (p < .0001 cho moi dong tu XGBoost tro xuong)
+```
+
+Cả 6 mô hình module-2 **kém trung bình lịch sử** (p ≤ 0,002) và kém M2 hiện tại, dù chúng còn được thấy giá DXY/
+S&P/VIX/dầu **cùng ngày** (lợi thế giờ chốt) mà M2 không có. Vì sao — ba chẩn đoán:
+
+1. **Feature dạng mức** (tỉ số vàng/bạc, lợi suất thực, độ dốc đường cong, CPI, Fed funds, RSI, MACD theo USD,
+   biến động 30 ngày): bỏ 8 feature này, MAE của mọi mô hình giảm (LR 0,905 → 0,844; GB 1,009 → 0,877).
+2. **Quá phức tạp so với ~1.800 mẫu**: cây nông, ít cây → RF 0,895 → 0,831 (≈ B0), GB 1,009 → 0,837.
+3. **Học nhiễu**: 4/6 mô hình **tốt hơn khi học nhãn bị xáo trộn** (RF 0,873 so với 0,895 khi học nhãn thật).
+
+Dữ liệu module-1 không phải nguyên nhân chính: cùng 22 feature đó, cách học online của M2 (chuẩn hoá nhân quả,
+nhãn chia vol20, PassiveAggressive) đạt 0,8458 — tốt hơn mọi mô hình module-2 — nhưng vẫn kém 8 feature core
+(+1,95%, p = 0,012). Cách module-2 tự báo cáo (trung bình fold, không có baseline) cho DA 51–53,5% trông "ổn", trong
+khi "luôn tăng" được 54,27%.
 
 ---
 
@@ -723,5 +761,6 @@ python experiments/driver_timing.py            # vong 30 chan doan: cung ngay vs
 python experiments/rf_online_continual.py      # vong 31: random forest (ARF) cho OL va CL
 python experiments/selective_direction.py      # vong 32: du bao huong co chon loc (log return ngay)
 python experiments/pretrain_2017.py            # vong 33: pretrain 2003-2017, online tu 2018
+python experiments/module2_vs_current.py       # vong 34: model module-2 vs model hien tai (du lieu module-1)
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.
