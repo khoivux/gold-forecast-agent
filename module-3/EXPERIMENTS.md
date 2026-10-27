@@ -236,6 +236,27 @@ So sánh với văn liệu uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-t
 
 ---
 
+## Kiểm toán dữ liệu lần 2: chất lượng, phụ thuộc giữa feature, rò rỉ (27/10)
+
+`experiments/data_audit.py` (không phải thí nghiệm mô hình).
+
+- **Phủ dữ liệu:** 5.971 phiên, 01/2003–10/2026, 248–253 phiên/năm, khoảng trống dài nhất 5 ngày.
+- **Ngoại lai:** 13 phiên có |r| > 5σ, đều là sự kiện thật (2008, 04/2013, 03/2020…). Phiên 30/01/2026 (−11,4%) được
+  GLD xác nhận (−10,8%). Riêng bạc (SI=F) ngày 02/02/2026 −37,6% trong khi vàng −2% — cần kiểm lại (không dùng trong 8 feature core).
+- **Nối hợp đồng GC=F không điều chỉnh (phát hiện mới):** đối chiếu với GLD (giá giao ngay, không roll), chênh lệch
+  lợi suất dồn vào 3 phiên đầu các tháng giao hàng (2, 4, 6, 8, 10, 12). Từ 2022 (lãi suất cao) mỗi lần đổi hợp đồng
+  giá "nhảy" ~+0,5% (carry TB 0,78%), cộng lại +2,7% đến +5,6%/năm, bù bằng phần trôi âm giữa các lần roll. Tức là
+  ~6 phiên/năm có lợi suất không ai kiếm được. Cách sửa: chuỗi liên tục điều chỉnh (cần giá từng hợp đồng), giá giao
+  ngay (LBMA, có bản quyền) hoặc đánh dấu/loại phiên roll.
+- **Phụ thuộc giữa feature:** 8 feature core — số điều kiện 3,5, VIF lớn nhất 3,1 (mom_5), cặp mạnh nhất
+  mom_5 ~ dist_ma_20 +0,76 → thấp. 22 feature module-1 — VIF tới 11,0 (fed_funds_rate), tips_real_yield ~ fed_funds_rate
+  +0,92 → cao; ảnh hưởng độ ổn định trọng số và phân bổ SHAP, không gây rò rỉ.
+- **Rò rỉ:** 13/13 test pass; |tương quan| giữa mỗi feature core ngày t và lợi suất cần dự báo ≤ 0,025. Lưu ý duy nhất
+  ở dữ liệu module-1: `vix_change_24h` tương quan −0,062 với lợi suất ngày cần dự báo nhưng −0,003 một ngày sau — dấu
+  vết giờ chốt lệch (VIX chốt sau vàng), không phải rò rỉ đúng nghĩa; module-3 lùi các chuỗi này 1 ngày.
+
+---
+
 ## Mọi mô hình, từng mốc chia, trên dữ liệu module-2 (vòng 35)
 
 Mỗi fold của TimeSeriesSplit là một **mốc chia** riêng (train = mọi ngày trước mốc, test = fold đó, 363 phiên). Ngoài 6
@@ -822,5 +843,6 @@ python experiments/selective_direction.py      # vong 32: du bao huong co chon l
 python experiments/pretrain_2017.py            # vong 33: pretrain 2003-2017, online tu 2018
 python experiments/module2_vs_current.py       # vong 34: model module-2 vs model hien tai (du lieu module-1)
 python experiments/module2_folds.py            # vong 35: moi model, tung moc chia, du lieu module-2
+python experiments/data_audit.py               # kiem toan du lieu: phu, dung im, ngoai lai, noi hop dong, VIF, ro ri
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.
