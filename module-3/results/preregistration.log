@@ -675,3 +675,16 @@ SUA DOI VONG 35 TRUOC KHI CHAY (nguoi dung: "thu tat ca model", "dung xoa cai cu
     RF module-2 .7901) va DA M2@k 59.78% vs luon tang 58.13%; cac moc khac thi khong.
 Doc: ket luan vong 34 KHONG phu thuoc moc chia -- module-3 (ke ca tren du lieu module-2) xep tren module-2 o gop va o
   da so moc; khong cau hinh nao thang B0 / luon tang mot cach on dinh qua cac moc. Seed tren it du lieu (M2@k moc 1) co hai.
+
+=== MO PHONG DAU TU THEO MO HINH (khong phai thi nghiem mo hinh) -- ghi luc 2026-11-02 17:23:20 +0700 ===
+Yeu cau nguoi dung: loi nhuan neu dau tu theo mo hinh trong 6 thang gan nhat.
+Mo hinh: M2 chot (log return, pretrain 2003-2008, online), du lieu ban dau. Tin hieu ngay t = dau du bao r(t->t+1).
+Tai san giao dich: GLD (gia dong cua 16:00 ET, sau khi co tin hieu tu gia chot vang 13:30) -> thuc hien duoc; doi chieu
+  them GC=F (gia chot, ly tuong hoa, co loi noi hop dong). Chien luoc: mua-giu; mua/ban khong theo dau; mua/dung ngoai.
+Phi: 0 va 0.02%/lan doi 1 don vi vi the. Cua so: 6 thang cuoi cua du lieu; boi canh: 2009 -> het.
+Bao cao: tong loi nhuan, so voi mua-giu, so lenh, ty le phien thang, sut giam lon nhat. Khong toi uu gi.
+--- KET QUA MO PHONG (ghi 2026-11-02 17:24:13 +0700) ---
+6 thang cuoi (2026-04-14 -> 2026-10-14, 128 phien), GLD, phi 0.02%: mua-giu -14.03% | mua/ban khong theo M2 -22.62% |
+  mua/dung ngoai -17.83%. GC=F tuong tu (-13.62 / -24.38 / -18.65).
+2009 -> het (4470 phien), GLD, phi 0.02%: mua-giu +351.75% | mua/ban khong -74.74% | mua/dung ngoai +21.29% (751 lan doi
+  vi the). => Theo M2 thua mua-giu ro rang, ca 6 thang lan 17 nam; khop voi ket luan M2 khong du bao duoc huong.
