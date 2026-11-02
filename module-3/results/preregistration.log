@@ -688,3 +688,28 @@ Bao cao: tong loi nhuan, so voi mua-giu, so lenh, ty le phien thang, sut giam lo
   mua/dung ngoai -17.83%. GC=F tuong tu (-13.62 / -24.38 / -18.65).
 2009 -> het (4470 phien), GLD, phi 0.02%: mua-giu +351.75% | mua/ban khong -74.74% | mua/dung ngoai +21.29% (751 lan doi
   vi the). => Theo M2 thua mua-giu ro rang, ca 6 thang lan 17 nam; khop voi ket luan M2 khong du bao duoc huong.
+
+=== VONG 36 (DIEU CHINH VON THEO BIEN DONG -- GIA TRI KINH TE CUA MO HINH BIEN DONG) -- ghi luc 2026-11-02 17:28:45 +0700 ===
+Y tuong: khong doan huong; ty trong vang moi ngay ty le nghich voi bien dong du bao (Fleming, Kirby & Ostdiek 2001;
+  Moreira & Muir 2017). Tai san: GLD, gia dong cua 16:00 ET (thuc hien duoc: HG dung gia chot vang 13:30 va GVZ lui 1 ngay).
+Du bao bien dong: HG (HAR+GVZ online, mo hinh chot) -> sigma_hat_t = sd20_t * exp(yhat_t) * sqrt(c_t), c_t = TB mo rong
+  nhan qua cua (sd5 tuong lai / (sd20*exp(yhat)))^2, tre 5 phien. Muc tieu sigma_bar_t = do lech chuan mo rong cua loi suat
+  vang den t (nhan qua).
+CHINH: ty trong w_t = min(1.5, sigma_bar_t / sigma_hat_t) (nham muc bien dong), phan con lai / phan vay tinh lai EFFR.
+PHU: (a) w = min(2, (sigma_bar/sigma_hat)^2) (Moreira-Muir, nghich phuong sai); (b) cung cong thuc CHINH nhung sigma_hat =
+  sd20 qua khu (KHONG mo hinh) -> mo hinh co hon cach tho khong; (c) mua-giu.
+Danh gia 2010-01-01 -> het va 6 thang cuoi. Phi 0.02% / don vi thay doi ty trong. Bao cao: loi nhuan nam, bien dong nam,
+  Sharpe (vuot EFFR), sut giam lon nhat, 10.000 USD thanh, vong quay.
+"Co gia tri kinh te" (CHINH vs mua-giu) chi khi Sharpe cao hon voi p < 0.05 (bootstrap khoi 20 phien, 2000 lan, mot phia)
+  VA sut giam lon nhat nho hon. 6 thang cuoi chi bao cao (qua ngan de kiem dinh).
+
+--- KET QUA VONG 36 (ghi 2026-11-02 17:29:56 +0700) ---
+2010-01-04 -> 2026-10-15 (4219 phien), GLD, phi 0.02%:
+  CHINH (nham bien dong, HG): 8.66%/nam, bien dong 18.1%, Sharpe 0.467, sut giam -56.3%, 10k -> 40,193, ty trong TB 1.21
+  PHU a (nghich phuong sai, HG): 9.53%/nam, Sharpe 0.464, sut giam -65.7%, 10k -> 45,932
+  PHU b (nham bien dong, sd20 khong mo hinh): 8.35%/nam, Sharpe 0.440, sut giam -56.4%
+  Mua-giu: 7.85%/nam, bien dong 16.8%, Sharpe 0.444, sut giam -45.6%, 10k -> 35,419
+  Sharpe CHINH > mua-giu: p = .35; HG > sd20: p = .24.
+=> Theo dang ky: KHONG DAT (Sharpe khong hon co y nghia; sut giam LON hon vi ty trong TB 1.21 > 1).
+6 thang cuoi (2026-04-15 -> 10-15, chi bao cao): CHINH 10k -> 9,052 (sut giam -13.5%) | PHU a 9,332 (-10.0%) |
+  mua-giu 8,671 (-18.2%) -> giam lo khi vang giam manh, nhung 128 phien qua ngan de ket luan.

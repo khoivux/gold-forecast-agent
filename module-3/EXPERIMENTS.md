@@ -236,6 +236,30 @@ So sánh với văn liệu uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-t
 
 ---
 
+## Giá trị kinh tế: mô phỏng đầu tư (vòng 36 và mô phỏng theo M2)
+
+Theo **dấu dự báo của M2** (`experiments/backtest_m2.py`, GLD, phí 0,02%): 2009–2026 mua-giữ 10.000 → 45.175 USD; chỉ mua
+khi báo tăng → 12.129; mua/bán khống theo dấu → 2.526. 6 tháng cuối: −14,0% / −17,8% / −22,6%. Khớp kết luận M2 không
+đoán được hướng.
+
+**Điều chỉnh vốn theo biến động** (vòng 36, `experiments/vol_managed.py`; Fleming, Kirby & Ostdiek 2001; Moreira & Muir
+2017) — không đoán hướng, tỉ trọng vàng = min(1,5; biến động mục tiêu / biến động HG dự báo):
+
+```
+2010 -> 10/2026 (4219 phien)      %/nam   Sharpe   sut giam   10.000 USD   ty trong TB
+Nham bien dong theo HG (CHINH)     8.66    0.467    -56.3%      40,193        1.21
+Nghich phuong sai theo HG          9.53    0.464    -65.7%      45,932        1.45
+Nham bien dong theo sd20           8.35    0.440    -56.4%      38,309        1.23
+Mua va giu                         7.85    0.444    -45.6%      35,419        1.00
+6 thang cuoi: HG 9,052 (sut giam -13.5%) | nghich phuong sai 9,332 (-10.0%) | mua-giu 8,671 (-18.2%)
+```
+
+Theo đăng ký: **không đạt** — Sharpe cao hơn nhưng không có ý nghĩa (p = 0,35), sụt giảm lớn hơn vì tỉ trọng trung bình
+1,21. HG nhỉnh hơn ước lượng thô sd20 (Sharpe 0,467 so với 0,440, p = 0,24). Trong 6 tháng cuối (vàng giảm mạnh) điều chỉnh
+theo biến động giảm lỗ rõ, nhưng 128 phiên quá ngắn để kết luận.
+
+---
+
 ## Kiểm toán dữ liệu lần 2: chất lượng, phụ thuộc giữa feature, rò rỉ (27/10)
 
 `experiments/data_audit.py` (không phải thí nghiệm mô hình).
@@ -848,5 +872,7 @@ python experiments/pretrain_2017.py            # vong 33: pretrain 2003-2017, on
 python experiments/module2_vs_current.py       # vong 34: model module-2 vs model hien tai (du lieu module-1)
 python experiments/module2_folds.py            # vong 35: moi model, tung moc chia, du lieu module-2
 python experiments/data_audit.py               # kiem toan du lieu: phu, dung im, ngoai lai, noi hop dong, VIF, ro ri
+python experiments/backtest_m2.py              # mo phong dau tu theo dau du bao M2
+python experiments/vol_managed.py              # vong 36: dieu chinh von theo bien dong (HG)
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.
