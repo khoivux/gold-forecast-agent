@@ -242,7 +242,11 @@ So sánh với văn liệu uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-t
 
 - **Phủ dữ liệu:** 5.971 phiên, 01/2003–10/2026, 248–253 phiên/năm, khoảng trống dài nhất 5 ngày.
 - **Ngoại lai:** 13 phiên có |r| > 5σ, đều là sự kiện thật (2008, 04/2013, 03/2020…). Phiên 30/01/2026 (−11,4%) được
-  GLD xác nhận (−10,8%). Riêng bạc (SI=F) ngày 02/02/2026 −37,6% trong khi vàng −2% — cần kiểm lại (không dùng trong 8 feature core).
+  GLD xác nhận (−10,8%). Bạc −37,6% (log) hiện ở dòng 02/02/2026 vì cột `silver` lùi 1 ngày; trên dữ liệu thô nó là
+  30/01/2026, cùng phiên vàng −11,4% — khớp, không phải lỗi.
+- **Trường thừa:** `breakeven` = `nominal_10y` − `real_yield` đúng tuyệt đối (T10YIE được FRED định nghĩa như vậy);
+  `gpr_threat`, `gpr_act` tương quan 0,89 / 0,81 với `gpr`. GPR = 0 ở phiên 10/02/2025 (nguồn ghi 0 ngày
+  09/02/2025, nhiều khả năng là thiếu dữ liệu tại nguồn).
 - **Nối hợp đồng GC=F không điều chỉnh (phát hiện mới):** đối chiếu với GLD (giá giao ngay, không roll), chênh lệch
   lợi suất dồn vào 3 phiên đầu các tháng giao hàng (2, 4, 6, 8, 10, 12). Từ 2022 (lãi suất cao) mỗi lần đổi hợp đồng
   giá "nhảy" ~+0,5% (carry TB 0,78%), cộng lại +2,7% đến +5,6%/năm, bù bằng phần trôi âm giữa các lần roll. Tức là
