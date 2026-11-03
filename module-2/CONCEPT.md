@@ -378,4 +378,5 @@ M3 (nếu có) ─────────────────────�
 | 2026-10-23 | M3 | Thêm `docs/Report - KhanhDQ/chungminh-con-so-hop-ly.txt`: văn liệu uy tín đối chiếu từng con số của module-3 (R²oos log return, đúng hướng ngày, ngày tự tin cao, yếu tố hấp thụ trong ngày, R² và hướng biến động) |
 | 2026-10-26 | M3 | Vòng 34: `module-3/experiments/module2_vs_current.py` — dựng lại bộ đặc trưng module-1 và chạy 6 mô hình module-2 với đúng tham số; cả 6 kém trung bình lịch sử và kém M2 của module-3 (2,3–21,7% MAE). Chẩn đoán: feature dạng mức, quá phức tạp, học nhiễu |
 | 2026-10-26 | M3 | Vòng 35: `module-3/experiments/module2_folds.py` — mọi cấu hình module-3 chạy trên 22 feature module-1 (bộ tạo feature đọc cột có sẵn) và 6 mô hình module-2, đánh giá theo từng mốc chia của TimeSeriesSplit |
+| 2026-11-03 | M3 | Thêm `module-3/feature.md`: chốt 8 feature của mô hình log return (công thức, nguồn, độ trễ, luồng sinh, thống kê, VIF, ablation, giới hạn) |
 | | | *(Thêm dòng mới khi có thay đổi)* |

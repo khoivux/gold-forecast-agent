@@ -5,6 +5,8 @@ Phần Member 3 của đề tài: learner online, phát hiện drift, và so sá
 Đặc tả gốc: [`docs/Report - KhanhDQ/README.md`](../docs/Report%20-%20KhanhDQ/README.md) (bản chốt 2026-10-16).
 Mọi quyết định trong tài liệu đó đã được chốt; code ở đây bám theo nó, và các hằng số nằm trong [`config/online_config.yaml`](config/online_config.yaml) chứ không hardcode.
 
+8 feature chốt của mô hình log return (công thức, nguồn, độ trễ, cách sinh, thống kê, ablation): [`feature.md`](feature.md).
+
 ---
 
 ## Chạy
