@@ -236,11 +236,40 @@ So sánh với văn liệu uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-t
 
 ---
 
+## Ablation 8 feature core theo MAE / MSE / RMSE / DA (vòng 37)
+
+`experiments/ablation_core.py`. Mô hình M2 chốt, log return 1 ngày, 2009–10/2026 (4.471 phiên), dữ liệu đã sửa.
+Đầy đủ: MAE 0,7741%, MSE 1,2319 %², RMSE 1,1099%, DA 52,00% ("luôn tăng" 52,74%).
+
+```
+BO tung feature   MAE %   MSE %^2  RMSE %   DA %   doi MAE   p      (doi > 0 = bo di thi TE hon = feature co ich)
+ret_lag_1         .7754   1.2331   1.1105   51.69  +0.17%   .034   (Holm .27)
+vol_20            .7750   1.2341   1.1109   52.00  +0.12%   .14
+dxy_ret_5         .7747   1.2325   1.1102   52.49  +0.08%   .28
+mom_5             .7743   1.2318   1.1099   52.00  +0.02%   .50
+real_yield_diff_5 .7741   1.2322   1.1100   52.52   0.00%   .97
+ret_lag_2         .7740   1.2315   1.1097   52.02  -0.01%   .80
+vol_ratio_5_20    .7738   1.2320   1.1099   52.54  -0.04%   .44
+dist_ma_20        .7737   1.2308   1.1094   52.18  -0.04%   .067
+THEM tung ung vien (13): MAE doi -0.01% .. +0.07%, MSE -0.02% .. +0.12%, DA -0.13 .. +0.60 diem; moi Holm = 1.0
+```
+
+Mọi feature, bỏ hay thêm, chỉ xê dịch kết quả ở mức nhiễu (≤ 0,17% MAE, ≤ 0,6 điểm DA); không gì có ý nghĩa sau Holm.
+
+**Sự cố môi trường (phát hiện khi chạy vòng này):** ngày 29/10 một lần cài đặt khác hạ scikit-learn 1.9.0 → 1.5.2.
+CapyMOA truyền bước tối đa của PassiveAggressive qua `eta0` (cách của scikit-learn ≥ 1.8); bản 1.5.2 cố định C = 1,0 →
+bước lớn gấp 1.000 lần, M2 phân kỳ (MAE 1,84%) mà không báo lỗi. Đã sửa tương thích trong `learners/online.py` và thêm
+`tests/test_learners.py`; dự báo M2 trùng bản cũ tới 10⁻¹⁶. Chỉ mô phỏng theo M2 bị ảnh hưởng (đã chạy lại); các vòng
+trước 29/10 chạy trên 1.9.0, vòng 36 không dùng PassiveAggressive (chạy lại: trùng khớp).
+
+---
+
 ## Giá trị kinh tế: mô phỏng đầu tư (vòng 36 và mô phỏng theo M2)
 
-Theo **dấu dự báo của M2** (`experiments/backtest_m2.py`, GLD, phí 0,02%): 2009–2026 mua-giữ 10.000 → 45.175 USD; chỉ mua
-khi báo tăng → 12.129; mua/bán khống theo dấu → 2.526. 6 tháng cuối: −14,0% / −17,8% / −22,6%. Khớp kết luận M2 không
-đoán được hướng.
+Theo **dấu dự báo của M2** (`experiments/backtest_m2.py`, GLD, phí 0,02%; M2 báo "tăng" 88% số phiên): 2009–2026 mua-giữ
+10.000 → 45.175 USD; chỉ mua khi báo tăng → 29.458; mua/bán khống theo dấu → 17.917. 6 tháng cuối: −14,0% / −15,6% / −17,7%.
+Khớp kết luận M2 không đoán được hướng. *(Bản đầu của mô phỏng này — 12.129 / 2.526 — chạy trên môi trường lỗi
+scikit-learn 1.5.2, xem vòng 37; đã chạy lại.)*
 
 **Điều chỉnh vốn theo biến động** (vòng 36, `experiments/vol_managed.py`; Fleming, Kirby & Ostdiek 2001; Moreira & Muir
 2017) — không đoán hướng, tỉ trọng vàng = min(1,5; biến động mục tiêu / biến động HG dự báo):
@@ -874,5 +903,6 @@ python experiments/module2_folds.py            # vong 35: moi model, tung moc ch
 python experiments/data_audit.py               # kiem toan du lieu: phu, dung im, ngoai lai, noi hop dong, VIF, ro ri
 python experiments/backtest_m2.py              # mo phong dau tu theo dau du bao M2
 python experiments/vol_managed.py              # vong 36: dieu chinh von theo bien dong (HG)
+python experiments/ablation_core.py            # vong 37: ablation 8 feature core (MAE/MSE/RMSE/DA)
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.

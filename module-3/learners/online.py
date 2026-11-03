@@ -38,6 +38,10 @@ from capymoa.stream import NumpyStream
 
 from .base import BaseLearner
 
+import sklearn
+
+_SKLEARN_VERSION = tuple(int(p) for p in sklearn.__version__.split(".")[:2])
+
 
 def build_schema(feature_names: list[str]):
     """A CapyMOA regression schema for the given feature columns."""
@@ -229,6 +233,19 @@ def make_learner(kind: str, schema, config: dict, name: str | None = None) -> Ba
         )
         if epsilon is not None and hasattr(model, "sklearner"):
             model.sklearner.epsilon = float(epsilon)
+        # CapyMOA builds an SGDRegressor with the step cap in eta0, which is where
+        # scikit-learn >= 1.8 reads it for the PA learning rates. Older versions'
+        # SGDRegressor.partial_fit hard-codes C = 1.0 instead - a cap 1000x the
+        # configured 0.001, under which M2 diverges (found 2026-11-03 after
+        # scikit-learn was downgraded to 1.5.2). There, the same PA-I learner is
+        # scikit-learn's own PassiveAggressiveRegressor with C = the cap.
+        if hasattr(model, "sklearner") and _SKLEARN_VERSION < (1, 8):
+            from sklearn.linear_model import PassiveAggressiveRegressor as _SKPassiveAggressive
+            old = model.sklearner
+            model.sklearner = _SKPassiveAggressive(
+                C=float(old.eta0), epsilon=float(old.epsilon), loss="epsilon_insensitive",
+                fit_intercept=old.fit_intercept, shuffle=False, average=old.average,
+                random_state=old.random_state)
         return PolyakLinearLearner(name, model, schema, polyak)
 
     if kind == "sgd":

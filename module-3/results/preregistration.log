@@ -713,3 +713,33 @@ Danh gia 2010-01-01 -> het va 6 thang cuoi. Phi 0.02% / don vi thay doi ty trong
 => Theo dang ky: KHONG DAT (Sharpe khong hon co y nghia; sut giam LON hon vi ty trong TB 1.21 > 1).
 6 thang cuoi (2026-04-15 -> 10-15, chi bao cao): CHINH 10k -> 9,052 (sut giam -13.5%) | PHU a 9,332 (-10.0%) |
   mua-giu 8,671 (-18.2%) -> giam lo khi vang giam manh, nhung 128 phien qua ngan de ket luan.
+
+=== VONG 37 (ABLATION 8 FEATURE CORE THEO MAE / MSE / RMSE / DA -- CHAN DOAN) -- ghi luc 2026-11-03 14:48:02 +0700 ===
+Yeu cau nguoi dung: bo RelMAE; ablation tren DA, MAE, MSE, RMSE. Mo hinh: M2 (PassiveAggressive, tham so goc, pretrain
+  2003-2008, online), nhan log return 1 ngay, du lieu da sua + 4 cot nguon moi (nhu vong 30), danh gia 2009 -> het.
+BO: 8 lan, moi lan bo 1 feature khoi core. THEM: 13 lan, moi lan them 1 ung vien vao core: vix_diff_5, gpr_ratio_30,
+  breakeven_diff_5, nominal_2y_diff_5, sp500_ret_5, mom_20, gldf_level, cftcn_level, epu_log_ratio_30, effr_diff_20,
+  vix_level, yield_curve_slope, cpi_ret_252.
+Bao cao moi bien the: MAE %, MSE %^2, RMSE %, DA % tuyet doi + chenh lech so voi core day du; DM HAC lag 5 (MAE, MSE),
+  kiem dinh dau hai phia tren ngay bat dong (DA); Holm trong tung ho (bo 8 / them 13) cho tung thuoc do.
+Chan doan: KHONG doi bo feature chot tu bang nay tren cung du lieu.
+GHI CHU VONG 37 (2026-11-03 14:55:02 +0700): LAN CHAY DAU KHONG HOP LE. Ngay 2026-10-29 mot lan cai dat khac ha
+  scikit-learn 1.9.0 -> 1.5.2 (cung numpy, pandas). CapyMOA truyen buoc toi da cua PassiveAggressive qua eta0 (cach cua
+  sklearn >= 1.8); sklearn 1.5.2 doc C (co dinh 1.0) -> buoc lon gap 1000, M2 phan ky (MAE 1.84%). Sua tuong thich trong
+  learners/online.py (sklearn < 1.8: dung PassiveAggressiveRegressor voi C = buoc toi da) + tests/test_learners.py.
+  Kiem tra: du bao M2 trung du bao cu den 1e-16, MAE 0.7737%. Chay lai vong 37 voi thiet ke y nguyen.
+
+--- KET QUA VONG 37 (chay lai sau khi sua, ghi 2026-11-03 14:57:42 +0700) ---
+Core 8 (2009-01-02 -> 2026-10-14, 4471 phien): MAE .7741%, MSE 1.2319 %^2, RMSE 1.1099%, DA 52.00% (luon tang 52.74%).
+BO (doi MAE khi bo; + = feature co ich): ret_lag_1 +0.17% (p=.034, Holm .27) | vol_20 +0.12% | dxy_ret_5 +0.08% |
+  mom_5 +0.02% | real_yield_diff_5 0.00% | ret_lag_2 -0.01% | vol_ratio_5_20 -0.04% | dist_ma_20 -0.04% (p=.067).
+  DA: bo dxy_ret_5 / real_yield_diff_5 / vol_ratio_5_20 lam DA tang ~0.5 diem (p >= .12). Khong gi co y nghia sau Holm.
+THEM: moi ung vien doi MAE trong [-0.01%, +0.07%], MSE trong [-0.02%, +0.12%], DA trong [-0.13, +0.60] diem; Holm = 1.0.
+=> Moi feature (bo hay them) chi xe dich ket qua o muc nhieu; khong co feature nao dang ke. Bo chot giu nguyen.
+
+--- SUA MO PHONG DAU TU THEO M2 (ghi 2026-11-03 14:57:42 +0700) ---
+Ket qua ghi truoc do (10k -> 2,526 ...) chay tren moi truong loi (sklearn 1.5.2, M2 phan ky) -> KHONG HOP LE. Chay lai:
+  M2 du bao tang 88% so phien (2009-2026), 80% (6 thang cuoi). GLD, phi 0.02%:
+  6 thang cuoi: mua-giu -14.03% (8,597) | mua/ban khong -17.65% (8,235) | mua/dung ngoai -15.63% (8,437).
+  2009-2026: mua-giu +351.75% (45,175) | mua/ban khong +79.17% (17,917) | mua/dung ngoai +194.58% (29,458).
+  Ket luan khong doi (theo M2 thua mua-giu) nhung muc thua nho hon nhieu. Vong 36 (HG, khong dung PA) chay lai: trung khop.
