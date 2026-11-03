@@ -743,3 +743,33 @@ Ket qua ghi truoc do (10k -> 2,526 ...) chay tren moi truong loi (sklearn 1.5.2,
   6 thang cuoi: mua-giu -14.03% (8,597) | mua/ban khong -17.65% (8,235) | mua/dung ngoai -15.63% (8,437).
   2009-2026: mua-giu +351.75% (45,175) | mua/ban khong +79.17% (17,917) | mua/dung ngoai +194.58% (29,458).
   Ket luan khong doi (theo M2 thua mua-giu) nhung muc thua nho hon nhieu. Vong 36 (HG, khong dung PA) chay lai: trung khop.
+
+=== VONG 38 (CHON FEATURE TU 21 BANG LOAI NGUOC, THEO MAE / MSE / DA) -- ghi luc 2026-11-03 15:22:53 +0700 ===
+Nguoi dung: 8 feature chot co phai do ablation RelMAE tu 20-30 feature? -> KHONG: 8 la bo gon dinh san theo spec (vong 1),
+  sau do chi so sanh thiet ke (core/full/extended/flat...) bang RelMAE tren cua so pretrain. Yeu cau: lam lai voi DA, MAE,
+  RMSE, MSE.
+Tap ung vien: full_set 21 feature cua spec (chua 8 core). Du lieu da sua (gold_daily.csv). Nhan log return 1 ngay.
+CHON (chi tren cua so pretrain, nhu compare_features.py): PassiveAggressive (tham so return) hoc online tu 2003, cham
+  2005-01-01 -> 2008-12-31 (~1000 phien). Loai nguoc TOAN BO duong di 21 -> 1: moi buoc bo feature lam tieu chi tot nhat.
+  Ba tieu chi rieng: MAE, MSE (RMSE xep hang y het MSE), DA. Bo duoc chon cua moi tieu chi = diem tren duong di co tieu chi
+  tot nhat (hoa -> it feature hon). Moi diem tren duong di bao cao du 4 thuoc do.
+KIEM TRA MOT LAN 2009-01-01 -> het, M2 day du (seed Huber 2003-2008, online, drift): core 8 (hien tai), full 21, chon-MAE,
+  chon-MSE, chon-DA; B0, B1. Bao cao MAE, MSE, RMSE, DA; DM HAC lag 5 (MAE, MSE) va kiem dinh dau (DA) so voi core 8 va B0.
+Doi bo chot chi khi bo duoc chon tot hon core 8 tren 2009-2026 voi DM p < 0.05 (MAE) -- va nguoi dung dong y.
+
+--- KET QUA VONG 38 (ghi 2026-11-03 15:29:17 +0700) ---
+(Lan chay dau dung giua chung: builder khong nhan ra gold_minus_dxy_5 can chuoi dxy khi moi dxy_* da bi bo -> sua
+  DERIVED_SERIES trong features/online_features.py; khong anh huong ket qua cu vi cac bo cu luon co dxy_ret_5.)
+CHON (pretrain, cham 2005-2008, ~1000 phien): core 8 o day MAE .9931%, DA 51.5%.
+  theo MAE: 4 feature (vol_5, dxy_ret_1, real_yield_diff_1, vix_diff_5), MAE .9835%
+  theo MSE: 3 feature (dxy_ret_1, real_yield_diff_1, vix_level), MSE 1.9205
+  theo DA: 15 feature, DA 53.4%
+KIEM TRA 2009 -> het (4471 phien, luon tang 52.74%):
+  core 8   MAE .7741  MSE 1.2319  RMSE 1.1099  DA 52.00
+  full 21  MAE .7788  MSE 1.2395  RMSE 1.1133  DA 51.58  (MAE +0.61% vs core, p=.0036)
+  chon-MAE MAE .7769  MSE 1.2349  RMSE 1.1112  DA 52.70  (MAE +0.36%, p=.019)
+  chon-MSE MAE .7762  MSE 1.2337  RMSE 1.1107  DA 52.92  (MAE +0.28%, p=.075; DA p=.10)
+  chon-DA  MAE .7775  MSE 1.2351  RMSE 1.1113  DA 51.69  (MAE +0.45%, p=.014)
+=> Theo dang ky: KHONG doi bo chot. Bo chon tren 2005-2008 tot hon core o do nhung KEM core tren 2009-2026 (2/3 co y nghia);
+   DA 53.4% luc chon chi con 51.7% luc kiem -> chon feature bang du lieu tren cua so nho la qua khop. Core 8 (dinh san theo
+   ly thuyet) giu vi tri tot nhat ve MAE ngoai mau.

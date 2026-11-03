@@ -179,6 +179,10 @@ class OnlineFeatureBuilder:
         "gpr_threat_minus_act": ("gpr_threat", "gpr_act"),
         "dxy_vol_14": ("dxy",),
         "dxy_momentum_7d": ("dxy",),
+        # round 38: found when backward elimination dropped every dxy_* input
+        # but kept this one, which reads dxy_ret_5 internally
+        "gold_minus_dxy_5": ("dxy",),
+        "gold_minus_sp500_5": ("sp500",),
     }
 
     @staticmethod

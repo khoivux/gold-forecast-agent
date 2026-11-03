@@ -236,6 +236,29 @@ So sánh với văn liệu uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-t
 
 ---
 
+## Chọn feature từ 21 bằng loại ngược, theo MAE / MSE / DA (vòng 38)
+
+8 feature core **không** được chọn bằng ablation: chúng là bộ gọn định sẵn theo spec (vòng 1), `compare_features.py` chỉ
+so cả bộ (8/21/77/trải phẳng) bằng RelMAE. Vòng này chọn đúng chuẩn: loại ngược toàn bộ đường đi 21 → 1 **trên cửa sổ
+pretrain** (PassiveAggressive online, chấm 2005–2008, ~1.000 phiên), mỗi thước đo một đường; rồi kiểm **một lần** trên
+2009–2026 với M2 đầy đủ. `experiments/feature_selection.py`.
+
+```
+Bo duoc chon (tren 2005-2008)                       2009-2026:  MAE %   MSE %^2  RMSE %   DA %   MAE so voi core
+core 8 (dinh san, hien tai)                                     .7741   1.2319   1.1099   52.00   --
+theo MAE: vol_5, dxy_ret_1, real_yield_diff_1, vix_diff_5       .7769   1.2349   1.1112   52.70   +0.36% (p=.019)
+theo MSE: dxy_ret_1, real_yield_diff_1, vix_level               .7762   1.2337   1.1107   52.92   +0.28% (p=.075)
+theo DA: 15 feature (DA 53.4% luc chon)                         .7775   1.2351   1.1113   51.69   +0.45% (p=.014)
+full 21                                                         .7788   1.2395   1.1133   51.58   +0.61% (p=.0036)
+B0 (TB lich su = luon tang)                                     .7748   1.2288   1.1085   52.74
+```
+
+Các bộ được chọn **tốt hơn core trên cửa sổ chọn** (MAE 0,9835 so với 0,9931) nhưng **kém core ngoài mẫu**; DA 53,4% lúc
+chọn chỉ còn 51,7% lúc kiểm. Chọn feature bằng dữ liệu trên cửa sổ nhỏ là quá khớp; bộ 8 định sẵn theo lý thuyết giữ MAE
+ngoài mẫu tốt nhất. Theo đăng ký: không đổi bộ chốt.
+
+---
+
 ## Ablation 8 feature core theo MAE / MSE / RMSE / DA (vòng 37)
 
 `experiments/ablation_core.py`. Mô hình M2 chốt, log return 1 ngày, 2009–10/2026 (4.471 phiên), dữ liệu đã sửa.
@@ -904,5 +927,6 @@ python experiments/data_audit.py               # kiem toan du lieu: phu, dung im
 python experiments/backtest_m2.py              # mo phong dau tu theo dau du bao M2
 python experiments/vol_managed.py              # vong 36: dieu chinh von theo bien dong (HG)
 python experiments/ablation_core.py            # vong 37: ablation 8 feature core (MAE/MSE/RMSE/DA)
+python experiments/feature_selection.py        # vong 38: chon feature tu 21 bang loai nguoc (MAE/MSE/DA)
 ```
 Kết quả: `results/*.csv`, log đầy đủ: `results/*.log`.
