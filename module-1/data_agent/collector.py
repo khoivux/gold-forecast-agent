@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from functools import wraps
 from typing import Callable
 
@@ -11,7 +11,7 @@ import pandas as pd
 import requests
 
 from data_agent import config
-from data_agent.storage import upsert_df
+from data_agent.storage import log_ingest, upsert_df
 
 logger = logging.getLogger(__name__)
 
@@ -98,12 +98,128 @@ def fetch_gpr_daily() -> pd.DataFrame:
     return out
 
 
+# ===================== 3b. CPI vintage (ALFRED) =====================
+@retry()
+def fetch_cpi_vintage(series_id: str = "CPIAUCSL", name: str = "cpi") -> pd.DataFrame:
+    """Bản công bố ĐẦU TIÊN của mỗi quan sát + ngày công bố thật (`realtime_start`) từ ALFRED.
+
+    Thay cho lag cố định 45 ngày: CPI tháng m khả dụng đúng ngày BLS công bố.
+    """
+    if not config.FRED_API_KEY or config.FRED_API_KEY.startswith("your_"):
+        logger.warning("Chưa có FRED_API_KEY – bỏ qua CPI vintage")
+        return pd.DataFrame(columns=["series", "date", "realtime_start", "value"])
+    from fredapi import Fred
+
+    allr = Fred(api_key=config.FRED_API_KEY).get_series_all_releases(series_id)
+    first = allr.dropna(subset=["value"]).sort_values("realtime_start").groupby("date", as_index=False).first()
+    out = pd.DataFrame({
+        "series": name,
+        "date": pd.to_datetime(first["date"]).dt.strftime("%Y-%m-%d"),
+        "realtime_start": pd.to_datetime(first["realtime_start"]).dt.strftime("%Y-%m-%d"),
+        "value": first["value"].astype(float),
+    })
+    logger.info("ALFRED %s: %d bản công bố đầu tiên", series_id, len(out))
+    return out
+
+
+# ===================== 3c. Lịch sự kiện (CPI/NFP từ FRED, FOMC từ Fed) =====================
+_MONTH_NUM = {m: i for i, m in enumerate(
+    ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+_MON = r"[A-Z][a-z]{2,8}"
+
+
+def _month(token: str) -> int:
+    return _MONTH_NUM[token.strip().lower()[:3]]
+
+
+def parse_fomc_dates(html: str, year: int) -> list[str]:
+    """Ngày QUYẾT ĐỊNH (ngày cuối kỳ họp LỊCH) của năm `year` từ trang lịch của Fed.
+
+    - Trang hiện hành (2021+): "<Month D-D> Statement:" ; kỳ họp qua tháng viết "Apr/May 30-1".
+    - Trang lịch sử (<2021): "<Month D-D> Meeting - <year>".
+    Họp bất thường (Conference Call) bị loại có chủ đích: không nằm trong lịch biết trước.
+    """
+    import re
+
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+    start = text.find(f"{year} FOMC Meetings")
+    if start >= 0:
+        nxt = re.search(r"\d{4} FOMC Meetings", text[start + 20:])  # tiêu đề năm kế tiếp
+        text = text[start: start + 20 + nxt.start()] if nxt else text[start:]
+        pattern = rf"({_MON}(?:/{_MON})?)\s+(\d{{1,2}})(?:\s*-\s*(\d{{1,2}}))?\*?\s+Statement:"
+    else:
+        pattern = rf"({_MON})\s+(\d{{1,2}})(?:\s*-\s*(?:({_MON})\s+)?(\d{{1,2}}))?\s+Meeting\s*-\s*{year}"
+    out: set[str] = set()
+    matches = list(re.finditer(pattern, text))
+    if start >= 0:  # kỳ họp tương lai chưa có link "Statement:" -> "Month D-D" đứng trước tháng kế tiếp / dấu * / Note
+        matches += list(re.finditer(
+            rf"({_MON}(?:/{_MON})?)\s+(\d{{1,2}})-(\d{{1,2}})\*?(?=\s+(?:{_MON}\s+\d|\*|Note:|\d{{4}}\s+FOMC)|\s*$)", text))
+    for m in matches:
+        try:
+            if start >= 0:
+                tok, d1, d2 = m.group(1), m.group(2), m.group(3)
+                mon = _month(tok.split("/")[-1])      # "Apr/May 30-1" -> tháng kết thúc = May
+                day = int(d2 or d1)
+            else:
+                tok, d1, tok2, d2 = m.group(1), m.group(2), m.group(3), m.group(4)
+                mon = _month(tok2 or tok)
+                day = int(d2 or d1)
+            out.add(datetime(year, mon, day).strftime("%Y-%m-%d"))
+        except (KeyError, ValueError):
+            continue
+    return sorted(out)
+
+
+@retry()
+def fetch_event_calendar(start_year: int = config.CALENDAR_START_YEAR) -> pd.DataFrame:
+    """Lịch CPI/NFP (FRED `release/dates`, gồm cả lịch tương lai) và FOMC (trang lịch của Fed)."""
+    rows: list[tuple[str, str]] = []
+    if config.FRED_API_KEY and not config.FRED_API_KEY.startswith("your_"):
+        for event, rid in config.CALENDAR_RELEASES.items():
+            r = requests.get("https://api.stlouisfed.org/fred/release/dates", timeout=60, params={
+                "release_id": rid, "api_key": config.FRED_API_KEY, "file_type": "json",
+                "include_release_dates_with_no_data": "true", "realtime_start": f"{start_year}-01-01",
+                "realtime_end": "9999-12-31", "limit": 10000, "sort_order": "asc"})
+            r.raise_for_status()
+            rows += [(d["date"], event) for d in r.json().get("release_dates", [])]
+    this_year = datetime.now(timezone.utc).year
+    current = requests.get(config.FOMC_CALENDAR_URL, timeout=60, headers={"User-Agent": "Mozilla/5.0"})
+    current.raise_for_status()
+    for y in range(start_year, this_year + 2):
+        html = current.text
+        if y < 2021:  # trang hiện hành chỉ chứa 2021+
+            h = requests.get(config.FOMC_HISTORICAL_URL.format(year=y), timeout=60, headers={"User-Agent": "Mozilla/5.0"})
+            if h.status_code != 200:
+                logger.warning("Không tải được lịch FOMC %d (HTTP %s)", y, h.status_code)
+                continue
+            html = h.text
+        rows += [(d, "fomc") for d in parse_fomc_dates(html, y)]
+    df = pd.DataFrame(rows, columns=["date", "event"]).drop_duplicates()
+    logger.info("Event calendar: %s", df["event"].value_counts().to_dict())
+    return df
+
+
 # ===================== 4. Tin tức (GDELT) =====================
 NEWS_TOPICS: dict[str, list[str]] = {
     "gold_market": ["gold futures", "bullion", "gold market"],
     "monetary_policy": ["federal reserve", "interest rates", "treasury yields"],
     "geopolitics": ["sanctions", "missile", "military escalation", "invasion"],
 }
+
+
+def assign_session_date(seendate: pd.Series) -> pd.Series:
+    """Gán bài báo vào phiên giao dịch NY mà nó có thể ảnh hưởng (point-in-time).
+
+    Bài đăng trước giờ chốt phiên (17:00 NY) thuộc phiên cùng ngày; sau giờ chốt thuộc phiên kế tiếp.
+    Cuối tuần được đẩy sang ngày làm việc kế tiếp. `seendate` dạng GDELT `YYYYMMDDTHHMMSSZ` (UTC).
+    """
+    ts = pd.to_datetime(seendate, format="%Y%m%dT%H%M%SZ", utc=True, errors="coerce")
+    local = ts.dt.tz_convert(config.SESSION_TZ)
+    day = local.dt.tz_localize(None).dt.normalize()
+    day = day + pd.to_timedelta((local.dt.hour >= config.SESSION_CLOSE_HOUR).astype(int), unit="D")
+    weekend_shift = day.dt.dayofweek.map({5: 2, 6: 1}).fillna(0)
+    day = day + pd.to_timedelta(weekend_shift, unit="D")
+    return day.dt.strftime("%Y-%m-%d")
 
 
 def fetch_gdelt_news(day: date, max_records: int = 75) -> pd.DataFrame:
@@ -130,27 +246,56 @@ def fetch_gdelt_news(day: date, max_records: int = 75) -> pd.DataFrame:
         return pd.DataFrame(columns=["date", "headline", "topic", "source", "url"])
     df = pd.concat(frames, ignore_index=True)
     df = df.rename(columns={"title": "headline", "domain": "source"})
-    df["date"] = end
+    if "seendate" in df.columns:
+        df["date"] = assign_session_date(df["seendate"])
+        df = df[df["date"].notna() & (df["date"] <= end)]  # không nhận tin thuộc phiên tương lai
+    else:
+        df["date"] = end
     df = df.drop_duplicates(subset=["url"]).drop_duplicates(subset=["headline"])
     return df[["date", "headline", "topic", "source", "url"]]
 
 
 # ===================== Orchestration =====================
 def collect_all(start: str = config.DATA_START_DATE, with_news_days: int = 0) -> dict[str, int]:
-    """Chạy toàn bộ collectors và ghi vào SQLite. Trả về số dòng mỗi bảng."""
+    """Chạy toàn bộ collectors và ghi vào SQLite. Lỗi một nguồn không chặn các nguồn còn lại.
+
+    Trả về số dòng mỗi bảng; nguồn lỗi có số dòng 0 và được liệt kê trong `stats["_errors"]` (list[str])
+    khi gọi qua `collect_all_with_errors`.
+    """
+    stats, _ = collect_all_with_errors(start, with_news_days)
+    return stats
+
+
+def collect_all_with_errors(start: str = config.DATA_START_DATE,
+                            with_news_days: int = 0) -> tuple[dict[str, int], dict[str, str]]:
     stats: dict[str, int] = {}
-    stats["raw_market_quotes"] = upsert_df(fetch_market_quotes(start), "raw_market_quotes")
-    stats["raw_macro"] = upsert_df(fetch_fred_series(start), "raw_macro")
-    try:
-        stats["raw_gpr"] = upsert_df(fetch_gpr_daily(), "raw_gpr")
-    except Exception as e:  # noqa: BLE001
-        logger.error("GPR thất bại: %s", e)
-        stats["raw_gpr"] = 0
+    errors: dict[str, str] = {}
+
+    def run(table: str, fn: Callable[[], int]) -> None:
+        try:
+            stats[table] = fn()
+            log_ingest(table, table, stats[table], True)
+        except Exception as e:  # noqa: BLE001
+            logger.error("Nguồn %s thất bại: %s", table, e)
+            stats[table] = 0
+            errors[table] = repr(e)
+            log_ingest(table, table, 0, False, repr(e))
+
+    run("raw_market_quotes", lambda: upsert_df(fetch_market_quotes(start), "raw_market_quotes"))
+    run("raw_macro", lambda: upsert_df(fetch_fred_series(start), "raw_macro"))
+    run("raw_gpr", lambda: upsert_df(fetch_gpr_daily(), "raw_gpr"))
+    run("raw_macro_vintage", lambda: upsert_df(fetch_cpi_vintage(), "raw_macro_vintage"))
+    run("event_calendar", lambda: upsert_df(fetch_event_calendar(), "event_calendar"))
     if with_news_days > 0:
         from features.evidence_store import save_news_evidence
-        total = 0
-        today = datetime.utcnow().date()
-        for i in range(with_news_days):
-            total += save_news_evidence(fetch_gdelt_news(today - timedelta(days=i)))
-        stats["news_evidence"] = total
-    return stats
+
+        def news() -> int:
+            total = 0
+            today = datetime.now(timezone.utc).date()
+            for i in range(with_news_days):
+                total += save_news_evidence(fetch_gdelt_news(today - timedelta(days=i)))
+            return total
+        run("news_evidence", news)
+    if errors:
+        logger.warning("Các nguồn lỗi: %s", errors)
+    return stats, errors

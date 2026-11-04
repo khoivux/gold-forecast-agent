@@ -8,16 +8,15 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from data_agent import config
-from data_agent.collector import fetch_fred_series, fetch_gdelt_news, fetch_gpr_daily, fetch_market_quotes
+from data_agent.collector import collect_all_with_errors, fetch_gdelt_news
 from data_agent.labels import process_matured_predictions
-from data_agent.quality import check_panel
-from data_agent.storage import upsert_df
+from data_agent.quality import QualityGateError, check_panel
 from features.builder import rebuild_feature_store
 from features.evidence_store import save_news_evidence
 
@@ -28,21 +27,24 @@ logger = logging.getLogger("scheduler")
 
 async def session_eod_pipeline() -> None:
     logger.info("🔔 Pipeline cuối phiên New York bắt đầu")
-    start = (datetime.utcnow() - timedelta(days=10)).strftime("%Y-%m-%d")  # cửa sổ chồng lấn an toàn
+    now = datetime.now(timezone.utc)
+    start = (now - timedelta(days=10)).strftime("%Y-%m-%d")  # cửa sổ chồng lấn an toàn
     try:
-        upsert_df(fetch_market_quotes(start), "raw_market_quotes")
-        upsert_df(fetch_fred_series(start), "raw_macro")
+        _, errors = collect_all_with_errors(start)
+        if errors:
+            logger.warning("Một số nguồn lỗi, dùng dữ liệu cũ (Quality Gate sẽ quyết định): %s", errors)
         try:
-            upsert_df(fetch_gpr_daily(), "raw_gpr")
+            save_news_evidence(fetch_gdelt_news(now.date()))
         except Exception as e:  # noqa: BLE001
-            logger.warning("GPR lỗi, dùng dữ liệu cũ: %s", e)
-        save_news_evidence(fetch_gdelt_news(datetime.utcnow().date()))
+            logger.warning("Tin tức lỗi, bỏ qua: %s", e)
 
-        feats = rebuild_feature_store()
+        feats = rebuild_feature_store()  # raise QualityGateError => giữ Feature Store cũ
         rep = check_panel(feats)
         logger.info("Quality gate: %s %s", "PASS" if rep.passed else "FAIL", rep.issues)
         await process_matured_predictions(float(feats["gold_close"].iloc[-1]))
         logger.info("✅ Pipeline hoàn tất – mốc mới nhất %s", feats.index[-1].date())
+    except QualityGateError as e:
+        logger.error("⛔ Quality Gate chặn publish, Feature Store giữ bản cũ: %s", e)
     except Exception:
         logger.exception("❌ Pipeline lỗi")
 
