@@ -116,7 +116,10 @@ def build_learners(config, frame, feature_names, args, target_fn, scale_target, 
 
     calibrate = config.get("tasks", {}).get(args.task, {}).get("calibrate", False)
     if calibrate:
-        alpha = config["metrics"]["fading_alpha"]
+        # The calibration's own fading factor, tuned in round 19, separate from
+        # the reporting metric's fading_alpha so tuning one never moves the other.
+        alpha = config.get("tasks", {}).get(args.task, {}).get(
+            "calibration_alpha", config["metrics"]["fading_alpha"])
         for key in ("M1a", "M1b", "M2"):
             learners[key] = ShrinkageCalibrator(learners[key], alpha=alpha, name=key)
         print("  shrinkage calibration on for M1a/M1b/M2")
@@ -237,7 +240,7 @@ def leakage_check(table: pd.DataFrame, config: dict, task: str) -> list[str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--features", choices=["core", "full", "vol"], default="core")
+    parser.add_argument("--features", choices=["core", "full", "vol", "vol_gvz"], default="core")
     parser.add_argument("--learner", default=None,
                         help="passive_aggressive | sgd | fimtdd | arf_reg")
     parser.add_argument("--task", choices=["return", "return_h5", "volatility"],
@@ -257,6 +260,9 @@ def main() -> None:
             config["learner"] = dict(config["learner"])
             config["learner"]["params"] = dict(config["learner"]["params"])
             config["learner"]["params"][args.learner] = dict(task_cfg["params"])
+        if "polyak" in task_cfg:
+            config["learner"] = dict(config["learner"])
+            config["learner"]["polyak"] = float(task_cfg["polyak"])
 
     args.learner = args.learner or config["learner"]["default"]
     horizon = args.horizon or task_cfg.get("horizon") or config["target"]["horizon"]
@@ -271,9 +277,9 @@ def main() -> None:
                   "label is not observable sooner")
             horizon = aux_window
 
-    if args.features == "vol":
-        from features.online_features import VOLATILITY_FEATURES
-        feature_names = config["features"]["full_set"] + list(VOLATILITY_FEATURES)
+    if args.features in ("vol", "vol_gvz"):
+        from features.online_features import feature_names_for
+        feature_names = feature_names_for(args.features, config)
     else:
         feature_names = config["features"][f"{args.features}_set"]
     eval_start = pd.Timestamp(config["split"]["eval_start"])
@@ -321,7 +327,10 @@ def main() -> None:
     if args.task == "volatility":
         # The auxiliary target is a log volatility ratio, not a price move:
         # a direction on it is meaningless and a dollar error is nonsense.
-        table1 = table1.drop(columns=["direction_pct", "mae_usd"], errors="ignore")
+        # mae_bps too: it exponentiates the target as a log-return, and on a log
+        # volatility ratio a bad forecast (B2) blows it up to billions.
+        table1 = table1.drop(columns=["direction_pct", "mae_usd", "mae_bps"],
+                             errors="ignore")
 
     baseline_errors = result.errors("B1")
     bootstrap_cfg = config["metrics"]["bootstrap"]
@@ -348,8 +357,56 @@ def main() -> None:
         name: fading.fading_error(result.errors(name), alpha)
         for name in result.config_names
     }
-    table3 = drift_response.response_table(
-        fading_curves, config["regimes"], config["metrics"]["drift_response"]
+    # Group C at three anchor sets. The pre-registered regime boundaries are
+    # kept because they are what was registered, but on their own they measure
+    # nothing: see drift_response's module docstring.
+    settings = config["metrics"]["drift_response"]
+    # Group C runs on its own, shorter-memory curve. At the reporting alpha of
+    # 0.995 the curve cannot move within the ten-session recovery hold, so every
+    # configuration scored exactly 0 at every anchor; measuring a ten-session
+    # response with a two-hundred-session estimator is the bug, not the anchors.
+    response_curves = {
+        name: fading.fading_error(result.errors(name), settings["response_alpha"])
+        for name in result.config_names
+    }
+    table3 = drift_response.response_table(response_curves, config["regimes"], settings)
+
+    # Anchors taken from the BASELINE's error curve, so every configuration is
+    # judged on the same hard moments and none of them chose its own. The
+    # threshold must exceed recovery_threshold or recovery is satisfied at k=0
+    # by construction.
+    jumps = drift_response.empirical_jump_dates(
+        response_curves["B1"],
+        threshold=settings["jump_threshold"],
+        min_gap=settings["jump_min_gap"],
+    )
+    table3_empirical = drift_response.response_table(response_curves, jumps, settings)
+
+    # And each configuration against what its own detector flagged.
+    detected = {}
+    if not result.drift_events.empty:
+        confirmed = result.drift_events[result.drift_events["level"] == "drift"]
+        for name in result.config_names:
+            dates = pd.to_datetime(
+                confirmed.loc[confirmed["config"] == name, "timestamp"]
+            ).tolist()
+            if dates:
+                detected[name] = dates
+    table3_detected = (
+        drift_response.response_table(
+            response_curves, jumps, settings, anchors_by_config=detected
+        ) if detected else pd.DataFrame()
+    )
+
+    # Family-wise error control over the whole set of configurations at once;
+    # the pairwise p-values in table5 do not provide it.
+    table6 = inference.romano_wolf_stepdown(
+        predictions,
+        [c for c in result.config_names if c != "B1"],
+        baseline="B1",
+        block_length=bootstrap_cfg["block_length"],
+        n_resamples=bootstrap_cfg["n_resamples"],
+        seed=config["output"]["random_seed"],
     )
 
     # ------------------------------------------------------------- diagnostics
@@ -371,12 +428,35 @@ def main() -> None:
     print(table1.round(4).to_string())
     print("\nTABLE 2 - cost")
     print(table2.round(3).to_string())
-    print("\nTABLE 3 - drift response (mean over 7 transitions)")
-    print(table3[["mean_recovery", "mean_degradation", "n_not_recovered"]].round(2).to_string())
+    cols = ["median_recovery", "mean_degradation", "n_anchors", "n_not_recovered"]
+    print("\nTABLE 3a - drift response at the 7 PRE-REGISTERED regime boundaries")
+    print(table3[cols].round(2).to_string())
+    print(f"\nTABLE 3b - at {len(jumps)} EMPIRICAL error jumps (from B1's curve, "
+          f"alpha={settings['response_alpha']})")
+    print(table3_empirical[cols].round(2).to_string())
+    if not table3_detected.empty:
+        print("\nTABLE 3c - each config at its OWN confirmed drifts")
+        print(table3_detected[cols].round(2).to_string())
     print("\nTABLE 4 - by regime")
     print(table4.round(4).to_string())
     print("\nTABLE 5 - pairwise tests")
     print(table5.round(4).to_string() if not table5.empty else "  (none)")
+    print("\nTABLE 6 - Romano-Wolf stepdown (p_fwer is the one to read)")
+    print(table6.round(4).to_string() if not table6.empty else "  (none)")
+
+    if args.task == "volatility":
+        # An R^2 on this target is unreadable without its ceiling: the label
+        # estimates five sessions' volatility from five returns, so half of its
+        # variance is sampling noise that nothing can predict.
+        ceiling = accuracy.proxy_noise_ceiling(predictions["y_true"], proxy_df=horizon - 1)
+        best = table1["r2_oos"].max()
+        print("\nDIAGNOSTIC - how much signal is even there")
+        print(f"  Var(target)            {ceiling['var_target']:.4f}")
+        print(f"  Var(proxy noise)       {ceiling['var_proxy_noise']:.4f}  "
+              f"(df={ceiling['proxy_df']:.0f})")
+        print(f"  ceiling R^2            {100 * ceiling['ceiling_r2']:.1f}%")
+        print(f"  best R^2_oos achieved  {100 * best:.1f}%  "
+              f"= {100 * best / ceiling['ceiling_r2']:.0f}% of what exists")
     print("\nDIAGNOSTIC - sessions to competence (RelMAE first below 1.0)")
     for name, value in competence.items():
         print(f"  {name}: {value if value is not None else 'never'}")
@@ -428,8 +508,12 @@ def main() -> None:
 
     for name, table in [
         ("table1_main", table1), ("table2_cost", table2),
-        ("table3_drift", table3), ("table4_regime", table4),
-        ("table5_pairwise", table5), ("ageing_b2", ageing),
+        ("table3_drift", table3),
+        ("table3b_drift_empirical", table3_empirical),
+        ("table3c_drift_detected", table3_detected),
+        ("table4_regime", table4),
+        ("table5_pairwise", table5), ("table6_romano_wolf", table6),
+        ("ageing_b2", ageing),
     ]:
         if not table.empty:
             table.to_csv(out_dir / f"{name}.csv")

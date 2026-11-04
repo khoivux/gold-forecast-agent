@@ -1,0 +1,438 @@
+VĂN LIỆU CHỨNG MINH CÁC CON SỐ CỦA ĐỒ ÁN LÀ HỢP LÝ
+Module 3 — Online Continual Learning cho dự báo giá vàng (KhanhDQ)
+Cập nhật: 23/10/2026
+
+Ký hiệu: [ĐĐ] = đã đọc bản đầy đủ; [TT] = chỉ đọc tóm tắt (không dùng số).
+Các bài đánh dấu (*) đã có trong sosanh-voi-paper-uy-tin.txt hoặc
+danhgia-ML-DL-vang-tai-lieu.txt; ở đây chỉ nhắc lại phần liên quan.
+
+
+0. TÓM TẮT
+===============================================================================
+Cả năm con số của em đều nằm đúng vùng mà các bài uy tín tìm thấy khi đánh giá
+ngoài mẫu nghiêm túc; con số cao hơn nhiều mới là dấu hiệu lỗi.
+
+1. Log return ngày ≈ không dự báo được: vàng theo ngày là một trong các thị
+   trường hàng hoá hiệu quả nhất (Kristoufek & Vosvrda 2014; Ntim et al. 2015).
+   Ngay cả theo THÁNG, R²oos 0,1–0,5% đã được coi là thành công (Welch & Goyal
+   2008; Neely et al. 2014; Gu, Kelly & Xiu 2020: 0,40%).
+2. Đúng hướng mọi ngày 52–53%: Christoffersen & Diebold (2006, Management
+   Science) chứng minh với tài sản có xu hướng tăng, dự báo tốt nhất thường là
+   "luôn tăng", nên tỉ lệ đúng hướng khó vượt mốc đó. Cùng dữ liệu GC=F,
+   Aldemir et al. (2026): "luôn tăng" 55,94% > RF 53,09% > BiLSTM 49,76%. LSTM
+   trên S&P 500 theo ngày: 51,4–54,3% so với mốc 50% (Fischer & Krauss 2018).
+3. Ngày tự tin cao đúng hơn (60,3% ở ~14% số ngày): cùng chiều với Fischer &
+   Krauss (2018), Krauss et al. (2017) và Chalkidis & Savani (2021, có vàng
+   tương lai: 51–54% -> 52–57% khi chọn lọc).
+4. Yếu tố kinh tế giải thích cùng ngày, không dự báo ngày sau: giá vàng hấp
+   thụ tin vĩ mô trong vài phút đến một giờ (Elder, Miao & Ramchander 2012,
+   JBF); Welch & Goyal: R² trong mẫu 13,81% -> ngoài mẫu −139%.
+5. Biến động: R² ≈ 15% với nhãn là log tỉ số biến động tính từ lợi suất ngày
+   khớp khoảng 0,11–0,19 của bài HAR + chỉ số biến động kỳ vọng dùng dữ liệu 5
+   phút (Haugom et al. 2014, JBF); proxy theo ngày đặt trần cho R² (Andersen &
+   Bollerslev 1998). Đúng hướng thay đổi biến động 65% nằm trong khoảng 60–69%
+   của văn liệu (Degiannakis & Filis 2017; Xie & Clements 2024).
+
+Hai điều phải nói thật khi trình bày:
+  - Các bài cổ phiếu (Fischer & Krauss, Krauss et al., Jiang et al.) đo theo
+    mặt cắt (vượt trung vị cả rổ, mốc 50%), còn em đo một tài sản theo thời
+    gian (mốc "luôn tăng") — ghi rõ khi so.
+  - Theo Patton (2011), MAE trên log không phải thước đo bền cho biến động; em
+    đã bổ sung MSE (0,712 lần baseline) và QLIKE (0,831 lần) vào bảng chốt.
+
+
+1. CÁC CON SỐ CỦA EM CẦN CHỨNG MINH
+===============================================================================
+Vàng tương lai COMEX (GC=F), theo ngày, đánh giá ngoài mẫu, học online.
+
+  (1) Log return 1 ngày: không thắng trung bình lịch sử.
+      MAE = 0,998 lần dự báo "lợi suất = 0"; R²oos so với trung bình lịch sử
+      −0,1% đến −0,25%; Diebold–Mariano không có ý nghĩa.
+  (2) Đúng hướng mọi ngày: 52,0–53,4%; "luôn tăng" 52,75% (2003–2026),
+      53,76% (2018–2026). Không mô hình nào hơn "luôn tăng".
+  (3) Chỉ tính ngày mô hình tự tin cao (~14% số ngày): 60,3% trên vàng
+      2018–2026 (p = 0,013), không lặp lại trên 10 hàng hoá khác (trừ bạc).
+  (4) Yếu tố kinh tế (USD, lợi suất thực, VIX, rủi ro địa chính trị, dòng
+      ETF GLD, vị thế CFTC, EPU, Fed funds): giải thích vàng CÙNG ngày
+      (R² 16%), ngày hôm sau gần như không (R² 0,2%).
+  (5) Biến động 5 ngày (tính từ lợi suất ngày): sai số 0,898 lần "biến động
+      giữ nguyên", 0,926 lần trung bình lịch sử, R² ≈ 15%; đoán đúng biến
+      động tăng/giảm 65% so với 60,4% của "luôn đoán giảm".
+
+
+2. LỢI SUẤT VÀNG THEO NGÀY GẦN NHƯ KHÔNG DỰ BÁO ĐƯỢC — con số (1)
+===============================================================================
+(*) Ntim, English, Nwachukwu & Wang (2015), On the efficiency of the global
+    gold markets, International Review of Financial Analysis 41, 218–236. [ĐĐ]
+  - Vàng THEO NGÀY, 28 thị trường; Mỹ 1978–2014. Với vàng USD và GBP, các
+    kiểm định variance ratio không bác bỏ được random walk ở mức 5% (Bảng 4);
+    khả năng dự báo giảm dần theo thời gian ở thị trường phát triển.
+
+(*) Kristoufek & Vosvrda (2014), Commodity futures and market efficiency,
+    Energy Economics 42, 50–57. [ĐĐ, arXiv 1309.1492]
+  - Vàng tương lai COMEX THEO NGÀY 2000–2013 cùng 24 hàng hoá: chỉ số kém
+    hiệu quả của vàng 0,2277, xếp 23/25 — thuộc nhóm hiệu quả NHẤT (Bảng 2).
+
+(*) Aldemir, Korkmaz & Akın (2026), Mathematics 14(20), 3708 (MDPI). [ĐĐ]
+  - CÙNG dữ liệu với em (GC=F theo ngày), test 10/2023–04/2026: R² trên lợi
+    suất của mọi mô hình (Ridge, SVR, RF, GARCH, BiLSTM, ARIMA) ≤ 0;
+    Diebold–Mariano so với naive: RF p = 0,857, BiLSTM p = 0,821.
+
+(*) Hassani, Silva, Gupta & Segnon (2015), Applied Economics 47(39),
+    4141–4152. [ĐĐ]
+  - Vàng theo tháng 1972–2013, 17 phương pháp: ở kỳ hạn 1 tháng random walk có
+    RMSE thấp nhất (Bảng 3).
+
+(*) Dichtl (2020), Journal of Commodity Markets 19, 100106. [ĐĐ]
+  - Vàng theo tháng, test 1991–2014: 10/11 biến cơ bản có R²oos âm; cả 8 quy
+    tắc trung bình trượt/momentum âm (−0,35% đến −0,99%) (Exhibit 4).
+
+(*) Welch & Goyal (2008), Review of Financial Studies 21(4), 1455–1508. [ĐĐ]
+(*) Campbell & Thompson (2008), Review of Financial Studies 21(4). [ĐĐ]
+  - Chuẩn so sánh với trung bình lịch sử; R²oos của hầu hết biến dự báo lợi
+    suất cổ phiếu âm; R²oos nhỏ (dưới 1%/tháng) đã được coi là có giá trị.
+
+Welch & Goyal (2008) — số cụ thể [ĐĐ, bản xuất bản]:
+  - Tóm tắt: các mô hình dự báo phần bù cổ phiếu "predicted poorly both
+    in-sample (IS) and out-of-sample (OOS) for 30 years now".
+  - Bảng 3 (theo tháng, 12/1927–12/2004): chỉ 2 biến có R²oos dương (eqis
+    0,14%, tms 0,22%); mọi biến còn lại âm.
+  - Bảng 1 (theo năm): hồi quy gộp mọi biến có R² TRONG mẫu 13,81% nhưng R²
+    NGOÀI mẫu −139,03%.
+
+Neely, Rapach, Tu & Zhou (2014), Forecasting the equity risk premium: the role
+    of technical indicators, Management Science 60(7), 1772–1791.
+    DOI 10.1287/mnsc.2013.1838. [ĐĐ, St. Louis Fed WP 2010-008H]
+  - Nêu rõ: R²oos theo tháng khoảng 0,5% đã là CÓ Ý NGHĨA KINH TẾ (dẫn
+    Campbell & Thompson 2008).
+  - Bảng 4A (ngoài mẫu 1966–2011): chỉ 3/14 biến vĩ mô có R²oos dương,
+    0,05%–0,29%.
+
+Campbell & Thompson (2008), RFS 21(4), 1509–1531. DOI 10.1093/rfs/hhm055.
+    [ĐĐ, NBER WP w11468 — số trong bản xuất bản có thể khác]
+  - Mục 3: R²oos của tỉ số lợi nhuận/giá chỉ 0,25%/tháng (Bảng 1D) nhưng đã
+    làm lợi suất danh mục tăng ~21%.
+
+Gu, Kelly & Xiu (2020), Empirical asset pricing via machine learning, RFS
+    33(5), 2223–2273. DOI 10.1093/rfs/hhaa009. [ĐĐ, bản xuất bản]
+  - ~30.000 cổ phiếu Mỹ, test 1987–2016, THEO THÁNG, benchmark = dự báo 0
+    (Bảng 1): OLS đủ 920 đặc trưng −3,46%; elastic net 0,11%; mạng nơ-ron tốt
+    nhất (NN3) 0,40%. Chỉ số S&P 500 (Bảng 5): OLS-3 −0,22%, NN3 1,80%.
+  - Bài không có kết quả theo ngày.
+
+O'Connor, Lucey, Batten & Baur (2015), The financial economics of gold — A
+    survey, IRFA 41, 186–205. DOI 10.1016/j.irfa.2015.07.005. [ĐĐ, MPRA 65484]
+  - Mục "Gold Market Efficiency": Tschoegl (1980) thấy tự tương quan nhưng
+    chiến lược giao dịch không có lãi sau phí; Smith (2002) thấy giá London
+    fix đi theo random walk; Charles et al. (2015) cho thấy hiệu quả dạng yếu
+    ngày càng tăng.
+
+Charles, Darné & Kim (2015), Will precious metals shine? A market efficiency
+    perspective, IRFA 41, 284–291. DOI 10.1016/j.irfa.2015.01.018. [TT]
+  - Tóm tắt: khả năng dự báo thay đổi theo thời gian và GIẢM dần với vàng,
+    bạc; vàng hiệu quả nhất trong ba kim loại quý, rất hiệu quả những năm gần
+    đây; nhìn chung ủng hộ "mua và giữ".
+
+Pierdzioch, Risse & Rohloff (2014), On the efficiency of the gold market:
+    Results of a real-time forecasting approach, IRFA 32, 95–108.
+    DOI 10.1016/j.irfa.2014.01.012. [TT]
+  - Lợi suất vàng theo tháng, nhiều biến tài chính/vĩ mô, chọn mô hình thời
+    gian thực: sau phí giao dịch, quy tắc dựa trên dự báo không nhất thiết
+    thắng "mua và giữ" -> thị trường vàng hiệu quả về thông tin.
+
+PHẢN CHỨNG (phải nêu cho trung thực):
+  - Aye, Gupta, Hammoudeh & Kim (2015), IRFA 41, 257–266 [TT]: trung bình hoá
+    mô hình động (DMA/DMS) thắng random walk. Chưa xác nhận được tần suất và
+    số liệu.
+  - Urquhart (2017), European Journal of Finance 23(14), 1390–1413 [TT]: khả
+    năng dự báo kim loại quý bật/tắt theo thời gian (giả thuyết thị trường
+    thích nghi).
+  - Cả hai là dữ liệu THÁNG và đọc tóm tắt; không có bằng chứng tương tự ở
+    tần suất NGÀY trong các bài tìm được.
+
+=> Đối chiếu: R²oos −0,1% đến −0,25% và DM không ý nghĩa của em là đúng kết
+   luận chung. Ngay cả ở tần suất THÁNG, R²oos dương 0,1–0,5% đã được coi là
+   thành công; ở tần suất NGÀY nhiễu lớn hơn nhiều nên R²oos ≈ 0 là bình
+   thường.
+
+
+3. ĐÚNG HƯỚNG MỌI NGÀY ~51–55% — con số (2)
+===============================================================================
+(*) Aldemir et al. (2026) [ĐĐ] — cùng dữ liệu GC=F theo ngày: "luôn đoán
+    Tăng" đúng hướng 55,94%, HƠN Random Forest (53,09%) và BiLSTM (49,76%).
+(*) Dichtl (2020) [ĐĐ] — vàng theo tháng (Exhibit 6): trung bình lịch sử
+    0,53; biến tốt nhất 0,55; chỉ báo kỹ thuật 0,48–0,50.
+(*) Baur, Beckmann & Czudaj (2016), IRFA 48, 282–291 [ĐĐ] — vàng theo tháng:
+    tỉ lệ đúng hướng 0,48–0,59 (Bảng I), không kiểm định thống kê.
+
+Christoffersen & Diebold (2006), Financial asset returns, direction-of-change
+    forecasting, and volatility dynamics, Management Science 52(8), 1273–1287.
+    DOI 10.1287/mnsc.1060.0520. [ĐĐ, NBER WP 10009]
+  - Tóm tắt, ý (d): khả năng đoán dấu "is not likely to be found in very
+    high-frequency (e.g., daily)" returns.
+  - Mục 5: không kỳ vọng đoán dấu theo ngày tốt vì lợi suất kỳ vọng theo ngày
+    gần như bằng 0.
+  - Mục 4 — QUAN TRỌNG NHẤT CHO EM: khi lợi suất kỳ vọng dương, xác suất tăng
+    thay đổi theo biến động nhưng có thể không bao giờ xuống dưới 0,5; khi đó
+    dự báo tốt nhất luôn là "tăng", nên tỉ lệ đúng hướng của mô hình KHÔNG thể
+    vượt "luôn tăng" dù xác suất dấu thật sự dự báo được. Đúng tình huống
+    vàng: tăng 52,75% số ngày.
+
+Fischer & Krauss (2018), Deep learning with long short-term memory networks
+    for financial market predictions, European Journal of Operational Research
+    270(2), 654–669. DOI 10.1016/j.ejor.2017.11.054.
+    [ĐĐ, FAU Discussion Paper 11/2017 — chưa đối chiếu bản EJOR]
+  - Mọi cổ phiếu S&P 500, THEO NGÀY, ngoài mẫu 12/1992–10/2015 (5.750 ngày).
+  - Hình 3: đúng hướng của LSTM 54,3% (10 mã chắc nhất mỗi phía) giảm dần còn
+    51,4% (200 mã); Random Forest 53,8% -> 51,4%.
+  - Mục 4.1.4: 2010–2015 là "a time of deterioration", Random Forest mất lợi
+    thế; tóm tắt bản xuất bản: từ 2010 lợi nhuận vượt trội có vẻ đã bị
+    arbitrage hết.
+  - LƯU Ý so sánh: bài dự báo cổ phiếu có vượt TRUNG VỊ cả rổ không (mốc 50%
+    theo cấu trúc), còn em dự báo một tài sản theo thời gian (mốc "luôn tăng").
+
+Krauss, Do & Huck (2017), Deep neural networks, gradient-boosted trees, random
+    forests: Statistical arbitrage on the S&P 500, European Journal of
+    Operational Research 259(2), 689–702. DOI 10.1016/j.ejor.2016.10.031.
+    [ĐĐ, FAU Discussion Paper 03/2016]
+  - Cùng dữ liệu và thiết kế: độ chính xác chỉ có trên đồ thị (trục 49–56%),
+    không in số. Mục 5.1: thêm mã kém chắc chắn thì lợi suất và đúng hướng
+    GIẢM.
+  - Bảng 1: thị trường (S&P 500) tăng 54,26% số ngày (12/1992–10/2015) —
+    tương đương mốc "luôn tăng" của em.
+
+Gold, theo ngày: không tìm thấy bài uy tín đọc được nào báo đúng hướng ngoài
+    mẫu theo NGÀY cho vàng. Fritsche, Pierdzioch, Rülke & Stadtmann (2013),
+    Applied Economics Letters 20(12), 1127–1129 [TT]: dự báo khảo sát của
+    chuyên gia KHÔNG có khả năng bắt thời điểm hướng giá vàng (có với bạc).
+    Díaz, Hansen & Cabrera (2023), Journal of Commodity Markets 31, 100293
+    [TT]: 186 biến, ML và tổ hợp dự báo chỉ hơn trung bình lịch sử rất hạn chế.
+
+=> Đối chiếu: 52,0–53,4% của em, kèm mốc "luôn tăng" 52,75–53,76%. Mô hình ML
+   tốt nhất trên cổ phiếu theo ngày đạt 51,4–54,3% so với mốc 50% và suy giảm
+   sau 2010; Christoffersen & Diebold giải thích vì sao với tài sản có xu
+   hướng tăng, đúng hướng theo ngày khó vượt "luôn tăng".
+
+
+4. NGÀY TỰ TIN CAO ĐÚNG HƯỚNG HƠN — con số (3)
+===============================================================================
+Fischer & Krauss (2018) [ĐĐ] và Krauss, Do & Huck (2017) [ĐĐ] (mục 3): càng
+    chỉ lấy dự báo chắc chắn nhất thì càng đúng hướng (LSTM 54,3% ở 10 mã chắc
+    nhất -> 51,4% ở 200 mã).
+
+Chalkidis & Savani (2021), Trading via selective classification, Proceedings
+    of the 2nd ACM International Conference on AI in Finance (ICAIF).
+    DOI 10.1145/3490354.3494379. [ĐĐ, arXiv 2110.14914; hội nghị có phản biện]
+  - Vàng (GC), đồng, palladium, bạch kim, bạc tương lai, nến 30 phút,
+    02/2011–05/2019, đánh giá walk-forward.
+  - Bảng 1: không chọn lọc đúng 51,23–53,66%; có chọn lọc 52,19–56,52% ở độ
+    phủ 37–63%. Tác giả: chọn lọc cải thiện độ chính xác "in every single
+    case". (Không tách riêng vàng trong Bảng 1.)
+
+Jiang, Kelly & Xiu (2023), (Re-)Imag(in)ing Price Trends, Journal of Finance
+    78(6), 3193–3249. DOI 10.1111/jofi.13268. [ĐĐ, bản xuất bản]
+  - CNN trên ảnh đồ thị giá ngày của cổ phiếu Mỹ, test 2001–2019: lợi suất
+    tăng đều theo thập phân vị xác suất "tăng" dự báo (Hình 6), dù R² ngoài
+    mẫu chỉ 0,13–0,20% (Bảng VII).
+
+=> Đối chiếu: 60,3% của em ở ~14% số ngày tự tin nhất (vàng 2018–2026) cùng
+   chiều với các bài trên: độ chính xác tăng khi chỉ tính dự báo chắc chắn. Em
+   vẫn đoán MỌI ngày; phần này chỉ là MỨC TỰ TIN đi kèm. Như các bài, hiệu ứng
+   không ổn định giữa các tài sản (em: có ở vàng, bạc; không ở 9 hàng hoá
+   khác). Christoffersen & Diebold gợi ý báo thêm điểm Brier cho xác suất.
+
+
+5. YẾU TỐ KINH TẾ ĐƯỢC HẤP THỤ TRONG NGÀY — con số (4)
+===============================================================================
+Elder, Miao & Ramchander (2012), Impact of macroeconomic news on metal futures,
+    Journal of Banking & Finance 36(1), 51–65.
+    DOI 10.1016/j.jbankfin.2011.06.007. [ĐĐ, bản tác giả 06/2011]
+  - Vàng, bạc, đồng tương lai 2002–2008, lợi suất 5 phút quanh mỗi lần công
+    bố tin vĩ mô.
+  - Bảng 5: bất ngờ của số việc làm phi nông nghiệp giải thích ~35% (vàng)
+    lợi suất trong 5 phút 8:30–8:35 (R² hiệu chỉnh).
+  - Mục 5.4, Hình 3: tác động lên lợi suất tan RẤT nhanh, hết trong vòng một
+    giờ. Mục 5.1: tác giả nói đây có thể là lý do các nghiên cứu dùng dữ liệu
+    NGÀY không thấy liên hệ.
+
+Andersen, Bollerslev, Diebold & Vega (2003), Micro effects of macro
+    announcements: real-time price discovery in foreign exchange, American
+    Economic Review 93(1), 38–62. DOI 10.1257/000282803321455151.
+    [ĐĐ, NBER WP 8959]
+  - Tỷ giá 5 phút 1992–1998 (630.432 quan sát): giá nhảy NGAY sau khi công bố
+    tin, gần như không di chuyển thêm sau đó; biến động điều chỉnh xong sau
+    khoảng một giờ (Bảng 4, Hình 3).
+
+Baur, Beckmann & Czudaj (2016), IRFA 48, 282–291. [ĐĐ, bản WP Ruhr Economic
+    Papers 506 — chưa đọc bản tạp chí]
+  - Mục 5: tỷ giá có tác động mạnh lên vàng CÙNG kỳ trong mẫu nhưng gần như
+    không có khả năng dự báo NGOÀI mẫu; tính trú ẩn của vàng trong mẫu không
+    chuyển thành khả năng dự báo.
+
+Welch & Goyal (2008), Bảng 1 (xem mục 2): R² trong mẫu 13,81% -> ngoài mẫu
+    −139,03% — cùng hiện tượng với em (R² cùng ngày 16% -> ngày sau 0,2%).
+
+=> Đối chiếu: em thấy các yếu tố giải thích vàng cùng ngày (R² 16%), ngày sau
+   0,2%. Bằng chứng tần suất cao cho thấy tin được hấp thụ vào giá vàng trong
+   VÀI PHÚT đến một giờ, nên mô hình dự báo theo ngày không thể dùng chúng.
+   (Lưu ý tên tạp chí: Christie-David, Chaudhry & Koch (2000) đăng ở Journal
+   of Economics and Business 52(5), không phải Journal of Futures Markets.)
+
+
+6. BIẾN ĐỘNG DỰ BÁO ĐƯỢC NHƯNG R² BỊ GIỚI HẠN KHI DÙNG DỮ LIỆU NGÀY — con số (5)
+===============================================================================
+(*) Patton (2011), Journal of Econometrics 160(1), 246–256. [ĐĐ, WP]
+  - Khi biến động thật không quan sát được và phải dùng proxy nhiễu, chỉ MSE
+    và QLIKE xếp hạng mô hình đúng.
+
+(*) Nguyen & Walther (2020), Journal of Forecasting 39(2), 126–142. [ĐĐ]
+  - Vàng tương lai, LỢI SUẤT NGÀY như em, test 2012–2015, h = 5: mô hình tốt
+    nhất chỉ hơn GARCH(1,1) 0,3% (RMSE) / 2,6% (MAE) / 1,5% (QLIKE); hầu hết
+    mô hình không phân biệt được (Model Confidence Set) (Bảng 4).
+
+(*) Trück & Liang (2012), International Journal of Banking and Finance 9(1),
+    48–80. [ĐĐ]
+  - Vàng LBMA, lợi suất ngày: GARCH(1,1) không hơn trung bình trượt 20 ngày
+    (RMSE 9,324 so với 9,200) (Bảng 6).
+
+(*) Luo, Demirer, Gupta & Ji (2022), Energy Economics 105, 105751. [ĐĐ]
+  - Vàng, RV 5 phút, h = 5: thêm chỉ báo tâm lý vào HAR giảm MSE 1,7%, QLIKE
+    3,0% (Bảng 2). (Phiên bản chuyển chế độ báo MZ-R² 0,76 — em không dùng vì
+    đáng ngờ.)
+
+Andersen & Bollerslev (1998), Answering the skeptics: Yes, standard volatility
+    models do provide accurate forecasts, International Economic Review 39(4),
+    885–905. DOI 10.2307/2527343. [ĐĐ]
+  - Tỷ giá DM-$, ¥-$; GARCH(1,1), test ngoài mẫu 10/1992–09/1993 (260 ngày).
+  - Khi đo biến động bằng bình phương lợi suất NGÀY: R² Mincer–Zarnowitz chỉ
+    0,047 (DM) và 0,026 (¥) (Mục 3, tr. 891).
+  - Phương trình (5), tr. 892: proxy nhiễu đặt TRẦN cho R², = 1/κ (κ là độ nhọn
+    có điều kiện); với sai số chuẩn trần là 1/3.
+  - CÙNG dự báo đó, đổi proxy (Bảng 5, tr. 900): lợi suất 8 giờ 0,133/0,095;
+    1 giờ 0,331/0,237; 5 phút 0,479/0,392.
+  => R² thấp khi dùng dữ liệu ngày là do PROXY nhiễu, không phải mô hình kém.
+
+Neely (2004), FRB St. Louis Working Paper 2003-018C (quyền chọn vàng
+    tương lai). [ĐĐ — working paper, KHÔNG phải bài tạp chí]
+  - Vàng tương lai COMEX 1987–1998 (Bảng 3): hồi quy biến động thực tế lên
+    biến động kỳ vọng cho R² 0,49 nếu proxy là dữ liệu 30 phút, nhưng 0,37
+    nếu proxy là giá theo ngày -> bằng chứng RIÊNG CHO VÀNG rằng dữ liệu ngày
+    làm R² thấp hơn.
+
+Haugom, Langeland, Molnár & Westgaard (2014), Forecasting volatility of the
+    U.S. oil market, Journal of Banking & Finance 47, 1–14.
+    DOI 10.1016/j.jbankfin.2014.05.026. [ĐĐ, bản thảo được chấp nhận, NTNU Open]
+  - THIẾT KẾ GẦN EM NHẤT: HAR + chỉ số biến động kỳ vọng của CBOE (OVX) cho dầu
+    WTI, RV 5 phút 05/2007–05/2012.
+  - R² (trong mẫu) khi nhãn là THAY ĐỔI biến động (Bảng 2–3), HAR / +IV /
+    +IV+biến khác: thay đổi log 1 ngày 0,195 / 0,230 / 0,269; ln(RV 5 ngày tới
+    / RV 5 ngày qua) 0,112 / 0,139 / 0,190. Nhãn là MỨC biến động thì 0,83–0,89.
+  - Ngoài mẫu (phụ lục, Bảng 13–14, MAE của thay đổi log): HAR 0,1460, +IV
+    0,145, +IV+biến khác 0,1387 (ngày) -> IV một mình thêm rất ít ngoài mẫu.
+  => Nhãn của em cũng là log TỈ SỐ biến động (5 ngày tới / 20 ngày qua), và
+     tính từ lợi suất ngày (nhiễu hơn RV 5 phút). R² ≈ 15% của em nằm trong
+     khoảng 0,11–0,19 của bài dùng dữ liệu 5 phút.
+
+Corsi (2009), A simple approximate long-memory model of realized volatility,
+    Journal of Financial Econometrics 7(2), 174–196. DOI 10.1093/jjfinec/nbp001.
+    [ĐĐ]
+  - HAR, RV từ dữ liệu tick, nhãn là MỨC biến động. R² Mincer–Zarnowitz ngoài
+    mẫu (Bảng 5): S&P 500 0,70 (1 ngày) / 0,70 (1 tuần); USD/CHF 0,55 / 0,61;
+    T-Bond 0,26 / 0,44.
+  - KHÔNG so trực tiếp được với em: khác proxy (tick vs ngày) và khác nhãn
+    (mức vs thay đổi) — chỉ dùng để giải thích vì sao các con số 50–70% trong
+    văn liệu không phải mốc của em.
+
+Lyócsa, Molnár & Výrost (2021), International Journal of Forecasting 37(3),
+    1092–1110. DOI 10.1016/j.ijforecast.2020.12.001. [TT]
+  - 18 chỉ số: mô hình dùng dữ liệu tần suất cao chỉ hơn mô hình dùng dữ liệu
+    ngày (mở/cao/thấp/đóng) ở kỳ hạn ngắn; ở kỳ hạn dài hơn đến 1 tháng phần
+    lớn không phân biệt được.
+
+GVZ cho vàng (chỉ đọc tóm tắt, không dùng số):
+  - Luo, Qin & Ye (2016), Finance Research Letters 19, 105–111 [TT]: GVZ cải
+    thiện "greatly" dự báo biến động ngày hôm sau của vàng tương lai Thượng
+    Hải, tốt hơn thành phần bước nhảy, kiểm ngoài mẫu xác nhận.
+  - Wei, Liang, Li, Zhang & Wei (2020), Finance Research Letters 35, 101287
+    [TT]: HAR thêm GVZ và VXSLV thắng HAR không có, trong và ngoài mẫu.
+  => Cùng kết luận với vòng 27–28 của em (GVZ giúp, xác nhận trên bạc/VXSLV và
+     dầu/OVX).
+
+ĐOÁN HƯỚNG THAY ĐỔI BIẾN ĐỘNG (tăng/giảm):
+  - Degiannakis & Filis (2017), Forecasting oil price realized volatility
+    using information channels from other asset classes, Journal of
+    International Money and Finance 76, 28–49. DOI 10.1016/j.jimonfin.2017.05.006. [ĐĐ, MPRA 96276]
+    Dầu Brent, RV trong ngày 2003–2015, 2.028 dự báo ngoài mẫu: HAR-RV đúng
+    hướng 68,35% (1 ngày), 67,02% (5 ngày), 66,51% (10 ngày), 64,93% (22 ngày)
+    (Bảng 6), có ý nghĩa theo Pesaran–Timmermann. Không báo tỉ lệ cơ sở.
+  - Gonçalves & Guidolin (2006), Journal of Business 79(3), 1591–1635.
+    DOI 10.1086/500686. [ĐĐ, WP FRB St. Louis 2005-010A]: mặt biến động kỳ
+    vọng của S&P 500 1992–1996: đúng dấu thay đổi theo ngày 62,2% (VAR) so
+    với 55,8% (mô hình tĩnh).
+  - Xie & Clements (2024), Applied Economics Letters 33(7), 961–969.
+    DOI 10.1080/13504851.2024.2401512. [số lấy từ luận án tiến sĩ QUT của Xie,
+    chương 3 — có thể khác bản tạp chí]: RV 5 phút S&P 500 2001–2021: probit
+    63,7% (1 ngày); LDA 66,2% (1 ngày), 67,3% (5 ngày), 68,5% (22 ngày).
+  => 65% của em (5 ngày, dữ liệu ngày) nằm đúng khoảng 60–69% của văn liệu.
+     Em còn so với tỉ lệ cơ sở "luôn đoán giảm" (60,4%, p ≈ 5·10⁻¹⁴) — chặt hơn
+     các bài trên vốn không báo tỉ lệ cơ sở.
+
+CẢNH BÁO VỀ THƯỚC ĐO (Patton 2011, bản WP UTS QFRC 175 [ĐĐ]):
+  - Trong 9 hàm loss phổ biến, chỉ MSE và QLIKE xếp hạng đúng khi proxy nhiễu;
+    MAE không bền (tối ưu là trung vị có điều kiện), MSE trên log cũng không.
+  - Bảng chốt của em ban đầu dùng MAE trên log tỉ số -> ĐÃ BỔ SUNG (26/10) MSE và
+    QLIKE trên thang phương sai: HAR+GVZ MSE 0,712 lần, QLIKE 0,831 lần baseline
+    "biến động giữ nguyên" (p < 0,0001) — kỹ năng còn rõ hơn so với MAE.
+
+
+7. CON SỐ "QUÁ ĐẸP" LÀ DẤU HIỆU LỖI, KHÔNG PHẢI KỸ NĂNG
+===============================================================================
+(*) Welch & Goyal (2008) [ĐĐ]: cùng một biến, dựng bằng hệ số toàn mẫu cho
+    R²oos +16,78%; dựng lại chỉ bằng dữ liệu có tại từng thời điểm: −4,33%.
+(*) Bailey, Borwein, López de Prado & Zhu (2014), Notices of the AMS 61(5),
+    458–471 [ĐĐ]: thử 10 cấu hình không có kỹ năng cho Sharpe trong mẫu kỳ
+    vọng 1,57, ngoài mẫu 0.
+(*) Hansen & Timmermann (2012) [ĐĐ, WP]: thử mọi điểm chia mẫu làm tỉ lệ bác
+    bỏ sai ở mức 5% lên tới 15%. -> lý do em KHÔNG đổi mốc pretrain theo DA.
+(*) Kapoor & Narayanan (2023), Patterns 4(9), 100804 [ĐĐ]: rò rỉ dữ liệu được
+    phát hiện trong 294 bài thuộc 17 lĩnh vực; ở 4/12 bài dự báo nội chiến,
+    ưu thế của ML phức tạp biến mất khi sửa rò rỉ.
+(*) Reis, Serra & Gama (2025), arXiv:2503.01591 [ĐĐ, preprint]: trong 449 bài
+    dự báo giá bằng deep learning chỉ 4,0% có so với baseline naive.
+
+
+8. BẢNG ĐỐI CHIẾU
+===============================================================================
+Con số của em                      | Văn liệu                                   | Nguồn
+-----------------------------------+--------------------------------------------+------------------------------
+R²oos log return ngày −0,1..−0,25% | R²oos THÁNG 0,1–0,5% đã là thành công;      | Welch & Goyal 2008; Neely
+DM không ý nghĩa                   | hầu hết biến dự báo âm                      | et al. 2014; Gu et al. 2020
+                                   | vàng ngày: không bác bỏ random walk;        | Ntim et al. 2015; Kristoufek
+                                   | hiệu quả 23/25 hàng hoá                     | & Vosvrda 2014
+                                   | GC=F ngày: R² lợi suất mọi mô hình ≤ 0      | Aldemir et al. 2026
+-----------------------------------+--------------------------------------------+------------------------------
+Đúng hướng mọi ngày 52,0–53,4%     | "luôn tăng" 55,94% > RF 53,09% (GC=F ngày)  | Aldemir et al. 2026
+("luôn tăng" 52,75–53,76%)         | không vượt được "luôn tăng" khi xu hướng +  | Christoffersen & Diebold 2006
+                                   | LSTM cổ phiếu ngày 51,4–54,3% (mốc 50%)     | Fischer & Krauss 2018
+-----------------------------------+--------------------------------------------+------------------------------
+60,3% ở ~14% ngày tự tin nhất      | chọn lọc: 51–54% -> 52–57% (có vàng)        | Chalkidis & Savani 2021
+                                   | càng chắc càng đúng (54,3% -> 51,4%)        | Fischer & Krauss 2018
+-----------------------------------+--------------------------------------------+------------------------------
+Yếu tố: R² cùng ngày 16%,          | tin vĩ mô vào giá vàng trong < 1 giờ        | Elder et al. 2012
+ngày sau 0,2%                      | R² trong mẫu 13,81% -> ngoài mẫu −139%      | Welch & Goyal 2008
+                                   | tỷ giá: mạnh cùng kỳ, không dự báo được     | Baur et al. 2016
+-----------------------------------+--------------------------------------------+------------------------------
+Biến động: R² ≈ 15%,               | log tỉ số RV 5 ngày, HAR+IV: R² 0,11–0,19    | Haugom et al. 2014
+0,898 × "giữ nguyên"               | proxy ngày: R² 0,03–0,05; 5 phút 0,39–0,48  | Andersen & Bollerslev 1998
+                                   | vàng: proxy ngày R² 0,37 vs 30 phút 0,49    | Neely 2004 (WP)
+                                   | mô hình tốt nhất hơn GARCH 0,3–2,6% (ngày)  | Nguyen & Walther 2020
+-----------------------------------+--------------------------------------------+------------------------------
+Hướng biến động 65%                | 60–69% (HAR, Brent; S&P 500)                | Degiannakis & Filis 2017;
+(cơ sở "luôn giảm" 60,4%)          |                                            | Xie & Clements 2024
+-----------------------------------+--------------------------------------------+------------------------------
+Con số quá đẹp = lỗi               | look-ahead: R²oos +16,78% -> −4,33%;        | Welch & Goyal 2008
+                                   | thử 10 cấu hình: Sharpe 1,57 trong mẫu -> 0 | Bailey et al. 2014
+                                   | rò rỉ ở 294 bài, 17 lĩnh vực                | Kapoor & Narayanan 2023
+
+Bản trích văn bản các bài đã đọc nằm trong scratchpad của phiên làm việc (không
+commit); trích dẫn ở đây ghi rõ bảng/mục để kiểm lại trên bản gốc.

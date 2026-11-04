@@ -74,25 +74,69 @@ Dữ liệu thị trường → Feature Engineering → ML Model → Prediction
 
 ### Member 3 (M3) — Online + Continual Learning 🔄
 > Code tại [`module-3/`](../module-3/README.md). Đặc tả: `docs/Report - KhanhDQ/README.md`.
+> Cập nhật 2026-10-20. Nhánh `feat/module-3`.
 
-**Đã xong (Vòng 1 + phần lớn Vòng 2):**
-- [x] Pipeline dữ liệu theo ngày: 5.975 phiên, 2003-01-03 → 2026-10-15 (yfinance `GC=F`/`DX-Y.NYB`/`^VIX` + FRED `DFII10`)
-- [x] Căn lịch theo lịch giao dịch vàng, forward fill, áp publication lag — **cấm interpolate**
-- [x] Bộ tạo feature có trạng thái, tạo *trong* vòng lặp (8 feature core / 21 full)
-- [x] Vòng lặp prequential + hàng đợi trễ `h` — dự đoán trước, học sau
-- [x] 5 cấu hình: B1 persistence, B2 retrain quý, M1a/M1b online, M2 pretrain+online
-- [x] Bộ metrics đầy đủ: RelMAE + KTC block bootstrap, Diebold–Mariano, theo chế độ, phản hồi drift, chi phí D1/D2/D3
-- [x] 4 đồ thị: G1 sai số phai dần, G2 Q_t, G3 chi phí–độ chính xác, đồ thị lão hoá B2
+**Tần suất: THEO NGÀY.** Nhóm đã chốt daily (xem `m1_m2_feature_resolution.md`
+trên nhánh `fix/module1-module2-compatibility`) — `AGENTS.md` còn ghi hourly là
+tàn dư, cần sửa.
+
+**Đã xong:**
+- [x] Dữ liệu 2003-01-03 → 2026-10-15, 5.975 phiên, **14 chuỗi**: vàng `GC=F`,
+      DXY, VIX, lãi suất thực DFII10, dầu, S&P 500, bạc, DGS10, breakeven,
+      **GPR daily** (×3: tổng/đe doạ/hành động), DGS2, CPI. Căn lịch vàng,
+      forward fill, publication lag từng chuỗi — **cấm interpolate**
+- [x] Prequential + hàng đợi trễ `h` — dự đoán trước, học sau, một lượt
+- [x] Cấu hình: **B0** trung bình lịch sử, **B1** persistence, B2 retrain quý,
+      M1a/M1b online, M2 pretrain+online, **M3 continual**, POOL
+- [x] Drift detection hai tầng — **đang bật**: ADWIN + Page-Hinkley trên `|e|`,
+      cảnh báo tỷ số sai số mờ (Gama), KS trên feature (Bonferroni)
+- [x] Continual learning (M3): replay buffer phân đoạn + tập thi tách hẳn +
+      shadow 20 phiên + cửa kiểm hai điều kiện (thắng mới ≥2% VÀ quên cũ ≤5%)
+- [x] Ma trận chế độ 8×8 + BWT / forgetting / FWT, CI bootstrap ghép đôi
+- [x] Task hướng riêng (phân loại, xác suất) — Brier skill, AUC, Pesaran–
+      Timmermann, phân rã Murphy, hiệu chuẩn Platt online
+- [x] Dự báo mật độ ghép hướng + độ lớn — CRPS, Kupiec, Christoffersen
+- [x] Metrics: + Romano–Wolf stepdown, Clark–West, trung vị Kaplan–Meier cho
+      phục hồi, nhóm C neo theo 3 bộ mốc
 - [x] 13 test chống rò rỉ — **tất cả pass**
-- [x] Nhiệm vụ phụ (dự đoán biến động): **RelMAE 0,934, KTC [0,906–0,963]** — kết quả dương
 
-**Kết quả chính:** online learning thắng retrain định kỳ có ý nghĩa thống kê (M1a vs B2, DM p = 0,0099) với chi phí tính toán thấp hơn **10,2 lần** và không cần lưu dữ liệu lịch sử. Không có bằng chứng thắng persistence trên nhiệm vụ return (p = 0,16) — đúng như kỳ vọng với return vàng theo ngày.
+**Kết quả chính (đọc kỹ cột baseline):**
 
-**Còn lại (Vòng 3):**
-- [ ] Drift detector hai tầng (KSWIN trên feature + ADWIN/Page-Hinkley trên `|e|`) — tham số đã có trong config, `drift.enabled: false`
-- [ ] Pool model có trọng số theo sai số phai dần + đồ thị trọng số (nguyên liệu XAI cho M2)
-- [ ] Ma trận chế độ 8×8 + forgetting measure
-- [ ] FIMT-DD và ARF-Reg vào bảng so sánh
+| Nhiệm vụ | Kết quả | Kết luận |
+|---|---|---|
+| Biến động h=5 | M2 RelMAE **0,9284** vs B1 (p<0,0001, 8/8 chế độ, thắng GARCH); **0,9578** [0,9345; 0,9820] vs **B0**, p=0,0002; R² +6,7%. Sau tinh chỉnh đồng thời (vòng 19): **0,9233** vs B1, **0,9525** vs B0. **HAR** fit mỗi ngày: 0,931 vs B1 — M2 ngang HAR (p=0,30, vòng 20). **Vòng 27 thêm GVZ: 0,9105 vs B1, 0,9391 vs B0, R² 10,4%. Vòng 28 chốt HAR+GVZ online: 0,8978 vs B1, 0,9260 vs B0, R² 15,0%** | **Dương, vững** — nhưng ~40% phần hơn B1 là độ chệch của nhãn, và toàn bộ kỹ năng là hiệu ứng HAR |
+| Return vs B1 (dự báo 0) | 12/24 cấu hình thắng có ý nghĩa | Bị lừa bởi drift ↓ |
+| Return vs **B0** (trung bình lịch sử) | **0/24** thắng có ý nghĩa | **Mọi "kỹ năng" return là drift** |
+| Online vs retrain **cửa sổ trượt** (B2-504) | B2 RelMAE 1,4232, quên gấp 12,5 lần | **Online thắng áp đảo** |
+| Online vs retrain **toàn bộ lịch sử** (B2-exp) | 0,9284 vs 0,9220, p=0,296 — hòa | **Hòa độ chính xác; online rẻ hơn 63 lần, không lưu dữ liệu** |
+| Continual (M3) vs online thuần (M1a) | Forgetting chênh −0,0028, p=0,684 | Không giảm quên đo được |
+| Kho model theo chế độ (gọi lại khi drift) | Giúp 2 lần (vàng, bạc), **hại** ở lần nhân rộng duy nhất (đậu tương p=0,0013) | Không nhân rộng được |
+
+| Online vs model **train một lần** năm 2008 (đóng băng) | Biến động: hòa (p=0,89). Return: online thắng p≈0,02 | **Online hạn chế thiệt hại khi quan hệ trôi** |
+| Quy luật mùa thu của vàng (Baur 2013) | Đảo ngược ngoài mẫu; online chặn thiệt hại −2% vs đóng băng −27% | Concept drift ngoài đời thực |
+
+| XAI mô hình biến động theo concept | Volatility Persistence dẫn đầu cả 8 chế độ; giải thích đổi do dữ liệu (tương quan 0,975) | Lưu ý: gộp SHAP **có dấu** trong concept, không `Σ\|SHAP\|` |
+
+**Cơ chế quên (vòng 9b):** quên do **vứt dữ liệu cũ bằng cửa sổ cứng**, không do
+fit theo lô — B2 mở rộng gần như không quên (Forgetting 0,0045), online bước hằng
+số quên vừa phải (0,0686) vì trí nhớ suy giảm theo hàm mũ.
+
+**H2 phát biểu lại:** online đạt độ chính xác ngang retrain theo lô trên toàn bộ
+lịch sử với 1/63 chi phí và không lưu dữ liệu; thắng áp đảo retrain cửa sổ trượt.
+Chi tiết từng vòng: `module-3/EXPERIMENTS.md`.
+
+B1 (dự báo lợi suất 0) **quá yếu** cho tài sản có xu hướng: vàng tăng
+$1.200 → $4.190 trong 2017–2026. Benchmark đúng theo literature (Welch &
+Goyal 2008, Campbell & Thompson 2008) là trung bình lịch sử B0.
+
+Tín hiệu thăm dò (CHƯA là phát hiện): trên loss bình phương, kim loại quý
+có R²oos vs B0 +0,3–0,6% ở h=5, tập trung ở giai đoạn biến động cao, bền khi
+cắt ngày cực đoan — nhưng **trượt 2 lần xác nhận đăng ký trước** (vòng 4, 5) và
+power tính trước chỉ ~26–51%. Nằm ở trần phát hiện của lượng dữ liệu hiện có.
+
+**Còn lại:**
+- [ ] Kho model theo chế độ cho concept tái diễn (kích hoạt lại model chế độ cũ)
+- [ ] 5 seed cho POOL và M3
 - [ ] Interface với M2: nhận SHAP/metrics, trả signal promote + REST `drift-status`
 
 ---
@@ -300,4 +344,39 @@ M3 (nếu có) ─────────────────────�
 | 2026-10-16 | M3 | Bộ metrics: RelMAE, block bootstrap, Diebold–Mariano, drift response, chi phí |
 | 2026-10-16 | M3 | 13 test chống rò rỉ — tất cả pass |
 | 2026-10-16 | M3 | Thêm 5 concept `(M3 daily)` + 21 feature vào `config/concepts.yaml` |
+| 2026-10-16 | M3 | Drift hai tầng, continual (replay + cửa kiểm), pool, calibration nối vào runner |
+| 2026-10-19 | M3 | GARCH/GJR/EGARCH, Kalman, gradient boosting B2, sweep CapyMOA, deep learning 5 seed |
+| 2026-10-19 | M3 | Ma trận chế độ 8×8 + BWT/forgetting/FWT với CI bootstrap ghép đôi |
+| 2026-10-19 | M3 | Sửa 5 lỗi metrics: nhóm C rỗng, trung bình kiểm duyệt, mae_usd, thiếu Romano–Wolf, thiếu trần R² |
+| 2026-10-19 | M3 | Dự báo mật độ (CRPS/Kupiec/Christoffersen); task hướng riêng (Brier/AUC/PT/Platt) |
+| 2026-10-19 | M3 | Thêm GPR daily, DGS2, CPI + 13 feature (`m1_set`) từ module-1/2 — kết quả âm |
+| 2026-10-20 | M3 | Thêm 4 concept `(M3 daily)` + 13 feature vào `config/concepts.yaml` |
+| 2026-10-20 | M3 | Baseline **B0** trung bình lịch sử: phát hiện mọi kỹ năng return là drift (0/24 thắng B0) |
+| 2026-10-20 | M3 | Vòng 2–5 có đăng ký trước: combination forecast, Clark–West, cổng biến động, xác nhận ngoài mẫu — đều âm |
+| 2026-10-20 | M3 | Vòng 6–8: kho model theo chế độ (gọi lại khi drift) — không nhân rộng được |
+| 2026-10-20 | M3 | Vòng 9–9b: quên do cửa sổ cứng vứt dữ liệu, không do fit theo lô |
+| 2026-10-20 | M3 | Vòng 10: H2 phát biểu lại — online ngang batch toàn lịch sử, rẻ hơn 63 lần |
+| 2026-10-20 | M3 | Thêm `module-3/EXPERIMENTS.md` — sổ thí nghiệm có commit đăng ký trước |
+| 2026-10-20 | M3 | Vòng 14–17: tổ hợp CLS, hiệu ứng mùa thu đảo ngược, online vs offline đóng băng |
+| 2026-10-20 | M3 | Thêm 2 concept `(M3 daily)`: Volatility Persistence, Downside Risk (8 feature HAR/semivol trước đó chưa có concept) |
+| 2026-10-20 | M3 | Vòng 18: XAI theo concept cho mô hình biến động; ghi nhận phải gộp SHAP **có dấu** trong concept (context_engine.py đã đúng) |
+| 2026-10-20 | M3 | Vòng 19: tinh chỉnh đồng thời Polyak + α hiệu chuẩn cho mô hình biến động (0,9284 → 0,9233); bảng chốt M2 so với cả B1 lẫn B0 |
+| 2026-10-20 | M3 | Thêm `module-3/experiments/compare_papers.py`: tính naive + M2 trên đúng giai đoạn test của 10 bài báo tham khảo — mô hình của các bài kém naive 1,2–9,5 lần |
+| 2026-10-20 | M3 | Vòng 20: thêm `module-3/experiments/compare_har.py` — benchmark HAR-RV; M2 biến động **ngang HAR** (p=0,30). So sánh với 14 bài uy tín: `docs/Report - KhanhDQ/sosanh-voi-paper-uy-tin.txt` |
+| 2026-10-20 | M3 | Vòng 21: `fetch_risklab`, `fetch_bex` trong `data_io/download.py`; `experiments/literature_rv.py` (+ `_diagnose`) — RV 5 phút Risk Lab: M2 thua HAR ~6% do chuẩn hoá nhân quả; RLS online = HAR |
+| 2026-10-20 | M3 | Vòng 22: `freeze_scaling_after` (core/prequential.py), `RLSLearner` (learners/online.py), `experiments/fix_scaling.py` — không cải thiện, giữ cấu hình. Vòng 23: `fetch_cboe_index`, `experiments/replicate_vrp.py` — VRP (Nguyen 2019) không tái lập |
+| 2026-10-20 | M3 | Vòng 24: `experiments/m2_on_risklab.py` — kiến trúc M2 đầy đủ trên RV 5 phút: M2 + input RV ≈ RLS ≈ HAR + 3% (h=5); RLS thắng HAR ở h=1 |
+| 2026-10-20 | M3 | Vòng 25: `experiments/vs_gupta_pierdzioch.py` — đối đầu bài dùng Risk Lab: RLS-32 thắng benchmark của bài ở h=5 (+15,5%); lợi thế chủ yếu do cửa sổ mở rộng vs trượt 250 ngày |
+| 2026-10-23 | M3 | Thêm `docs/Report - KhanhDQ/danhgia-ML-DL-vang-tai-lieu.txt`: tài liệu về cách đánh giá mô hình ML/DL trong dự báo giá vàng (tổng quan, so sánh với random walk, phương pháp luận đánh giá dự báo), đối chiếu với 10 bài trong thư mục và với cách đánh giá của module-3 |
+| 2026-10-23 | M3 | Vòng 28: `experiments/iv_confirm.py` (xác nhận trên bạc/VXSLV, dầu/OVX) → mô hình biến động chốt = HAR + GVZ học online (`learners/har_online.py`, RLS); bảng chốt 0,8978 vs B1, R² 15,0%. `config: tasks.volatility.chosen_model` |
+| 2026-10-20 | M3 | Vòng 27: kiểm toán dữ liệu (CPI lag 15→45, bỏ 4 phiên không chốt giá, loại OHLC Yahoo); GVZ (CBOE) vào nhiệm vụ biến động — `add_gvz_columns`, `feature_names_for`, `tasks.volatility.features: vol_gvz`; M2 0,9233 → 0,9105. Thêm concept *Option-Implied Volatility (M3 daily)* vào `config/concepts.yaml`. Bản cũ: tag `truoc-vong-27` |
+| 2026-10-20 | M3 | Vòng 26: `experiments/rls_return_daily.py` — RLS trên lợi suất ngày (dữ liệu ban đầu): ngang trung bình lịch sử (R²oos −0,23%) |
+| 2026-10-23 | M3 | Vòng 29: `experiments/select_return_model.py` — chọn mô hình log return ngày trên 10 tài sản chưa dùng → M2 (DA gộp 51,07% vs B0 49,98%; MAE/RMSE kém B0 0,2–0,4%) |
+| 2026-10-23 | M3 | Vòng 30: `data_io/drivers.py` (GLD, CFTC COT, EPU, EFFR — cột không thứ nguyên, lùi theo giờ công bố); 4 feature mới `gldf_level`, `cftcn_level`, `epu_log_ratio_30`, `effr_diff_20` (`DRIVER_FEATURES` trong `features/online_features.py`); `experiments/driver_features.py` (15 yếu tố + ablation: M2 kém B0, p=0,001) và `experiments/driver_timing.py`. Thêm concept *ETF & Positioning (M3 daily)*, *Policy (M3 daily)* vào `config/concepts.yaml`. Cấu hình không đổi |
+| 2026-10-23 | M3 | Vòng 31: `experiments/rf_online_continual.py` — Adaptive Random Forest (ARF-Reg) làm learner online (RF-OL) và continual (RF-CL); `ContinualLearner` thêm tham số `candidate_builder` cho learner không có vector trọng số. Biến động: kém HAR+GVZ 2,8%; log return: kém B0/M2. Cấu hình chưa đổi |
+| 2026-10-23 | M3 | Vòng 32: `experiments/selective_direction.py` — dự báo hướng có chọn lọc cho log return ngày (chỉ dự báo ngày tín hiệu mạnh); vàng 2018–2026 DA 60,3% trên 13,6% số ngày (p=0,013), không tổng quát sang 10 tài sản. `run_rf` nhận `frame` |
+| 2026-10-23 | M3 | Thêm `docs/Report - KhanhDQ/chungminh-con-so-hop-ly.txt`: văn liệu uy tín đối chiếu từng con số của module-3 (R²oos log return, đúng hướng ngày, ngày tự tin cao, yếu tố hấp thụ trong ngày, R² và hướng biến động) |
+| 2026-10-26 | M3 | Vòng 34: `module-3/experiments/module2_vs_current.py` — dựng lại bộ đặc trưng module-1 và chạy 6 mô hình module-2 với đúng tham số; cả 6 kém trung bình lịch sử và kém M2 của module-3 (2,3–21,7% MAE). Chẩn đoán: feature dạng mức, quá phức tạp, học nhiễu |
+| 2026-10-26 | M3 | Vòng 35: `module-3/experiments/module2_folds.py` — mọi cấu hình module-3 chạy trên 22 feature module-1 (bộ tạo feature đọc cột có sẵn) và 6 mô hình module-2, đánh giá theo từng mốc chia của TimeSeriesSplit |
+| 2026-11-03 | M3 | Thêm `module-3/feature.md`: chốt 8 feature của mô hình log return (công thức, nguồn, độ trễ, luồng sinh, thống kê, VIF, ablation, giới hạn) |
 | | | *(Thêm dòng mới khi có thay đổi)* |

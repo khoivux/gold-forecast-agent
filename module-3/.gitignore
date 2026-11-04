@@ -14,3 +14,7 @@ __pycache__/
 # ...nhung hai file nay tai sinh duoc bang mot lenh chay va nang ~1.5 MB moi cai
 results/**/predictions.csv
 results/**/fading_curves.csv
+
+# Dump du bao / mang trung gian -- tai sinh bang cach chay lai script tuong ung
+results/complementary_pred_*.csv
+results/explain_arrays.npz

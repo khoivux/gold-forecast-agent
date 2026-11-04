@@ -5,6 +5,8 @@ Phần Member 3 của đề tài: learner online, phát hiện drift, và so sá
 Đặc tả gốc: [`docs/Report - KhanhDQ/README.md`](../docs/Report%20-%20KhanhDQ/README.md) (bản chốt 2026-10-16).
 Mọi quyết định trong tài liệu đó đã được chốt; code ở đây bám theo nó, và các hằng số nằm trong [`config/online_config.yaml`](config/online_config.yaml) chứ không hardcode.
 
+8 feature chốt của mô hình log return (công thức, nguồn, độ trễ, cách sinh, thống kê, ablation): [`feature.md`](feature.md).
+
 ---
 
 ## Chạy
@@ -43,9 +45,35 @@ Dữ liệu **5.975 phiên, 2003-01-03 → 2026-10-15**, 9 chuỗi. Đoạn đá
 | M3 continual learning | 0,9977 | 0,9367 | 1,0× |
 | POOL 3 chuyên gia | 0,9978 | 0,9425 | 4,0× |
 
+> **Cập nhật 20/10 — tinh chỉnh đồng thời (vòng 19):** Polyak 0,95 → 0,98 và α hiệu chuẩn 0,995 → 0,99 (chọn bền trên pretrain, đánh giá một lần) đưa M2 biến động từ **0,9284 → 0,9233** (p=0,0165; so với trung bình lịch sử B0: 0,9525). Giữ được trên bạc, không giữ trên bạch kim/palladium — đây là tinh chỉnh cho vàng. Bảng trên là cấu hình đăng ký ban đầu.
+
 **M2 là phương án tốt nhất** trên cả hai nhiệm vụ, đồng thời rẻ nhất, và đạt năng lực nhanh nhất (2 phiên so với M1a 4, M1b 46).
 
 Nhưng M2 và M1a **thực chất hoà** (DM p = 0,787 và 0,171), và trên nhiệm vụ return **không cấu hình nào thắng baseline có ý nghĩa** (KTC của M2 là [0,9940 – 1,0012], DM p = 0,198). Thắng lợi chắc chắn duy nhất là nhiệm vụ biến động: M2 0,9284, KTC [0,9026 – 0,9559], p < 0,0001.
+
+> **Cập nhật 20/10 — benchmark HAR (vòng 20).** HAR-RV (Corsi 2009) fit OLS lại mỗi ngày trên toàn bộ lịch sử, cùng nhãn, đạt 0,931 so với B1; M2 (đã tinh chỉnh, 0,923) hơn HAR 0,9%, DM p = 0,30 — **ngang nhau**. Kỹ năng biến động là hiệu ứng HAR, không phải từ feature thêm hay học online. Chi tiết: [`EXPERIMENTS.md`](EXPERIMENTS.md).
+
+> **Cập nhật 20/10 — dữ liệu của văn liệu (vòng 21).** Trên biến động 5 phút của Risk Lab (nguồn của Gupta & Pierdzioch 2022): HAR thắng random walk 17–29%; GPR không tái lập (Gkillas 2020); BEX tái lập một phần (Demirer 2019, +1,4% ở h=1). Công thức M2 **thua HAR ~6%** ở h=1 và 5 — hậu kiểm cho thấy do **chuẩn hoá nhân quả** (thống kê trôi), không do học online: RLS online trùng HAR đến 0,00%.
+
+> **Vòng 22–23.** Sửa chuẩn hoá (đóng băng / RLS) trên nhãn log tỉ số của dự án: **không cải thiện**, giữ nguyên cấu hình. Tái lập VRP dự báo lợi suất vàng (Nguyen et al. 2019, JIMF) bằng GVZ: R²oos âm ở mọi kỳ hạn 2014–2026 — **không tái lập**.
+
+> **Vòng 24 — M2 đầy đủ trên RV 5 phút.** M2 + 3 input RV Risk Lab hơn HAR ~3% ở h=5 (chưa có ý nghĩa), ngang RLS-32; RLS-32 thắng HAR có ý nghĩa ở h=1. M2 với 29 input từ lợi suất ngày kém HAR 7%.
+
+> **Vòng 34 — mô hình module-2 so với mô hình hiện tại** (trên chính dữ liệu module-1 mà module-2 dùng, dựng lại đúng công thức). Cả 6 mô hình module-2 (LR, RF, GB, AdaBoost, XGBoost, LightGBM) kém trung bình lịch sử và kém M2 hiện tại 2,3–21,7% MAE (p ≤ 0,002). Nguyên nhân: feature dạng mức, mô hình quá phức tạp so với ~1.800 mẫu, và học nhiễu (4/6 mô hình tốt hơn khi học nhãn bị xáo trộn). `experiments/module2_vs_current.py`.
+
+> **Vòng 32 — dự báo hướng có chọn lọc (log return ngày).** Chỉ dự báo vào ngày tín hiệu mạnh nhất (ngưỡng = phân vị của các ngày trước, nhân quả); cấu hình chọn trên vàng 2010–2017. Kiểm một lần: vàng 2018–2026 **DA 60,3% trên 13,6% số ngày** (mốc đa số 53,8%, p=0,013), bạc 59,1% (p=0,0009); gộp 10 tài sản 51,3% (p=0,49) → theo đăng ký **không đạt**: hiệu ứng chỉ thấy ở kim loại quý. `experiments/selective_direction.py`.
+
+> **Vòng 31 — random forest (ARF-Reg) làm learner online và continual** (như M2: pretrain 2003–2008, online từ 2009). Biến động: hơn trung bình lịch sử 5,4% (R² 9%) nhưng kém HAR+GVZ tuyến tính 0,8–2,1% tuỳ seed. Log return: kém cả trung bình lịch sử và M2 (p≤0,01). Continual learner với ARF (`ContinualLearner(candidate_builder=...)`): drift đầu tiên 17/10/2011; cửa kiểm loại phần lớn ứng viên, các lần promote đều làm tệ hơn. `experiments/rf_online_continual.py`.
+
+> **Vòng 29–30 — log return ngày.** Chọn một mô hình trên 10 tài sản chưa dùng (đăng ký trước): **M2** (DA hơn trung bình lịch sử ~1 điểm, MAE/RMSE kém 0,2–0,4%). Cho M2 thấy 15 yếu tố kinh tế, gồm 4 nguồn mới (dòng vàng ETF GLD, định vị đầu cơ CFTC, EPU, lãi suất Fed funds — `data_io/drivers.py`): MAE **kém** trung bình lịch sử 0,64% (p=0,001); ablation không có feature nào có ích. Lý do (`experiments/driver_timing.py`): các yếu tố giải thích vàng **cùng ngày** (R² 16%), sang ngày hôm sau gần như hết (R² 0,2%).
+
+> **Vòng 28 — mô hình biến động CHỐT: HAR + GVZ học online (RLS).** Xác nhận đăng ký trước trên bạc (VXSLV) và dầu (OVX): biến động kỳ vọng giúp ở cả hai tài sản, và HAR+IV thắng M2+IV trên MSE ở cả hai. Bảng chốt 2009–2026: **0,8978 vs B1 [0,864; 0,927], 0,9260 vs B0, R² 15,0%** (M2+GVZ: 0,9105, R² 10,4%). `learners/har_online.py`. Trên thước đo bền với proxy nhiễu (Patton 2011, thang phương sai): **MSE 0,712 lần, QLIKE 0,831 lần B1** (p < 0,0001).
+
+> **Vòng 27 — GVZ (ĐỔI CẤU HÌNH).** Thêm biến động kỳ vọng từ quyền chọn vàng (CBOE GVZ) vào nhiệm vụ biến động: M2 **0,9233 → 0,9105** vs B1, **0,9391** vs B0, R² 10,4% (đăng ký trước, p=0,0002). HAR+GVZ (OLS) còn tốt hơn: 0,892 vs B1 trên 2011–2026.
+
+> **Vòng 25 — đối đầu Gupta & Pierdzioch (2022), bài dùng đúng Risk Lab.** Trên nhãn và loss của bài (2009–2019): RLS-32 hơn HAR cửa sổ trượt 250 ngày của bài 15,5% ở h=5 (p≈0,02–0,03), M2-32 hơn 13,6% (p≈0,06). Phần lớn lợi thế là do cửa sổ mở rộng — HAR mở rộng đơn thuần đã hơn bài 14%.
+
+> **Cập nhật 20/10 — mọi "kỹ năng" return là drift.** Baseline B1 (`ŷ = 0`) giả định tài sản không có xu hướng, trong khi vàng tăng $1.200 → $4.190 trong 2017–2026. Thêm baseline **B0 = trung bình lịch sử nhân quả** — cái Welch & Goyal (2008) và Campbell & Thompson (2008) thực sự dùng — thì trên 3 tài sản × 4 thiết kế × 2 mô hình: **12/24 thắng B1 có ý nghĩa, 0/24 thắng B0**. Ô tốt nhất (vàng h=5, M1a) hơn B1 0,0131 điểm % nhưng hơn B0 chỉ 0,0013 (p=0,81): ~90% là drift. Sáu vòng đăng ký trước sau đó (combination forecast của Rapach–Strauss–Zhou, momentum dài của Moskowitz–Ooi–Pedersen, nhãn không gối nhau, cổng biến động, xác nhận trên bạch kim/palladium/đồng) đều **không thắng được B0**. Power tính trước cho thấy hiệu ứng cỡ R²oos 0,4% nằm ở trần phát hiện của 18 năm dữ liệu ngày. Chi tiết: [`EXPERIMENTS.md`](EXPERIMENTS.md).
 
 ### ⚠️ Sửa lại H2 — phát hiện từ quét độ dài cửa sổ
 
@@ -61,6 +89,31 @@ Kết luận "online thắng retrain định kỳ có ý nghĩa thống kê" tr�
 Kết luận đúng, theo kịch bản spec đã chuẩn bị cho trường hợp H2 trượt:
 
 > *Online learning cho độ chính xác tương đương retrain định kỳ trên nhiệm vụ biến động và tốt hơn có ý nghĩa trên nhiệm vụ return, với chi phí tính toán thấp hơn ~40 lần và không cần lưu trữ dữ liệu lịch sử.*
+
+**Cập nhật 20/10 (vòng 10–11, đăng ký trước):** quét B2 theo cửa sổ {504, 2016, mở rộng} × tần suất retrain {21, 63, 252} — **không cấu hình nào chính xác hơn M2 có ý nghĩa** (Romano–Wolf, p_fwer ≥ 0,63). Cấu hình batch rẻ nhất mà ngang ngửa (cửa sổ mở rộng, retrain hằng năm: 0,9216 vs M2 0,9284, p=0,295) đắt gấp **13 lần** M1a, độ trễ xấu nhất gấp **130 lần**, và phải lưu toàn bộ lịch sử. Đồ thị: `results/figures/G3_cost_frontier_volatility.png`. Phát biểu H2 chính xác:
+
+> *Online đạt độ chính xác ngang retrain theo lô trên **toàn bộ lịch sử** (không khác biệt có ý nghĩa) với chi phí nhỏ hơn 1–2 bậc và không lưu dữ liệu; và thắng áp đảo retrain **cửa sổ trượt**, vốn quên.*
+
+### Cập nhật 20/10 — vai trò thật của học online (vòng 14–17)
+
+| Vòng | Kết quả |
+|---|---|
+| 15 | Hiệu ứng mùa thu của vàng (Baur 2013, *RIBAF*) **đảo ngược** ngoài mẫu: tháng 9+11 từ +4,40%/tháng (2003–2010, t=3,38) thành **−2,65%** (2011–2026, t=−2,82). Một quy luật đã qua bình duyệt bị concept drift phá |
+| 16 | Cùng quy luật đó: model **đóng băng** R²oos **−27,3%**, model **online trí nhớ suy giảm** −2,1% (≈ baseline), p=0,0011. Online bỏ niềm tin vào quy luật sau ~3 năm |
+| 17 | Model train **một lần** năm 2008 rồi đóng băng: trên biến động **ngang** online suốt 17 năm (0,9309 vs 0,9320, p=0,89); trên return **rơi dưới baseline** còn online giữ ở baseline (p≈0,02) |
+| 14 | Tổ hợp online + batch toàn lịch sử (Complementary Learning Systems): **bằng** thành phần tốt hơn, thắng thành phần tệ hơn trên cả 4 kim loại quý — bảo hiểm, không vượt cả hai |
+
+> **Lợi ích đo được của học online ở bài toán này là *hạn chế thiệt hại khi concept drift*.** Nó không tạo ra tín hiệu. Nơi quan hệ trôi (lợi suất, quy luật mùa vụ), online đứng ở baseline trong khi model đóng băng rơi xuống dưới. Nơi quan hệ ổn định (biến động), model train năm 2008 chính xác ngang online — và thứ duy nhất làm hỏng là vứt bỏ dữ liệu.
+
+### Cập nhật 20/10 — XAI: giải thích mô hình biến động theo concept (vòng 18)
+
+Đóng góp `w_j·x_j` trên feature đã chuẩn hóa nhân quả là giá trị Shapley **chính xác** của mô hình tuyến tính. Gộp theo `concepts.yaml`:
+
+- **Volatility Persistence** (các thành phần HAR) dẫn đầu ở **cả 8 chế độ** (32–41%) — khớp ablation: bỏ nó thì RelMAE tăng 0,169, tệ hơn baseline.
+- Lời giải thích đổi giữa các chế độ **chủ yếu do dữ liệu**: tương quan bản đồ concept × chế độ giữa model online và model đóng băng 2008 là **0,975**. Ngoại lệ: trong COVID (R5–R6) model online tăng tỷ phần VIX lên 12% so với 5–6% của model đóng băng.
+- **Bẫy phương pháp đã bắt được:** cộng `|w_j·x_j|` từng feature rồi gộp theo concept làm concept nhiều feature phình lên — xếp Market Momentum (10 feature) đầu với 49%, trong khi ablation chỉ ra nó gần như không quan trọng. Phải **cộng có dấu trong concept rồi mới lấy trị tuyệt đối** (Shapley nhóm). `module-2/xai/context_engine.py` đã làm đúng cách này.
+
+Hình: `results/figures/explain_regimes.png`.
 
 ### Continual learning — đóng góp chính
 
@@ -85,6 +138,13 @@ Ablation chứng minh từng thành phần kiếm được chỗ đứng:
 
 Replay và cửa kiểm là hai cơ chế **thay thế nhau**: có một trong hai thì an toàn, không có cái nào thì sụp.
 
+**Cập nhật 20/10 — đọc ablation này cùng hai kết quả sau:**
+
+1. *Ma trận chế độ 8×8* (bootstrap ghép đôi): M3 **không giảm quên** so với online thuần M1a (chênh −0,0028, p=0,684), và M1a chuyển giao sang chế độ mới **tốt hơn** (p=0,026).
+2. *Vòng 9b:* quên đến từ việc **vứt dữ liệu cũ bằng cửa sổ cứng**, không từ việc fit theo lô — B2 cửa sổ 2 năm quên 0,856, B2 cửa sổ mở rộng gần như không quên (0,0045), online bước hằng số ở giữa (0,069).
+
+Hai kết quả đó và ablation trên là **cùng một cơ chế**. Candidate của M3 được fit trên 500 mẫu gần nhất — một cửa sổ cứng. Bỏ replay và cửa kiểm thì candidate chỉ còn cửa sổ đó, nên nó quên, nên 1,0221. Replay và cửa kiểm *cần thiết cho thiết kế retrain của M3*, nhưng chúng dọn rủi ro mà chính việc retrain trên cửa sổ cứng sinh ra — và M3 không vượt được online thuần. Một kho model theo chế độ (gọi lại thay vì train lại, vòng 6–8) cũng **không nhân rộng được**. Chi tiết: [`EXPERIMENTS.md`](EXPERIMENTS.md).
+
 ### Đã loại dứt điểm, có số liệu
 
 | Đã thử | Kết quả |
@@ -108,6 +168,9 @@ Cùng nguồn với module-1 để hai module không bất đồng về "giá v�
 | DXY | yfinance | `DX-Y.NYB` | 1 ngày |
 | VIX | yfinance | `^VIX` | 1 ngày |
 | Lãi suất thực 10Y | FRED (CSV, không cần API key) | `DFII10` | 1 ngày |
+| Biến động kỳ vọng của vàng (vòng 27) | CBOE (file gốc) | `GVZ` | 1 ngày, từ 2009-09 |
+
+**Kiểm toán dữ liệu (vòng 27):** CPI lag sửa 15 → 45 ngày (FRED đóng dấu ngày đầu tháng tham chiếu); bỏ 4 phiên không chốt giá Yahoo vẫn ghi (`data.drop_sessions`); không thấy nhảy giá khi chuyển hợp đồng. OHLC của Yahoo cho GC=F **không dùng được trước 2021** (biên độ chỉ bằng 30–75% RV 5 phút). Bản dữ liệu cũ: `data/processed/v1_truoc_vong27/`.
 
 **Về publication lag:** hợp đồng vàng COMEX chốt lúc 13:30 ET, trước khi VIX đóng cửa (16:15 ET) và trước khi FRED công bố lợi suất. Dùng giá trị ngày `t` của các chuỗi đó để dự đoán return từ `t` sang `t+1` là rò rỉ. Lùi một ngày mất một ngày thông tin và làm pipeline an toàn với mọi cách neo thời điểm.
 
@@ -209,14 +272,15 @@ python experiments/sweep_offline_length.py   # độ dài pretrain và cửa s�
 
 ## Việc còn lại
 
-**Vòng 3 (chưa làm):**
-- [ ] Drift detector hai tầng: KSWIN trên feature + ADWIN/Page-Hinkley trên `|e|` — `config.drift` đã có sẵn tham số, `drift.enabled: false`
-- [ ] Kiểm chứng detector bằng drift giả (đo độ trễ phát hiện ↔ tỉ lệ báo nhầm)
-- [ ] Pool model có trọng số theo sai số phai dần + đồ thị trọng số theo thời gian (nguyên liệu cho XAI)
-- [ ] Ma trận chế độ 8×8 + forgetting measure
-- [ ] Thêm `h = 5`, `h = 20` cho nhiệm vụ chính
-- [ ] B2 ở 4 tần suất retrain để G3 thành đường biên thật, không phải điểm rời
-- [ ] FIMT-DD và ARF-Reg vào bảng so sánh (`make_learner` đã hỗ trợ)
+**Vòng 3 — đã xong (cập nhật 20/10):**
+- [x] Drift detector hai tầng (ADWIN/Page-Hinkley trên `|e|` + KS trên feature) — đang bật
+- [x] Kiểm chứng detector bằng drift giả (`experiments/validate_detector.py`)
+- [x] Pool model có trọng số theo sai số phai dần
+- [x] Ma trận chế độ 8×8 + forgetting measure, CI bootstrap ghép đôi
+- [x] `h = 5, 10, 20` cho nhiệm vụ chính; tuần/tháng không gối nhãn
+- [x] B2 ở 3 cửa sổ × 3 tần suất — G3 thành đường biên thật (vòng 11)
+- [x] FIMT-DD và ARF-Reg vào bảng so sánh
+- [ ] 5 seed cho M3 và POOL — đang chạy (vòng 12)
 
 **Cần chốt với nhóm:**
 - [ ] Interface với Module 2: nhận SHAP + metrics, trả signal promote + REST `drift-status` (xem `docs/architecture/system_architecture_and_data_flow.md`)

@@ -416,3 +416,214 @@ concepts:
         positive: "Tỉ số biến động 5/20 là {value:.2f} — thị trường đang nóng lên"
         negative: "Tỉ số biến động 5/20 là {value:.2f} — thị trường đang nguội đi"
         unit: ratio
+
+  # --- Them 2026-10-20 (M3): lop feature lay tu module-1/module-2 ------------
+  # Do bang experiments/compare_features.py + run_direction.py tren module-3:
+  # KHONG cai thien task return, bien dong, hay huong (ket qua am, da commit).
+  # Giu lai trong ban do concept de XAI giai thich duoc khi chung xuat hien.
+
+  Geopolitical Risk (M3 daily):
+    description: "Rui ro dia chinh tri tu bao chi (GPR daily, Caldara-Iacoviello 2022) — chuoi DUOC HIEU DINH, khong point-in-time"
+    positive_direction: gold_bullish
+    owner: M3
+    features:
+      - gpr_ratio_30
+      - gpr_diff_1
+      - gpr_diff_5
+      - gpr_threat_minus_act
+    evidence_templates:
+      gpr_ratio_30:
+        positive: "Rui ro dia chinh tri gap {value:.2f} lan muc binh thuong 30 ngay"
+        negative: "Rui ro dia chinh tri chi bang {value:.2f} lan muc binh thuong 30 ngay"
+        unit: ratio
+      gpr_diff_1:
+        positive: "Chi so GPR tang {value:+.1f} diem trong 1 phien"
+        negative: "Chi so GPR giam {value:+.1f} diem trong 1 phien"
+        unit: index_point
+      gpr_diff_5:
+        positive: "Chi so GPR tang {value:+.1f} diem trong 5 phien"
+        negative: "Chi so GPR giam {value:+.1f} diem trong 5 phien"
+        unit: index_point
+      gpr_threat_minus_act:
+        positive: "De doa dia chinh tri vuot hanh dong thuc te {value:+.1f} diem"
+        negative: "Hanh dong thuc te vuot de doa {value:+.1f} diem"
+        unit: index_point
+
+  Rates & Inflation (M3 daily):
+    description: "Do doc duong cong lai suat 10Y-2Y va lam phat CPI yoy (CPI tre cong bo 15 ngay)"
+    positive_direction: neutral
+    owner: M3
+    features:
+      - yield_curve_slope
+      - yield_curve_slope_diff_5
+      - cpi_ret_252
+    evidence_templates:
+      yield_curve_slope:
+        positive: "Duong cong lai suat 10Y-2Y doc {value:+.2f} diem %"
+        negative: "Duong cong lai suat 10Y-2Y dao nguoc {value:+.2f} diem %"
+        unit: percentage_point
+      yield_curve_slope_diff_5:
+        positive: "Do doc duong cong tang {value:+.2f} diem % trong 5 phien"
+        negative: "Do doc duong cong giam {value:+.2f} diem % trong 5 phien"
+        unit: percentage_point
+      cpi_ret_252:
+        positive: "Lam phat CPI 12 thang {value:+.2%}"
+        negative: "Lam phat CPI 12 thang {value:+.2%}"
+        unit: log_return
+
+  Cross-Asset (M3 daily):
+    description: "Vang so voi bac, dong luc va bien dong cua USD"
+    positive_direction: neutral
+    owner: M3
+    features:
+      - gold_silver_ratio_diff_5
+      - dxy_momentum_7d
+      - dxy_vol_14
+    evidence_templates:
+      gold_silver_ratio_diff_5:
+        positive: "Ty le vang/bac tang {value:+.2%} trong 5 phien — vang manh hon bac"
+        negative: "Ty le vang/bac giam {value:+.2%} trong 5 phien — bac manh hon vang"
+        unit: log_return
+      dxy_momentum_7d:
+        positive: "DXY tang {value:+.2%} trong 7 phien"
+        negative: "DXY giam {value:+.2%} trong 7 phien"
+        unit: log_return
+      dxy_vol_14:
+        positive: "Bien dong DXY 14 phien {value:.2%}"
+        negative: "Bien dong DXY 14 phien {value:.2%}"
+        unit: percentage
+
+  Technical (M3 daily):
+    description: "RSI/MACD/Bollinger cua module-2, CHUAN HOA LAI de khong mang muc gia (vang $900 -> $4.190)"
+    positive_direction: neutral
+    owner: M3
+    features:
+      - rsi_14
+      - macd_diff
+      - bb_width_20
+    evidence_templates:
+      rsi_14:
+        positive: "RSI 14 phien lech {value:+.2f} so voi trung tinh — nghieng ve mua"
+        negative: "RSI 14 phien lech {value:+.2f} so voi trung tinh — nghieng ve ban"
+        unit: centred_ratio
+      macd_diff:
+        positive: "MACD tren duong tin hieu {value:+.3%} gia"
+        negative: "MACD duoi duong tin hieu {value:+.3%} gia"
+        unit: share_of_price
+      bb_width_20:
+        positive: "Dai Bollinger rong {value:.2%} gia — bien dong mo rong"
+        negative: "Dai Bollinger hep {value:.2%} gia — bien dong nen lai"
+        unit: share_of_price
+
+  # --- Them 2026-10-20 (M3): 8 feature cua mo hinh bien dong CHUA tung duoc anh
+  # xa vao concept (vi pham AGENTS.md tu phien truoc, nay sua). Can de giai
+  # thich mo hinh bien dong theo concept -- mo hinh duy nhat cua M3 co ky nang that.
+
+  Volatility Persistence (M3 daily):
+    description: "Bien dong co nho: cau phan ngay / tuan / thang cua HAR-RV (Corsi 2009)"
+    positive_direction: neutral
+    owner: M3
+    features:
+      - abs_ret_1
+      - log_vol_5
+      - log_vol_20
+      - log_vol_60
+    evidence_templates:
+      abs_ret_1:
+        positive: "Bien dong phien gan nhat {value:.2%}"
+        negative: "Bien dong phien gan nhat {value:.2%}"
+        unit: log_return
+      log_vol_5:
+        positive: "Log bien dong 5 phien {value:.2f}"
+        negative: "Log bien dong 5 phien {value:.2f}"
+        unit: log_value
+      log_vol_20:
+        positive: "Log bien dong 20 phien {value:.2f}"
+        negative: "Log bien dong 20 phien {value:.2f}"
+        unit: log_value
+      log_vol_60:
+        positive: "Log bien dong 60 phien {value:.2f}"
+        negative: "Log bien dong 60 phien {value:.2f}"
+        unit: log_value
+
+  Downside Risk (M3 daily):
+    description: "Bat doi xung va cu nhay: bien dong chieu giam so voi chieu tang, tan suat cu soc"
+    positive_direction: neutral
+    owner: M3
+    features:
+      - semivol_neg_20
+      - semivol_pos_20
+      - semivol_ratio_20
+      - jump_count_20
+    evidence_templates:
+      semivol_neg_20:
+        positive: "Bien dong chieu giam 20 phien {value:.2%}"
+        negative: "Bien dong chieu giam 20 phien {value:.2%}"
+        unit: percentage
+      semivol_pos_20:
+        positive: "Bien dong chieu tang 20 phien {value:.2%}"
+        negative: "Bien dong chieu tang 20 phien {value:.2%}"
+        unit: percentage
+      semivol_ratio_20:
+        positive: "Ty le bien dong giam/tang {value:.2f} -- ap luc ban troi hon"
+        negative: "Ty le bien dong giam/tang {value:.2f} -- ap luc mua troi hon"
+        unit: ratio
+      jump_count_20:
+        positive: "{value:.0%} so phien trong 20 phien la cu nhay > 2 do lech chuan"
+        negative: "{value:.0%} so phien trong 20 phien la cu nhay > 2 do lech chuan"
+        unit: share
+
+  # Vong 27 (2026-10-20): bien dong ky vong tu quyen chon vang (CBOE GVZ), them vao nhiem vu bien dong.
+  Option-Implied Volatility (M3 daily):
+    description: "Muc bien dong ma thi truong quyen chon dang dinh gia cho vang (GVZ) so voi bien dong thuc te gan day"
+    positive_direction: neutral
+    owner: M3
+    features:
+      - gvzr_level
+      - gvzd_level
+    evidence_templates:
+      gvzr_level:
+        positive: "Bien dong ky vong cao hon bien dong 20 phien qua (log ty so {value:+.2f})"
+        negative: "Bien dong ky vong thap hon bien dong 20 phien qua (log ty so {value:+.2f})"
+        unit: log_ratio
+      gvzd_level:
+        positive: "GVZ tang {value:+.1%} trong 5 phien"
+        negative: "GVZ giam {value:+.1%} trong 5 phien"
+        unit: log_change
+
+  # Vong 30 (2026-10-23): cau dau tu qua ETF va dinh vi dau co (nguon moi, data_io/drivers.py).
+  # Chi dung trong thi nghiem log return (experiments/driver_features.py); khong vao cau hinh chot.
+  ETF & Positioning (M3 daily):
+    description: "Dong vang vao/ra quy ETF lon nhat (GLD) va vi the rong cua gioi dau co tren COMEX (CFTC)"
+    positive_direction: up
+    owner: M3
+    features:
+      - gldf_level
+      - cftcn_level
+    evidence_templates:
+      gldf_level:
+        positive: "Quy GLD tang luong vang nam giu {value:+.2%} trong 5 phien"
+        negative: "Quy GLD giam luong vang nam giu {value:+.2%} trong 5 phien"
+        unit: log_change
+      cftcn_level:
+        positive: "Gioi dau co mua rong {value:.0%} hop dong mo (CFTC, tre 1 tuan)"
+        negative: "Gioi dau co ban rong {value:.0%} hop dong mo (CFTC, tre 1 tuan)"
+        unit: share
+
+  # Vong 30 (2026-10-23): bat dinh chinh sach va lai suat dieu hanh (nguon moi, data_io/drivers.py).
+  Policy (M3 daily):
+    description: "Bat dinh chinh sach kinh te My (EPU theo bao chi) va thay doi lai suat Fed funds"
+    positive_direction: neutral
+    owner: M3
+    features:
+      - epu_log_ratio_30
+      - effr_diff_20
+    evidence_templates:
+      epu_log_ratio_30:
+        positive: "Bat dinh chinh sach cao hon muc 30 phien gan day (log ty so {value:+.2f})"
+        negative: "Bat dinh chinh sach thap hon muc 30 phien gan day (log ty so {value:+.2f})"
+        unit: log_ratio
+      effr_diff_20:
+        positive: "Lai suat Fed funds tang {value:+.2f} diem % trong 20 phien"
+        negative: "Lai suat Fed funds giam {value:+.2f} diem % trong 20 phien"
+        unit: percentage_points

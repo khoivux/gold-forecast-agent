@@ -1,0 +1,43 @@
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1476 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 0.03847
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+================================================================================
+  return h=5
+================================================================================
+  arm           MAE %  vs B1 p         vs M1a p       
+  B1           1.8013      nan           0.0260 te hon
+  B2           1.8656   0.0024 te hon    0.0001 te hon
+  B2-exp/63    1.7962   0.6348 tot hon    0.1756 te hon
+  B2-exp/252   1.7984   0.7989 tot hon    0.1144 te hon
+  M1a          1.7882   0.0260 tot hon       nan       
+  M2           1.7962   0.6474 tot hon    0.1919 te hon
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1480 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 0.03847
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+================================================================================
+  return h=1
+================================================================================
+  arm           MAE %  vs B1 p         vs M1a p       
+  B1           0.7756      nan           0.1567 te hon
+  B2           0.7795   0.1959 te hon    0.0273 te hon
+  B2-exp/63    0.7743   0.3526 tot hon    0.4933 te hon
+  B2-exp/252   0.7752   0.7490 tot hon    0.0797 te hon
+  M1a          0.7738   0.1567 tot hon       nan       
+  M2           0.7737   0.1972 tot hon    0.8264 tot hon
+
+================================================================================
+  PHAN QUYET (PRIMARY: M1a vs B2-exp/63, h=5)
+================================================================================
+  M1a - B2-exp/63 mean diff -0.000080, p=0.1756
+  -> ARTEFACT cua cua so 2 nam. Phai phat bieu lai:
+     'online thang retrain CUA SO TRUOT'.
+
+Wrote -> results/h2_return.csv

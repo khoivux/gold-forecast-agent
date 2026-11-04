@@ -1,0 +1,47 @@
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.29724
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+================================================================================
+  bien dong h=5, vang   LIB: {'drifts': 3, 'recalls': 1, 'library_size': 3, 'mean_gain_on_recall': 0.05539795235215539}
+================================================================================
+  B1   MAE 0.40187  RelMAE 1.0000
+  M1a  MAE 0.37503  RelMAE 0.9332
+  NR   MAE 0.37520  RelMAE 0.9336
+  LIB  MAE 0.37426  RelMAE 0.9313
+
+  LIB vs NR  (hieu ung GOI LAI)     p=0.0115  LIB tot hon
+  NR  vs M1a (hieu ung RESET Polyak) p=0.1368  M1a tot hon -> reset CO LOI
+  LIB vs M1a (vong 6, de doi chieu)  p=0.0240
+  so drift xac nhan theo cau hinh: {'LIB': 3, 'M1a': 3, 'NR': 3}
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.48650
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+================================================================================
+  bien dong h=5, bac   LIB: {'drifts': 2, 'recalls': 1, 'library_size': 2, 'mean_gain_on_recall': 0.227907350906435}
+================================================================================
+  B1   MAE 0.43383  RelMAE 1.0000
+  M1a  MAE 0.40372  RelMAE 0.9306
+  NR   MAE 0.40369  RelMAE 0.9305
+  LIB  MAE 0.40150  RelMAE 0.9255
+
+  LIB vs NR  (hieu ung GOI LAI)     p=0.0273  LIB tot hon
+  NR  vs M1a (hieu ung RESET Polyak) p=0.5793  NR tot hon -> reset CO HAI
+  LIB vs M1a (vong 6, de doi chieu)  p=0.0273
+  so drift xac nhan theo cau hinh: {'LIB': 2, 'M1a': 3, 'NR': 3}
+
+================================================================================
+  DIEN GIAI THEO QUY TAC DA DANG KY
+================================================================================
+  (b) Goi lai co hieu ung RIENG.
+
+Wrote -> results/regime_library_control.csv

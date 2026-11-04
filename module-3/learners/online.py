@@ -38,6 +38,10 @@ from capymoa.stream import NumpyStream
 
 from .base import BaseLearner
 
+import sklearn
+
+_SKLEARN_VERSION = tuple(int(p) for p in sklearn.__version__.split(".")[:2])
+
 
 def build_schema(feature_names: list[str]):
     """A CapyMOA regression schema for the given feature columns."""
@@ -166,6 +170,48 @@ def seed_linear_weights(
     return True
 
 
+class RLSLearner(BaseLearner):
+    """Recursive least squares — an exact online form of ordinary least squares.
+
+    Round 21 showed that on 5-minute realized volatility the first-order SGD
+    recipe lost about 6% to HAR fitted by OLS, and that an RLS learner fed the
+    same features matched HAR to 0.00%. RLS keeps a ``k x k`` inverse-Gram
+    matrix and the weight vector and nothing else: no stored samples, constant
+    cost per update, so it is still online learning in the sense this project
+    uses. ``forgetting = 1`` is expanding-window OLS; below 1 it discounts old
+    samples geometrically, with effective memory ``1 / (1 - forgetting)``.
+    """
+
+    def __init__(self, name: str, n_features: int, forgetting: float = 1.0,
+                 ridge: float = 1e-6):
+        super().__init__(name)
+        self.forgetting = float(forgetting)
+        self.w = np.zeros(n_features + 1)
+        self.p = np.eye(n_features + 1) / float(ridge)
+
+    def seed_batch(self, features: np.ndarray, labels: np.ndarray, ridge: float = 1e-6) -> None:
+        """Start from the OLS solution on a batch, with its exact inverse Gram matrix."""
+        a = np.column_stack([np.ones(len(labels)), np.asarray(features, dtype=float)])
+        gram = a.T @ a + ridge * np.eye(a.shape[1])
+        self.p = np.linalg.inv(gram)
+        self.w = self.p @ (a.T @ np.asarray(labels, dtype=float))
+
+    def predict(self, x: np.ndarray) -> float:
+        value = float(self.w[0] + np.dot(self.w[1:], np.asarray(x, dtype=float)))
+        return value if np.isfinite(value) else 0.0
+
+    def learn(self, x: np.ndarray, y: float) -> None:
+        z = np.r_[1.0, np.asarray(x, dtype=float)]
+        pz = self.p @ z
+        gain = pz / (self.forgetting + z @ pz)
+        self.w = self.w + gain * (float(y) - z @ self.w)
+        self.p = (self.p - np.outer(gain, pz)) / self.forgetting
+        self.samples_touched += 1
+
+    def get_state(self):
+        return (self.w[1:].copy(), float(self.w[0]))
+
+
 def make_learner(kind: str, schema, config: dict, name: str | None = None) -> BaseLearner:
     """Build one online learner from the ``learner`` block of the config."""
     learner_cfg = config["learner"]
@@ -187,6 +233,19 @@ def make_learner(kind: str, schema, config: dict, name: str | None = None) -> Ba
         )
         if epsilon is not None and hasattr(model, "sklearner"):
             model.sklearner.epsilon = float(epsilon)
+        # CapyMOA builds an SGDRegressor with the step cap in eta0, which is where
+        # scikit-learn >= 1.8 reads it for the PA learning rates. Older versions'
+        # SGDRegressor.partial_fit hard-codes C = 1.0 instead - a cap 1000x the
+        # configured 0.001, under which M2 diverges (found 2026-11-03 after
+        # scikit-learn was downgraded to 1.5.2). There, the same PA-I learner is
+        # scikit-learn's own PassiveAggressiveRegressor with C = the cap.
+        if hasattr(model, "sklearner") and _SKLEARN_VERSION < (1, 8):
+            from sklearn.linear_model import PassiveAggressiveRegressor as _SKPassiveAggressive
+            old = model.sklearner
+            model.sklearner = _SKPassiveAggressive(
+                C=float(old.eta0), epsilon=float(old.epsilon), loss="epsilon_insensitive",
+                fit_intercept=old.fit_intercept, shuffle=False, average=old.average,
+                random_state=old.random_state)
         return PolyakLinearLearner(name, model, schema, polyak)
 
     if kind == "sgd":

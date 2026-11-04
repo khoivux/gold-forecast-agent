@@ -1,0 +1,22 @@
+Thang tron: 2003-02-28 -> 2026-09-30, 284 thang
+
+  TRONG mau Baur 2003-2010 (doi chieu)
+    thang 9+11: TB +5.08%/thang (n=16)   cac thang khac: +0.68% (n=79)
+    b = +4.40%/thang, SE HAC 1.30%, t = 3.38, p mot phia = 0.0004
+
+  NGOAI mau 2011-2026 (PRIMARY)
+    thang 9+11: TB -1.64%/thang (n=31)   cac thang khac: +1.01% (n=158)
+    b = -2.65%/thang, SE HAC 0.94%, t = -2.82, p mot phia = 0.9976
+
+  Ngoai mau theo tung thang (CHI mo ta, khong kiem dinh):
+    T1:+3.1%  T2:+1.0%  T3:+0.5%  T4:+1.5%  T5:-1.0%  T6:-1.1%  T7:+1.5%  T8:+3.1%  T9:-2.1%  T10:+0.9%  T11:-1.1%  T12:+0.6%
+
+  Bo du bao nhan qua B0 + dieu chinh mua thu, ngoai mau (189 thang):
+    R2oos vs B0 -7.08%   Clark-West p 0.9529   MAE: DM p 0.0177 (te hon B0)
+
+================================================================================
+  PHAN QUYET THEO TIEU CHI DA DANG KY
+================================================================================
+  b = -2.65%/thang, p mot phia = 0.9976  -> KHONG NHAN RONG DUOC
+
+Wrote -> results/autumn_effect.csv

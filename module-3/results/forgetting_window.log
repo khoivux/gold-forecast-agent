@@ -1,0 +1,28 @@
+model      RelMAE       BWT  Forgetting      FWT
+M1a-raw    0.9364   +0.0270     +0.0686  -0.0277
+B2-504     1.2359   +0.4907     +0.8557  +0.2026
+B2-2016    0.9300   -0.0037     +0.0319  -0.0171
+B2-exp     0.9222   -0.0019     +0.0045  -0.0513
+
+  B2-504 - M1a-raw  (duong = B2 quen nhieu hon)
+    forgetting +0.7983  CI95 [+0.5400, +1.1070]  p=0.000
+    bwt        +0.4682  CI95 [+0.3076, +0.6388]  p=0.000
+    fwt        +0.2344  CI95 [+0.1623, +0.3166]  p=0.000
+
+  B2-2016 - M1a-raw  (duong = B2 quen nhieu hon)
+    forgetting -0.0393  CI95 [-0.0791, -0.0036]  p=0.030
+    bwt        -0.0317  CI95 [-0.0744, +0.0167]  p=0.182
+    fwt        +0.0115  CI95 [-0.0161, +0.0397]  p=0.450
+
+  B2-exp - M1a-raw  (duong = B2 quen nhieu hon)
+    forgetting -0.0712  CI95 [-0.1078, -0.0375]  p=0.000
+    bwt        -0.0299  CI95 [-0.0654, +0.0102]  p=0.124
+    fwt        -0.0244  CI95 [-0.0594, +0.0103]  p=0.164
+
+================================================================================
+  PHAN QUYET THEO TIEU CHI DA DANG KY
+================================================================================
+  DO BEN (B2-2016): H9 KHONG ben voi cua so dai hon
+  CO CHE (B2-exp): Forgetting CI95 [-0.1078, -0.0375] -> quen do CUA SO CUNG vut du lieu cu, khong phai do fit theo lo
+
+Wrote -> results/forgetting_window.csv

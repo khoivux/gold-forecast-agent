@@ -1,0 +1,32 @@
+Pretrain: 998 quan sat cham diem 2005-2008, 45 cau hinh
+Cau hinh hien tai eta0.001|p0.95|a0.995: hang yen 3, hang khung hoang 12, hang gop 3
+
+Du dieu kien (top 11/45 o CA HAI giai doan): 4
+                config  rank_calm  rank_crisis  rank_pre
+  eta0.001|p0.98|a0.99          4            1         2
+ eta0.001|p0.98|a0.995          2            9         1
+  eta0.001|p0.95|a0.99          9            6         5
+eta0.0005|p0.95|a0.995         10           10         6
+
+  -> CHON eta0.001|p0.98|a0.99  (hang trung binh thap nhat trong so du dieu kien)
+
+====================================================================================
+  DANH GIA MOT LAN 2009-2026 (kieu M2: seed + hoc online)
+====================================================================================
+  hien tai  eta0.001|p0.95|a0.995  RelMAE vs B1 0.9284   vs B0 0.9578
+  da chon   eta0.001|p0.98|a0.99   RelMAE vs B1 0.9233   vs B0 0.9525
+  da chon - hien tai: mean diff -0.002050, p=0.0165
+
+  HAU KIEM chuyen giao (khong dung de chon):
+    Spearman hang pretrain gop  vs hang 2009-2026: +0.88
+    Spearman hang ben (TB 2 gd) vs hang 2009-2026: +0.84
+    Tot nhat NEU nhin truoc 2009-2026: eta0.0005|p0.98|a0.995 RelMAE 0.9207 (hang pretrain 7)
+    Khoang RelMAE cua ca 45 cau hinh tren 2009-2026: 0.9207 - 0.9732
+
+====================================================================================
+  PHAN QUYET THEO TIEU CHI DA DANG KY
+====================================================================================
+  -> DOI sang cau hinh da chon
+
+Wrote -> results/tune_joint_pretrain.csv, results/tune_joint_volatility.csv
+exit 0

@@ -73,6 +73,7 @@ def run_prequential(
     drift_controllers: dict | None = None,
     snapshot_dates: list | None = None,
     holdout_every: int | None = None,
+    freeze_scaling_after: pd.Timestamp | None = None,
 ) -> RunResult:
     """Run every learner over ``frame`` in one chronological pass.
 
@@ -102,6 +103,12 @@ def run_prequential(
         because drift in one learner's error stream says nothing about another's.
         On a confirmed drift the learner's ``on_drift`` hook fires and the
         controller is reset.
+    freeze_scaling_after:
+        Stop updating the feature standardiser after this date (round 22). The
+        running statistics keep drifting otherwise — volatility levels of the
+        pit era, 2008 and 2020 all move them — so the same raw value maps to a
+        different input as years pass and the weights already learned go stale.
+        Frozen at the end of the pretrain window, the scaling is still causal.
     target_fn:
         Override for the label. Receives ``(frame, j, i)`` where ``j`` is the
         emitting step and ``i`` the maturing step, and returns the raw target.
@@ -206,7 +213,8 @@ def run_prequential(
 
         x_raw = builder.build()
         x = standardizer.transform(x_raw)   # transform BEFORE update: no self-peek
-        standardizer.update(x_raw)
+        if freeze_scaling_after is None or timestamp < freeze_scaling_after:
+            standardizer.update(x_raw)
 
         sample = PendingSample(
             step=step,

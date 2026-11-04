@@ -61,6 +61,10 @@ def align(
 
     start = pd.Timestamp(data_cfg["start"])
     calendar = gold.index[gold.index >= start]
+    # Round 27: sessions the exchange did not settle but the vendor still lists
+    # (a repeated price on a holiday). An empty list is the pre-round-27 behaviour.
+    dropped = pd.DatetimeIndex(pd.to_datetime(data_cfg.get("drop_sessions") or []))
+    calendar = calendar[~calendar.isin(dropped)]
     if len(calendar) == 0:
         raise ValueError(f"no gold sessions on or after {start.date()}")
 
@@ -106,6 +110,28 @@ def align(
 
     _assert_no_lookahead(frame)
     return frame, report
+
+
+def add_gvz_columns(frame: pd.DataFrame, gvz: pd.Series, lag_days: int = 1) -> pd.DataFrame:
+    """Round 27: two dimensionless inputs from CBOE's gold implied volatility (GVZ).
+
+    ``gvzr`` = ln(GVZ / 100 / sqrt(252)) - ln(sd of the last 20 gold log returns):
+    implied against trailing realized volatility. ``gvzd`` = the 5-session change
+    in ln GVZ. GVZ closes after the COMEX settlement, so the value used on day t
+    is the latest one dated at least ``lag_days`` calendar days earlier. Before
+    GVZ exists (2009-09) both are 0, so models seeded on 2003-2008 start with no
+    weight on them and learn it online.
+    """
+    import numpy as np
+
+    prev = gvz.sort_index().asof(frame.index - pd.Timedelta(days=lag_days))
+    prev.index = frame.index
+    sd20 = np.log(frame["gold_price"]).diff().rolling(20).std(ddof=1)
+    lg = np.log(prev)
+    out = frame.copy()
+    out["gvzr"] = (lg - np.log(100 * np.sqrt(252)) - np.log(sd20)).fillna(0.0)
+    out["gvzd"] = (lg - lg.shift(5)).fillna(0.0)
+    return out
 
 
 def _assert_no_lookahead(frame: pd.DataFrame) -> None:

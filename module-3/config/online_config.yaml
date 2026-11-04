@@ -64,6 +64,58 @@ data:
       kind: "fred"
       publication_lag_days: 1
 
+    # --- Lay tu module-1 (nhanh fix/module1-module2-compatibility) ---
+    # Day la LOP THONG TIN moi. Tat ca chuoi tren deu la gia hoac macro; GPR
+    # duoc dung tu van ban bao chi nen la mot kenh khac han, khong phai mot
+    # bien doi khac cua cung bo gia. Module-1 da noi day san (GPR_DAILY_URL).
+    #
+    # CANH BAO: GPR la chuoi DUOC HIEU DINH -- tac gia dung lai lich su moi lan
+    # cap nhat, nen gia tri trong file hom nay khong phai gia tri nguoi ta thay
+    # nam 2018. publication_lag_days xu ly duoc do tre cong bo, KHONG xu ly
+    # duoc revision. Moi chuoi khac trong du an la point-in-time; chuoi nay
+    # khong. Phai ghi gioi han nay vao bao cao.
+    gpr:
+      name: "Geopolitical Risk index, daily (Caldara-Iacoviello 2022)"
+      column: "GPRD"
+      kind: "gpr"
+      publication_lag_days: 1
+    gpr_threat:
+      name: "GPR daily -- threats component"
+      column: "GPRD_THREAT"
+      kind: "gpr"
+      publication_lag_days: 1
+    gpr_act:
+      name: "GPR daily -- acts component"
+      column: "GPRD_ACT"
+      kind: "gpr"
+      publication_lag_days: 1
+    nominal_2y:
+      name: "US 2Y Treasury yield (cho do doc duong cong lai suat)"
+      series_id: "DGS2"
+      kind: "fred"
+      publication_lag_days: 1
+    cpi:
+      name: "US CPI, all urban consumers"
+      series_id: "CPIAUCSL"
+      kind: "fred"
+      # Vong 27 (sua loi): FRED dong dau CPI vao NGAY DAU THANG THAM CHIEU (CPI thang 1 mang ngay
+      # 01/01) nhung BLS cong bo ~ngay 10-15 thang sau -> tre that su ~40-45 ngay tinh tu dau ngay.
+      # Gia tri cu 15 de CPI duoc dung som ~4 tuan (ro ri). Ban cu: data/processed/v1_truoc_vong27/.
+      publication_lag_days: 45
+
+  # Vong 27: phien san KHONG chot gia nhung Yahoo van ghi mot dong (gia lap hoac phien rut ngan).
+  # Tim bang kiem toan du lieu: gia vang lap ngay le / ngay dong cua dac biet.
+  # Vong 27: chi so bien dong ky vong cua vang (CBOE GVZ, tu 2009-09) -> them cot gvzr, gvzd
+  # (0 truoc khi co du lieu). Bo khoi nay = du lieu nhu truoc vong 27.
+  gvz:
+    source: "CBOE GVZ_History.csv"
+    publication_lag_days: 1
+  drop_sessions:
+    - "2006-09-04"   # Labor Day, gia vang lap y nguyen
+    - "2007-01-02"   # ngay quoc tang Tong thong Ford, san dong cua; vang va bac deu lap gia
+    - "2023-11-23"   # Le Ta on, khong co phien chot gia
+    - "2025-07-04"   # Quoc khanh My, khong co phien chot gia
+
 # Moc chia -- CHOT (README muc 1.3)
 split:
   pretrain_start: "2003-01-01"
@@ -108,6 +160,22 @@ features:
     - dxy_ret_5
     - real_yield_diff_5
     - dist_ma_20
+  # Lop thong tin lay tu module-1/module-2. Giu rieng de do duoc dong gop.
+  m1_set:
+    - gpr_ratio_30
+    - gpr_diff_1
+    - gpr_diff_5
+    - gpr_threat_minus_act
+    - yield_curve_slope
+    - yield_curve_slope_diff_5
+    - cpi_ret_252
+    - gold_silver_ratio_diff_5
+    - dxy_momentum_7d
+    - dxy_vol_14
+    - rsi_14
+    - macd_diff
+    - bb_width_20
+
   full_set:
     - ret_lag_1
     - ret_lag_2
@@ -211,10 +279,38 @@ tasks:
       max_step_size: 0.001
       epsilon: 1.0
 
+  # Task huong: muc tieu Bernoulli 1{y_{t+h} > 0}, loss phan loai, dau ra la
+  # XAC SUAT. Khong phai hoi quy roi lay sign() -- vi khi hoi quy len y thi loss
+  # bi |y| (sd 0.024, gan nhu toan nhieu) chi phoi, con thu can chi la 1 bit.
+  # Baseline B1 = ty le tang quan sat duoc tinh den t-1 (NHAN QUA, khong phai
+  # 55.2% cua toan mau -- dung so do la nhin truoc).
+  direction:
+    learner: logistic
+    features: core
+    horizon: 5
+    params:
+      loss: log_loss
+      learning_rate: constant
+      eta0: 0.001
+      alpha: 0.01
+
   volatility:
     learner: sgd
-    features: vol          # full 21 + 8 feature HAR/bat doi xung = 29
+    # Vong 27 (dang ky truoc, dat tieu chi): them 2 feature GVZ -> 31. Cau hinh cu: features: vol (29).
+    features: vol_gvz      # full 21 + 8 feature HAR/bat doi xung + 2 GVZ = 31
+    # Vong 28 (dang ky truoc, xac nhan tren bac + dau WTI): mo hinh bien dong CHOT = HAR + GVZ hoc
+    # online bang RLS (learners/har_online.py). M2 (SGD, 31 feature) van chay de so sanh.
+    # Xoa dong duoi = quay lai M2 lam mo hinh chot.
+    chosen_model: har_iv_online
     calibrate: true        # co lai du bao theo cov(y,yhat)/var(yhat) hoc truc tuyen
+    # Vong 19 (2026-10-20): tinh chinh DONG THOI tren pretrain, chon ben (top 25%
+    # o ca 2005-07 lan 2008), danh gia 1 lan: 0.9284 -> 0.9233, p=0.0165.
+    # Truoc do Polyak dung chung 0.95 va alpha hieu chuan dung chung voi
+    # metrics.fading_alpha (0.995). Tach rieng de doi hieu chuan ma KHONG doi
+    # thuoc do bao cao. Giu duoc tren bac (p=0.07), khong giu tren bach kim /
+    # palladium -> day la tinh chinh cho VANG, khong phai cai tien chung.
+    polyak: 0.98
+    calibration_alpha: 0.99
     params:
       eta0: 0.001
       learning_rate: constant
@@ -240,6 +336,14 @@ metrics:
     recovery_hold: 10             # va giu duoc 10 phien lien tiep
     recovery_max_search: 250      # khong phuc hoi trong 250 phien -> "khong phuc hoi"
     degradation_window: 120
+    # Nhom C dung rieng mot alpha NGAN hon alpha bao cao (0.995).
+    # Ly do: hoi phuc duoc do trong 10 phien, nhung duong L_t voi bo nho 200
+    # phien khong the nhay trong 10 phien -> dieu kien <=1.1*L_base thoa ngay
+    # tai k=0 va metric bi ghim ve 0 cho MOI cau hinh. Thang thoi gian cua bo
+    # do phai khop thang thoi gian cua cau hoi.
+    response_alpha: 0.95          # bo nho ~20 phien
+    jump_threshold: 1.5           # moc = L_t > 1.5x trung binh 60 phien truoc
+    jump_min_gap: 120
 
 # Drift detector hai tang (Vong 3)
 drift:

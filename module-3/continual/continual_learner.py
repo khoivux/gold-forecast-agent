@@ -67,6 +67,11 @@ class ContinualLearner(BaseLearner):
         online learner. This is the parameter-level link between the offline
         candidate and the online challenger, and it is what lets a candidate
         start from the retrained solution rather than from zero.
+    candidate_builder:
+        ``(name, features, labels, weights) -> learner``. Replaces the
+        batch-fit-then-seed route for learners that have no weight vector to
+        seed (round 31: a random forest is trained by streaming the candidate
+        set through it). ``None`` keeps the linear route.
     recent_window, replay_samples:
         Size of the two halves of the candidate's training set. Their ratio is
         the adapt-versus-remember dial and is worth ablating.
@@ -92,6 +97,8 @@ class ContinualLearner(BaseLearner):
         shadow_bars: int = 20,
         huber_delta: float = 1.5,
         min_candidate_samples: int = 100,
+        batch_fit: Callable | None = None,
+        candidate_builder: Callable | None = None,
     ):
         super().__init__(name)
         self.factory = factory
@@ -105,6 +112,12 @@ class ContinualLearner(BaseLearner):
         self.shadow_bars = int(shadow_bars)
         self.huber_delta = float(huber_delta)
         self.min_candidate_samples = int(min_candidate_samples)
+        # How a candidate is fitted from (recent window UNION replay). Defaults
+        # to the robust regression the regression tasks use; the direction task
+        # passes a logistic fit instead, since a Huber fit on a 0/1 label would
+        # produce a linear probability model that leaves [0, 1].
+        self.batch_fit = batch_fit or self._huber_fit
+        self.candidate_builder = candidate_builder
 
         self.champion = factory(f"{name}:champion")
         self.challenger: BaseLearner | None = None
@@ -169,17 +182,26 @@ class ContinualLearner(BaseLearner):
         if features is None:
             return "insufficient_data"
 
+        if self.candidate_builder is not None:
+            # A streamed learner remembers the last samples best, so the replay
+            # (older regimes) goes first and the recent window last, in order.
+            n_recent = len(self._recent)
+            order = np.r_[np.arange(n_recent, len(labels)), np.arange(n_recent)]
+            features, labels, weights = features[order], labels[order], weights[order]
+            self.challenger = self.candidate_builder(
+                f"{self.name}:candidate{self.n_candidates}", features, labels, weights)
+            self.n_candidates += 1
+            self._shadow_champion.clear()
+            self._shadow_candidate.clear()
+            return f"candidate_{self.n_candidates - 1}_shadow"
+
         try:
-            model = HuberRegressor(epsilon=self.huber_delta, alpha=1e-4, max_iter=2000)
-            import warnings
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
-                model.fit(features, labels, sample_weight=weights)
-        except (ValueError, FloatingPointError):
+            coef, intercept = self.batch_fit(features, labels, weights)
+        except (ValueError, FloatingPointError, np.linalg.LinAlgError):
             return "candidate_fit_failed"
 
         candidate = self.factory(f"{self.name}:candidate{self.n_candidates}")
-        if not self.seed_weights(candidate, np.ravel(model.coef_), float(model.intercept_)):
+        if not self.seed_weights(candidate, np.ravel(coef), float(intercept)):
             return "seed_failed"
 
         self.challenger = candidate
@@ -187,6 +209,17 @@ class ContinualLearner(BaseLearner):
         self._shadow_champion.clear()
         self._shadow_candidate.clear()
         return f"candidate_{self.n_candidates - 1}_shadow"
+
+    def _huber_fit(self, features: np.ndarray, labels: np.ndarray,
+                   weights: np.ndarray) -> tuple[np.ndarray, float]:
+        """The default candidate fitter: robust linear regression."""
+        import warnings
+
+        model = HuberRegressor(epsilon=self.huber_delta, alpha=1e-4, max_iter=2000)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            model.fit(features, labels, sample_weight=weights)
+        return np.ravel(model.coef_), float(model.intercept_)
 
     def _candidate_dataset(self):
         """Recent window UNION replay sample, with age-decayed weights."""

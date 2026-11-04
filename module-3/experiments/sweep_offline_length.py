@@ -36,7 +36,7 @@ warnings.filterwarnings("ignore")
 from core.prequential import run_prequential                        # noqa: E402
 from core.pretrain import build_pretrain_matrix, fit_batch_linear   # noqa: E402
 from data_io.align import load                                      # noqa: E402
-from features.online_features import OnlineFeatureBuilder, VOLATILITY_FEATURES  # noqa: E402
+from features.online_features import OnlineFeatureBuilder, VOLATILITY_FEATURES, feature_names_for  # noqa: E402
 from learners.base import ZeroForecast                              # noqa: E402
 from learners.online import build_schema, make_learner, seed_linear_weights  # noqa: E402
 from learners.periodic import PeriodicRetrainLearner                # noqa: E402
@@ -56,10 +56,7 @@ def setup(task, config):
     if task_cfg.get("params"):
         config["learner"]["params"][kind] = dict(task_cfg["params"])
 
-    if task_cfg.get("features") == "vol":
-        names = config["features"]["full_set"] + list(VOLATILITY_FEATURES)
-    else:
-        names = config["features"][f"{task_cfg.get('features', 'core')}_set"]
+    names = feature_names_for(task_cfg.get("features", "core"), config)
 
     if task == "volatility":
         from experiments.run_experiment import volatility_target

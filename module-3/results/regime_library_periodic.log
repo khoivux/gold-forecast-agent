@@ -1,0 +1,61 @@
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.29724
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+  vang       RelMAE NR 0.9336 | LIB 0.9313 | LIB-P 0.9355
+    LIB-P: 5 lan goi lai / 60 lan kiem tra + 3 drift   vs NR p=0.3768 thua
+    LIB  : 1 lan goi lai   vs NR p=0.0115 thang
+    LIB-P goi lai: 2015-01-22->lib0, 2023-01-30->lib0, 2023-05-01->lib1, 2024-04-30->lib0, 2026-01-26->lib0
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.48650
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+  bac        RelMAE NR 0.9305 | LIB 0.9255 | LIB-P 0.9302
+    LIB-P: 5 lan goi lai / 52 lan kiem tra + 3 drift   vs NR p=0.9242 thang
+    LIB  : 1 lan goi lai   vs NR p=0.0273 thang
+    LIB-P goi lai: 2015-07-23->lib0, 2018-01-25->lib2, 2020-04-29->lib1, 2024-04-30->lib1, 2025-07-31->lib1
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.75321
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+  bach kim   RelMAE NR 0.9534 | LIB 0.9534 | LIB-P 0.9582
+    LIB-P: 2 lan goi lai / 65 lan kiem tra + 3 drift   vs NR p=0.1352 thua
+    LIB  : 0 lan goi lai   vs NR p=nan thua   [khong kich hoat]
+    LIB-P goi lai: 2011-07-20->lib0, 2025-01-30->lib1
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.80139
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+  palladium  RelMAE NR 0.9391 | LIB 0.9391 | LIB-P 0.9512
+    LIB-P: 18 lan goi lai / 74 lan kiem tra + 3 drift   vs NR p=0.0531 thua
+    LIB  : 0 lan goi lai   vs NR p=nan thua   [khong kich hoat]
+    LIB-P goi lai: 2010-07-21->lib0, 2011-07-20->lib1, 2011-10-18->lib0, 2012-07-19->lib0, 2012-10-17->lib1, 2014-01-22->lib0, 2014-07-23->lib1, 2017-04-26->lib0, 2018-04-27->lib1, 2018-10-25->lib0, 2019-04-30->lib1, 2019-10-28->lib0, 2021-07-29->lib1, 2023-08-01->lib0, 2024-07-31->lib0, 2025-01-30->lib1, 2025-07-31->lib0, 2026-01-30->lib1
+
+====================================================================================
+  PHAN QUYET THEO TIEU CHI DA DANG KY
+====================================================================================
+  (1) LIB-P thang NR p<0.05:     0 / 4 tai san  (can >= 3)
+  (2) LIB-P goi lai >= 5 lan:    3 / 4 tai san  (can >= 3)
+  -> THAT BAI
+
+  Phu (LIB, nhan rong vong 6b tren tai san MOI):
+    bach kim   khong kich hoat (0 lan goi lai)
+    palladium  khong kich hoat (0 lan goi lai)
+
+Wrote -> results/regime_library_periodic.csv

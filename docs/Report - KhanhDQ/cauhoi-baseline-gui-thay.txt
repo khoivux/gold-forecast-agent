@@ -1,0 +1,459 @@
+===============================================================================
+CÂU HỎI GỬI THẦY — VỀ VIỆC CHỌN BASELINE VÀ Ý NGHĨA CỦA MÔ HÌNH
+Người hỏi: KhanhDQ (Member 3 — Online & Continual Learning)
+Đề tài: Ứng dụng Online Continual Learning và Explainable AI trong AI Agent
+        dự đoán giá vàng
+Ngày: 20/10/2026 (cập nhật lần 4: thêm mục 3.3, câu 4; sửa mục 8; thêm 9.5–9.6)
+===============================================================================
+
+
+1. CÂU HỎI CHÍNH
+-------------------------------------------------------------------------------
+Thầy ơi, em chọn baseline là "giá vàng dự đoán ở ngày t+1 bằng đúng giá vàng
+ngày t" (tức dự báo lợi suất = 0; còn gọi là persistence hoặc random-walk
+baseline). Em so sánh khoảng một chục mô hình với baseline này thì thấy mô
+hình tốt nhất cũng chỉ hơn baseline được rất ít.
+
+Theo em tìm hiểu thì baseline kiểu này khá chuẩn, và thậm chí còn mạnh hơn
+một số mô hình trong các bài báo hiện tại, vì dự báo con số tài chính vốn rất
+khó chính xác.
+
+Vậy thầy cho em hỏi: mô hình của em như vậy thì CÓ Ý NGHĨA GÌ KHÔNG ạ?
+
+Bốn câu hỏi cụ thể em xin phép đặt ở MỤC 7 cuối văn bản.
+
+
+2. SỐ LIỆU CỦA EM ĐƯỢC TÍNH NHƯ THẾ NÀO
+-------------------------------------------------------------------------------
+Em xin trình bày rõ phần này trước, vì nếu không nói rõ thì các con số bên
+dưới sẽ không đọc được.
+
+2.1. Dữ liệu
+  Nguồn:        giá vàng tương lai COMEX, mã GC=F (qua yfinance)
+  Tần suất:     theo ngày (giá đóng cửa phiên)
+  Giai đoạn:    2003-01-03 → 2026-10-15, tổng 5.975 phiên
+  Chuỗi kèm:    9 chuỗi — vàng, DXY (chỉ số USD), VIX, lãi suất thực 10Y
+                (DFII10), dầu WTI, S&P 500, bạc, lãi suất danh nghĩa 10Y
+                (DGS10), breakeven inflation (T10YIE)
+  Lịch chuẩn:   lịch giao dịch của vàng; các chuỗi khác forward-fill, TUYỆT
+                ĐỐI không nội suy (nội suy sẽ dùng giá trị tương lai)
+  Độ trễ công bố: mỗi chuỗi bị dịch tiến theo đúng số ngày trễ công bố thật
+                của nó, để tại thời điểm t mô hình chỉ thấy những gì thực sự
+                đã công bố trước t
+
+2.2. Cách chia dữ liệu
+  Pretrain:     2003-01-01 → 2008-12-31  (chỉ dùng để khởi tạo, KHÔNG chấm điểm)
+  Đánh giá:     2009-01-01 → nay          (4.473 phiên, mọi con số dưới đây)
+
+  Mọi lựa chọn thiết kế (chọn feature, chọn siêu tham số, chọn horizon) đều
+  thực hiện TRÊN CỬA SỔ PRETRAIN. Chọn trên giai đoạn đánh giá rồi báo kết quả
+  trên cùng giai đoạn đó là rò rỉ.
+
+2.3. Giao thức đánh giá: prequential (test-then-train)
+  Đi MỘT lượt duy nhất theo thời gian. Ở mỗi phiên t:
+      (1) mô hình dự báo trước, chưa thấy đáp án
+      (2) con số dự báo được ghi lại và chấm điểm
+      (3) CHỈ SAU ĐÓ nhãn mới được dùng để cập nhật mô hình
+  Nhãn của phiên t chỉ "đáo hạn" sau h phiên, nên em dùng một hàng đợi trễ:
+  nhãn nằm trong hàng đợi và không ai được dùng cho tới khi đủ h phiên.
+  (Tham chiếu: Gama, Sebastião & Rodrigues, 2013 — tài liệu em đã gửi thầy)
+
+2.4. Mục tiêu dự báo và baseline, viết bằng công thức
+  Mục tiêu:   y_t = ln( P_{t+h} / P_t )        (log return sau h phiên)
+  BASELINE:   ŷ_t = 0        ⇔  "giá t+h = giá t"
+  Mô hình:    ŷ_t = f(x_t), với x_t là feature chỉ dùng dữ liệu tới thời điểm t
+
+  Sai số:     e_t = y_t − ŷ_t
+  MAE (%)   = 100 × trung bình |e_t|
+  RMSE (%)  = 100 × căn của trung bình e_t²
+
+2.5. Ví dụ thật để thầy kiểm tay (5 phiên gần nhất trong dữ liệu)
+
+  2026-10-01  P_t = $4202.30
+     giá thực tế t+1  = P_t · exp(−0.009564) = $4162.30
+     BASELINE dự báo  = P_t · exp(0)         = $4202.30   sai $40.00
+     Mô hình dự báo   = P_t · exp(+0.000648) = $4205.02   sai $42.72
+
+  2026-10-02  P_t = $4162.30
+     giá thực tế t+1  = P_t · exp(−0.001322) = $4156.80
+     BASELINE         = $4162.30   sai  $5.50
+     Mô hình          = $4167.84   sai $11.04
+
+  2026-10-05  P_t = $4156.80
+     giá thực tế t+1  = P_t · exp(+0.007263) = $4187.10
+     BASELINE         = $4156.80   sai $30.30
+     Mô hình          = $4159.54   sai $27.56
+
+  2026-10-06  P_t = $4187.10
+     giá thực tế t+1  = P_t · exp(−0.011143) = $4140.70
+     BASELINE         = $4187.10   sai $46.40
+     Mô hình          = $4189.68   sai $48.98
+
+  2026-10-07  P_t = $4140.70
+     giá thực tế t+1  = P_t · exp(+0.003929) = $4157.00
+     BASELINE         = $4140.70   sai $16.30
+     Mô hình          = $4145.07   sai $11.93
+
+  Thầy thấy ngay bản chất vấn đề: mô hình dự báo lợi suất khoảng +0,06% đến
+  +0,13% mỗi phiên, trong khi biến động thực tế là ±0,4% đến ±1,1%. Mô hình
+  gần như luôn dự "nhích nhẹ lên", nên có phiên nó hơn baseline, có phiên kém,
+  và trung bình lại thì gần như bằng nhau.
+
+2.6. Mỗi con số nằm ở file nào (để thầy đối chiếu được)
+  module-3/results/return_h1_core/table1_main.csv     bảng chính h=1
+  module-3/results/return_h5_core/table1_main.csv     bảng chính h=5
+  module-3/results/return_h1_core/predictions.csv     từng phiên: y thật, dự
+                                                      báo của từng mô hình, giá
+  module-3/results/volatility_h5_vol/table1_main.csv  nhiệm vụ biến động
+  Script sinh ra: module-3/experiments/run_experiment.py
+  Công thức metric: module-3/metrics/accuracy.py
+  Kiểm định:       module-3/metrics/inference.py
+
+
+3. KẾT QUẢ CỦA EM
+-------------------------------------------------------------------------------
+3.1. Dự báo lợi suất 1 phiên (h=1), 4.473 phiên 2009→2026
+
+    Mô hình              MAE (%)   RMSE (%)      R²     p vs baseline
+    ----------------------------------------------------------------
+    BASELINE (ŷ=0)        0.7756     1.1082   -0.0010        --
+    SGD / PassiveAggr.    0.7737     1.1096   -0.0035      0.197
+    (mô hình tốt nhất)
+
+    → Hơn baseline 0,0019 điểm %. KHÔNG có ý nghĩa thống kê (p = 0,197).
+
+3.2. Dự báo lợi suất 5 phiên (h=5)
+
+    Mô hình              MAE (%)   RMSE (%)      R²     p vs baseline
+    ----------------------------------------------------------------
+    BASELINE (ŷ=0)        1.8013     2.3989   -0.0055        --
+    Online (tốt nhất)     1.7880     2.3944   -0.0016      0.042
+
+    → Hơn baseline 0,0133 điểm %, p = 0,042.
+
+    Em TỰ KIỂM TRA lại độ bền của con số p = 0,042 này và nó KHÔNG đứng vững:
+      • trượt hiệu chỉnh Bonferroni cho 4 horizon đã thử (ngưỡng 0,0125)
+      • chỉ xuất hiện ở nửa sau giai đoạn (2009-2017 p = 0,359)
+      • KHÔNG lặp lại trên bạc (RelMAE 1,0019, p = 0,54)
+      • lặp lại được trên S&P 500 (h=5: 0,9813; h=10: 0,9648)
+
+    Kiểm định dùng: Diebold-Mariano với sai số chuẩn Newey-West (HAC, lag 5),
+    khoảng tin cậy 95% bằng moving block bootstrap có ghép đôi (block 20 phiên),
+    và hiệu chỉnh đa so sánh Romano-Wolf stepdown khi so nhiều mô hình cùng lúc.
+
+    Em tự đánh giá: CHƯA ĐỦ BẰNG CHỨNG để nói mô hình thắng baseline trên
+    nhiệm vụ dự báo lợi suất vàng theo ngày.
+
+3.3. [MỚI — 20/10] Kiểm tra lại: phần "hơn baseline" là do DRIFT
+
+    Em nhận thấy MỌI kết quả dương của nhiệm vụ lợi suất đều có 3 đặc điểm:
+      • chỉ xuất hiện ở NỬA SAU giai đoạn (lúc vàng tăng đều $1.200 → $4.190)
+      • luôn lặp lại được trên S&P 500 (2009-2026 là đợt tăng giá dài nhất
+        lịch sử của S&P)
+      • KHÔNG BAO GIỜ lặp lại trên bạc (bạc không có xu hướng đều)
+
+    Một cách giải thích phủ cả ba: mô hình không dự báo được thời điểm, mà chỉ
+    học "tài sản này có xu hướng đi lên". Và baseline "lợi suất = 0" của em
+    giả định KHÔNG có xu hướng, nên quá yếu để nhận ra điều đó.
+
+    Nên em thêm một baseline thứ hai, đúng là cái Welch & Goyal (2008) và
+    Campbell & Thompson (2008) dùng:
+
+        B0:  ŷ_t = trung bình của mọi lợi suất ĐÃ quan sát trước t
+             (nhân quả, không biết trước xu hướng 2017-2026)
+
+    Kết quả, 3 tài sản × 4 thiết kế × 2 mô hình = 24 ô:
+
+        Thắng baseline "lợi suất = 0" có ý nghĩa (p<0,05):    12 / 24
+        Thắng baseline "trung bình lịch sử" có ý nghĩa:         0 / 24
+
+    Ô tốt nhất của nhiệm vụ lợi suất (vàng, h=5, mô hình online):
+        so với "lợi suất = 0":       1,8013% → 1,7881%   hơn 0,0131   p=0,042
+        so với "trung bình lịch sử": 1,7894% → 1,7881%   hơn 0,0013   p=0,81
+        → khoảng 90% phần "hơn baseline" chỉ là drift.
+
+    Em nghĩ điều này KHÔNG có nghĩa mô hình sai: so với persistence nó thực
+    sự dự báo con số tốt hơn. Nhưng một hằng số chỉ có 1 tham số (trung bình
+    lịch sử) làm được y như vậy, nên độ phức tạp của mô hình không thêm gì.
+
+    Em đã thử thêm 6 vòng thí nghiệm để tìm cách thắng trung bình lịch sử —
+    combination forecast (Rapach, Strauss & Zhou 2010), horizon dài theo
+    time-series momentum (Moskowitz et al. 2012), nhãn không gối nhau, cổng
+    theo biến động — và đăng ký tiêu chí thành công TRƯỚC khi chạy (khóa bằng
+    commit git, có timestamp). Cả hai lần xác nhận ngoài mẫu đều THẤT BẠI.
+    Em tính power trước thì thấy hiệu ứng em đang tìm (R²oos cỡ 0,4%) nằm
+    đúng ở giới hạn phát hiện của 18 năm dữ liệu ngày.
+
+
+4. CHỖ EM NGHI THẦY THẤY KHÓ ĐỐI CHIẾU — VẤN ĐỀ ĐƠN VỊ
+-------------------------------------------------------------------------------
+Em nghĩ lý do số liệu của em khó so với các bài báo là vì ĐƠN VỊ KHÁC NHAU.
+Các bài báo thường báo RMSE bằng USD trên MỨC GIÁ, còn em báo MAE bằng % trên
+LOG RETURN. Hai thang này không bắc cầu trực tiếp được.
+
+Nên em tính CÙNG MỘT MÔ HÌNH ra bốn cách biểu diễn, trên cùng 4.473 phiên
+(giá vàng trung bình giai đoạn này là $1.755/oz):
+
+    cách biểu diễn      MAE %   MAE USD  RMSE USD   R² MỨC GIÁ   R² RETURN
+    ----------------------------------------------------------------------
+    BASELINE (ŷ=0)     0.7756     14.66     26.63     0.998994   -0.000994
+    Mô hình em         0.7737     14.61     26.62     0.998994   -0.003467
+
+ĐIỂM QUAN TRỌNG NHẤT CỦA CẢ VĂN BẢN NÀY:
+
+  Cột "R² MỨC GIÁ" bằng 0,998994 cho CẢ baseline VÀ mô hình — giống nhau đến
+  6 chữ số thập phân. Vì giá vàng tự tương quan gần như hoàn hảo, nên bất kỳ
+  thứ gì dự báo mức giá cũng đạt R² ≈ 0,999, KỂ CẢ luật "giá mai = giá nay".
+
+  Do đó R² (hoặc RMSE) trên MỨC GIÁ không đo được kỹ năng dự báo. Nó chỉ đo
+  việc giá vàng hôm nay gần giá vàng hôm qua — điều đã biết trước.
+
+  Nhưng đó lại chính là con số mà rất nhiều bài báo dùng để báo kết quả.
+
+
+5. SO SÁNH VỚI CÁC BÀI BÁO (em đọc kỹ và tự kiểm lại 2 bài)
+-------------------------------------------------------------------------------
+5.1. Một bài trên PLOS ONE (2024), 5 mô hình deep learning dự báo giá vàng
+
+    Bài báo tự công bố (bảng ở trang 11):
+        5 mô hình DL:  RMSE  34,87 – 38,01     R²  0,91 – 0,95
+
+    Em tự tính baseline naive ("giá mai = giá nay") trên CÙNG giai đoạn:
+        BASELINE:      RMSE  14,94              R²  0,9963
+
+    → CẢ NĂM mô hình deep learning của bài báo đều TỆ HƠN baseline, trên cả
+      hai metric. RMSE của họ gấp 2,3-2,5 lần baseline.
+    → Và chú ý R² của họ (0,91-0,95) nghe rất cao, nhưng vẫn THẤP HƠN 0,9963
+      của baseline — đúng hiện tượng em trình bày ở mục 4.
+
+5.2. Một bài trên arXiv (2025), machine learning dự báo giá vàng
+
+    Bài báo tự công bố:  MAE = 0,21 USD/ngày
+    Baseline naive:      MAE = 10,35 USD/ngày
+    → Tốt hơn baseline 49 lần.
+
+    Em cho rằng con số này bất khả về mặt kinh tế. Và em tìm được nguyên nhân
+    trong chính phần phương pháp của bài: họ dùng k-fold cross-validation NGẪU
+    NHIÊN trên chuỗi thời gian. Chia ngẫu nhiên nghĩa là fold huấn luyện chứa
+    những ngày SAU fold kiểm tra, tức mô hình được thấy tương lai.
+    Trong bảng benchmark của chính bài đó, 4 trong 5 mô hình có sai số thấp
+    hơn mức sàn hợp lý.
+
+5.3. Em xin phép nói thẳng nhận định của em
+
+    Baseline persistence chính là cái lọc ra được những kết quả như trên. Và
+    nếu vậy thì việc mô hình em "chỉ hơn baseline một chút" có thể là dấu hiệu
+    em làm ĐÚNG, chứ không phải làm kém. Nhưng em không dám tự kết luận, nên
+    xin ý kiến thầy ở mục 7.
+
+    (Ghi chú: em còn 8 bài khác trong danh sách tham khảo nhưng chưa đọc kỹ
+    đến mức tự tính lại được baseline của họ. Nếu thầy thấy cần, em sẽ làm
+    đúng quy trình này cho cả 8 bài: lấy giai đoạn và tần suất dữ liệu của
+    họ, tính baseline naive trên cùng giai đoạn, rồi đối chiếu.)
+
+
+6. MỘT KẾT QUẢ KHÁC CỦA EM THÌ LẠI DƯƠNG RÕ
+-------------------------------------------------------------------------------
+Em làm thêm một nhiệm vụ phụ: dự báo BIẾN ĐỘNG thay vì dự báo mức/hướng giá.
+  Mục tiêu:  y = ln( biến động 5 phiên tới / biến động 20 phiên qua )
+  Baseline:  ŷ = 0  ⇔  "biến động tuần tới bằng tháng vừa rồi"
+
+    MAE của mô hình / MAE của baseline = 0,9284
+    Khoảng tin cậy 95%: [0,9026 ; 0,9559]      p < 0,0001
+    Thắng baseline ở CẢ 8/8 chế độ thị trường (8 chế độ này em đăng ký trước
+    khi xem bất kỳ kết quả nào)
+    Sống sót qua hiệu chỉnh Romano-Wolf (p_fwer = 0,004 – 0,027)
+
+    [Kiểm lại 20/10] Nhãn này có trung bình KHÁC 0 (độ lệch chuẩn ước lượng từ
+    5 quan sát bị chệch xuống so với từ 20 quan sát), nên baseline "trung bình
+    lịch sử" thắng baseline "dự báo 0" có ý nghĩa (p < 0,0001). So với baseline
+    mạnh hơn đó, mô hình VẪN thắng nhưng ít hơn:
+        MAE mô hình / MAE trung bình lịch sử = 0,9578   KTC [0,9345 ; 0,9820]
+        p = 0,0002 (Diebold-Mariano), Clark-West p < 0,0001
+        R² (so với trung bình mẫu) = +6,7%
+    Tức khoảng 40% phần "hơn baseline 0" chỉ là độ chệch của nhãn.
+
+    [Tinh chỉnh siêu tham số] Em tinh chỉnh đồng thời learning rate, hệ số làm
+    trơn Polyak và hệ số hiệu chuẩn, CHỈ trên giai đoạn 2003-2008, và chỉ chọn
+    cấu hình đứng tốp ở CẢ giai đoạn yên (2005-07) lẫn khủng hoảng (2008). Đánh
+    giá đúng một lần trên 2009-2026: 0,9284 → 0,9233 (p = 0,017). Cấu hình mới
+    giữ được trên bạc nhưng không giữ trên bạch kim/palladium, nên em coi đây là
+    tinh chỉnh cho vàng chứ không phải cải tiến chung của mô hình.
+
+Và nó thắng cả họ GARCH, vốn là chuẩn mực của bài toán dự báo biến động:
+    GARCH(1,1) / GJR-GARCH / EGARCH thô:  1,0529 – 1,0558  (tệ hơn baseline)
+    EGARCH có hiệu chuẩn:                 0,9831
+
+[Bổ sung 20/10 — so với HAR] Đọc các nghiên cứu uy tín về biến động vàng, em
+thấy benchmark chuẩn của họ là HAR (Corsi 2009), mà em chưa so. Em chạy bổ
+sung (vòng 20, ghi tiêu chí trước): HAR fit OLS lại mỗi ngày trên toàn bộ
+dữ liệu quá khứ, cùng nhãn, cùng các phiên đánh giá:
+    HAR-log:  0,931 lần baseline        M2: 0,923 lần baseline
+    M2 so với HAR: MAE −0,9%, p = 0,30  → NGANG NHAU, không thắng.
+Tức là phần dự báo được của biến động chính là hiệu ứng HAR ("biến động có
+trí nhớ"); các đặc trưng thêm và việc học online không thêm được gì có ý
+nghĩa. Điều này khớp với văn liệu: thêm biến vào HAR chỉ cải thiện 0–4%.
+Chi tiết: file "sosanh-voi-paper-uy-tin.txt".
+
+[Bổ sung 20/10 — dữ liệu 5 phút, vòng 21] Trên biến động 5 phút của Risk
+Lab (nguồn của các bài uy tín), công thức M2 thua HAR khoảng 6%. Em kiểm thì
+nguyên nhân là cách chuẩn hoá đặc trưng (thống kê trôi theo thời gian), không
+phải học online: thuật toán online RLS cho kết quả trùng HAR. Em đã thử sửa
+(vòng 22, đăng ký trước) trên nhãn của dự án: không cải thiện, nên giữ cấu
+hình. Em cũng thử tái lập kết quả VRP dự báo lợi suất vàng (Nguyen et al.
+2019, JIMF) bằng dữ liệu miễn phí: R² ngoài mẫu âm ở mọi kỳ hạn 2014–2026,
+không tái lập. Chi tiết: mục 8–9 của file trên.
+
+[Bổ sung 20/10 — vòng 27] Em kiểm toán bộ dữ liệu gốc, sửa 2 lỗi nhỏ (độ trễ
+CPI, 4 phiên không chốt giá; kết quả không đổi) và thêm biến động kỳ vọng
+từ quyền chọn vàng (GVZ của CBOE). GVZ giúp có ý nghĩa: mô hình biến động
+từ 0,9233 xuống 0,9105 lần "giữ nguyên", R² từ 7,5% lên 10,4%. Chi tiết:
+mục 12 của file "sosanh-voi-paper-uy-tin.txt".
+
+[Bổ sung 23/10 — vòng 28] Lợi ích của biến động kỳ vọng được xác nhận lại
+trên bạc và dầu (dữ liệu chưa dùng). Ở cả hai, HAR + biến động kỳ vọng thắng
+mô hình M2, nên em chốt mô hình biến động là HAR + GVZ học online (RLS):
+0,898 lần "giữ nguyên", R² 15% trên 2009–2026. Chi tiết: mục 13.
+
+Em cũng tính TRẦN của R² cho nhiệm vụ này, vì nhãn đo biến động 5 phiên tới
+bằng chỉ 5 quan sát, nên một phần lớn phương sai của nhãn là nhiễu ước lượng
+mà KHÔNG mô hình nào dự được:
+    Var(nhãn) = 0,2497
+    Var(nhiễu ước lượng) ≈ 1/(2·df) = 0,125 với df = 4
+    → trần R² ≈ 50%, nên R² 6,7% là lấy được khoảng 1/8 lượng tín hiệu thực có.
+      (Bản trước em ghi "13,1%, khoảng 1/4" — con số đó so với baseline 0 nên
+      bị thổi phồng bởi độ chệch của nhãn; em đã đính chính.)
+
+
+7. BỐN CÂU HỎI CỤ THỂ EM MUỐN THẦY CHO Ý KIẾN
+-------------------------------------------------------------------------------
+Câu 1. Với nhiệm vụ dự báo lợi suất vàng theo ngày, một kết quả ÂM nhưng được
+       đo chặt (baseline đúng, có kiểm định, có hiệu chỉnh đa so sánh, có kiểm
+       chứng trên tài sản khác) thì có đủ làm kết quả cho đồ án không ạ? Hay
+       em bắt buộc phải có một con số dương?
+
+Câu 2. Em có nên chuyển trọng tâm sang nhiệm vụ BIẾN ĐỘNG (mục 6, kết quả
+       dương rõ) và trình bày nhiệm vụ lợi suất như một kết quả âm có kiểm
+       soát không ạ? Đề tài của em là về đóng góp của Online/Continual
+       Learning và XAI, nên em nghĩ không nhất thiết phải thắng ở nhiệm vụ
+       khó nhất.
+
+Câu 3. Em đọc được rằng trong literature dự báo lợi suất tài sản, việc mô hình
+       chỉ hơn baseline rất ít là chuyện BÌNH THƯỜNG:
+         • Meese & Rogoff (1983, Journal of International Economics): random
+           walk thắng các mô hình cấu trúc khi dự báo tỷ giá ngoài mẫu — kết
+           quả kinh điển của lĩnh vực
+         • Welch & Goyal (2008, Review of Financial Studies): phần lớn biến
+           dự báo phần bù rủi ro cổ phiếu KHÔNG sống nổi ngoài mẫu so với
+           trung bình lịch sử
+         • Campbell & Thompson (2008, Review of Financial Studies): nhưng một
+           R²_oos nhỏ (cỡ 0,5%/tháng) VẪN có ý nghĩa kinh tế với nhà đầu tư
+       Em hiểu như vậy có đúng không ạ? Và nếu đúng thì "hơn baseline bao
+       nhiêu" mới được coi là có ý nghĩa cho một đồ án tốt nghiệp ạ?
+
+       (Em xin lưu ý: R²_oos của em ở thang NGÀY và 5 NGÀY, không trực tiếp so
+       được với con số THÁNG trong các bài trên. Em nêu ra chỉ để hỏi về mặt
+       nguyên tắc, không dám nói là tương đương.)
+
+Câu 4. [MỚI] Sau phát hiện ở mục 3.3, em nên dùng baseline nào làm chính ạ?
+       Persistence ("lợi suất = 0") là cái em chọn ban đầu và là cái nhiều bài
+       báo dùng; trung bình lịch sử là cái literature dự báo lợi suất dùng.
+       Với vàng 2009-2026 hai cái cho kết luận khác nhau: mô hình thắng cái
+       thứ nhất ở một nửa số cấu hình, nhưng không thắng cái thứ hai ở cấu
+       hình nào. Em định báo cáo CẢ HAI và nói rõ vì sao chúng khác nhau —
+       thầy thấy vậy có được không ạ?
+
+
+8. NHỮNG GÌ EM ĐÃ THỬ VÀ KHÔNG ĂN THUA (để thầy biết em không bỏ sót)
+-------------------------------------------------------------------------------
+Mô hình:
+  • Deep learning: MLP / GRU / LSTM online (TBPTT), 5 seed — đều tệ hơn
+  • Cây: FIMT-DD, Adaptive Random Forest, SOKNL, Streaming GBT
+  • Kalman filter (hệ số biến thiên theo thời gian)
+  • Gradient boosting (LightGBM, XGBoost) cho mô hình retrain định kỳ
+  • Ensemble có trọng số (exponential weights)
+  • Pretrain seeding: nối mô hình offline với online ở mức tham số
+  • Continual learning: replay buffer + cửa kiểm chống quên (catastrophic
+    forgetting), có đo bằng ma trận chuyển chế độ 8×8
+  → Trên nhiệm vụ lợi suất, mô hình ĐƠN GIẢN NHẤT (online thuần) lại tốt nhất.
+    Mọi lớp máy móc phức tạp hơn đều làm TỆ hơn.
+
+Biểu diễn đầu vào:
+  • 8 / 21 / 77 feature, và cửa sổ 10-20 ngày trải phẳng (90-180 cột)
+  → càng nhiều feature càng tệ; 180 cột là tệ nhất.
+
+Dữ liệu bổ sung:
+  • thêm 5 chuỗi giá/macro (dầu, S&P 500, bạc, lãi suất 10Y, breakeven)
+  • thêm chỉ số Rủi ro Địa chính trị GPR daily (Caldara & Iacoviello, 2022,
+    American Economic Review), độ dốc đường cong lãi suất, CPI yoy, tỷ lệ
+    vàng/bạc, RSI, MACD, Bollinger width
+  → tất cả đều KHÔNG giúp. Lớp dữ liệu tin tức/địa chính trị còn làm tệ hơn.
+
+Về so sánh online với retrain định kỳ (em đã kiểm lại ngày 20/10):
+  Ban đầu em kết luận "online thắng retrain định kỳ", vì mô hình retrain định
+  kỳ ở h=5 có MAE 1,8656% so với baseline 1,8013% (p = 0,0024).
+  Nhưng mô hình retrain đó chỉ train trên 2 NĂM dữ liệu gần nhất. Em kiểm tra
+  thì thấy chính cái cửa sổ cứng 2 năm (vứt bỏ mọi dữ liệu cũ hơn) làm nó quên
+  thảm họa. Khi cho mô hình retrain dùng TOÀN BỘ lịch sử:
+
+      h=5        MAE      so với online (M1a)
+      online     1,7882%
+      retrain    1,7962%  p = 0,18   → HÒA
+      (2 năm)    1,8656%  p = 0,0001 → thua
+
+  Nên kết luận đúng là hẹp hơn: online thắng retrain CỬA SỔ TRƯỢT (vì cửa sổ
+  ngắn gây quên), còn so với retrain trên toàn bộ lịch sử thì HÒA về độ chính
+  xác. Trên nhiệm vụ biến động em ra kết quả tương tự, và ở đó online rẻ hơn
+  13 lần trở lên, không phải lưu dữ liệu.
+
+
+9. CÁC HƯỚNG ĐÃ THỬ THÊM (20/10) VÀ KẾT QUẢ
+-------------------------------------------------------------------------------
+Mỗi hướng dưới đây em đều đăng ký tiêu chí thành công TRƯỚC khi chạy, bằng một
+commit git riêng có timestamp, để không tự hợp lý hóa kết quả sau khi thấy.
+
+(1) Horizon dài + momentum dài (Moskowitz, Ooi & Pedersen 2012): gộp về tuần
+    và tháng để nhãn KHÔNG GỐI NHAU. → Không thắng trung bình lịch sử.
+(2) Combination forecast (Rapach, Strauss & Zhou 2010) — phương pháp duy nhất
+    literature chứng minh thắng được trung bình lịch sử. → Không thắng.
+(3) Trên loss bình phương (thước đo của literature, kiểm định Clark-West 2007),
+    có tín hiệu nhỏ ở giai đoạn biến động cao, bền khi bỏ ngày cực đoan.
+    → Nhưng TRƯỢT cả hai lần xác nhận ngoài mẫu đã đăng ký trước, trên bạch
+      kim / palladium / đồng (tài sản chưa từng dùng).
+(4) Phần continual learning — trả lời "khi có drift, học sao để không quên":
+    em thử một kho model theo chế độ thị trường: khi drift, lưu model cũ lại,
+    và gọi lại model của chế độ cũ khi chế độ đó quay lại. Trên nhiệm vụ biến
+    động, gọi lại có hiệu ứng riêng đo được (vàng p=0,012; bạc p=0,027) — vàng
+    tự gọi lại model tháng 4/2011 vào tháng 1/2026, lúc vàng lại lập đỉnh.
+    → Nhưng chỉ có 1 lần gọi lại mỗi tài sản, và không lặp lại được trên tài
+      sản mới. Em ghi nhận là một quan sát, chưa phải kết luận.
+
+(5) Một quy luật dự báo ĐÃ CÔNG BỐ trên chính giá vàng bị đảo ngược:
+    Baur (2013, Research in International Business and Finance) tìm thấy vàng
+    có lợi suất dương bất thường vào tháng 9 và tháng 11 (mẫu 1980-2010). Em
+    kiểm tra lại trên 2011-2026 — hoàn toàn ngoài mẫu của ông:
+        2003-2010 (trùng mẫu Baur):  tháng 9+11 hơn các tháng khác +4,40%/tháng
+        2011-2026 (ngoài mẫu):       tháng 9+11 KÉM các tháng khác  −2,65%/tháng
+    Ai làm theo phát hiện này từ 2011 thì dự báo tệ hơn cả trung bình lịch sử.
+    (Kết quả khớp với lần kiểm lại của Potrykus & Augustynowicz 2024.)
+    Em nghĩ đây là một ví dụ thật về concept drift, rất hợp để mở đầu đồ án.
+
+(6) Vai trò thật của học online trong bài toán của em: em so một mô hình train
+    MỘT LẦN trên 2003-2008 rồi đóng băng với cùng mô hình đó học online.
+      • Nhiệm vụ biến động: HÒA — mô hình 2008 dùng tốt suốt 17 năm, vì quan hệ
+        biến động ổn định.
+      • Nhiệm vụ lợi suất: mô hình đóng băng tụt XUỐNG DƯỚI baseline, mô hình
+        online giữ được ở mức baseline (p ≈ 0,02).
+      • Với quy luật mùa thu ở mục (5): mô hình đóng băng mất 27%, mô hình
+        online có trí nhớ suy giảm chỉ mất 2% (gần bằng baseline).
+    Nên em định phát biểu: học online KHÔNG tạo ra tín hiệu dự báo, nhưng nó
+    HẠN CHẾ THIỆT HẠI khi quy luật đã học bị thay đổi. Thầy thấy cách phát biểu
+    này có ổn cho đồ án không ạ?
+
+Em cảm ơn thầy ạ.
+
+===============================================================================
+Mã nguồn và toàn bộ bảng kết quả: github.com/khoivux/DATN, nhánh feat/module-3
+Thư mục module-3/ — 34 file Python, 13 test chống rò rỉ dữ liệu, kết quả lưu
+ở module-3/results/
+===============================================================================
