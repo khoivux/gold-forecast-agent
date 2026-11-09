@@ -35,12 +35,16 @@ SNAPSHOT_FILES = ("gold_daily.csv", "features_daily.csv")
 
 
 def _sha256(path) -> str:
-    """Mã SHA-256 của một file (đọc theo khối để không tốn bộ nhớ)."""
-    digest = hashlib.sha256()
+    """Mã SHA-256 của nội dung file **sau khi quy xuống dòng về LF**.
+
+    Git (core.autocrlf) lưu file với LF nhưng có thể trả về CRLF trên Windows; nếu băm
+    nguyên byte thì cùng một dữ liệu sẽ ra mã khác nhau tuỳ máy và ``load_snapshot`` báo
+    nhầm là file bị sửa. Quy về LF trước khi băm thì mã giống nhau trên mọi máy, mà
+    vẫn phát hiện được mọi thay đổi về nội dung.
+    """
     with open(path, "rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
+        content = handle.read().replace(b"\r\n", b"\n")
+    return hashlib.sha256(content).hexdigest()
 
 
 def snapshot_dir(tag: str):

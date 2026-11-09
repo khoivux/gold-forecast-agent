@@ -29,8 +29,8 @@
   ],
   "target": "target_return",
   "sha256": {
-    "gold_daily.csv": "0999d80a40ba4dd23a4aaa4d897a8c81e23162fda5459a28996407f71e22422d",
-    "features_daily.csv": "b8ae3c848f7223a49bd67fd63569d28a0e31b39701df1d9e07fcfec80a256bef"
+    "gold_daily.csv": "c05dc438a3e20f23c05ca328dc6e068846854c40134639006521a6a6aafa7b38",
+    "features_daily.csv": "26a2517e7cffbe19b6d13dea8c52fcdece170446017237e8618bdff5d3ca75bf"
   },
   "raw_sources": {
     "gold": {
@@ -131,5 +131,6 @@
       "last": "2026-11-03",
       "downloaded": "2026-11-09T15:11:52"
     }
-  }
+  },
+  "sha256_note": "SHA-256 tinh tren noi dung da quy xuong dong ve LF (khong phu thuoc core.autocrlf)"
 }
