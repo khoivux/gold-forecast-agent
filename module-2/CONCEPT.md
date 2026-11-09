@@ -31,17 +31,21 @@ DATN/
 └── requirements.txt         ← Dependencies
 
 module-3/                    ← [M3] Online + Continual Learning (độc lập, dữ liệu THEO NGÀY)
-├── config/online_config.yaml  ← mọi hằng số: mốc chia, 8 chế độ thị trường, α, ngưỡng
-├── build_dataset.py           ← tải + căn dữ liệu (yfinance + FRED)
-├── data_io/                   ← download.py, align.py
-├── features/                  ← online_features.py (bộ tạo feature có trạng thái)
-├── core/                      ← prequential.py, delay_queue.py, normalizer.py, pretrain.py
-├── learners/                  ← base.py (B1), online.py (CapyMOA), periodic.py (B2)
-├── metrics/                   ← accuracy, fading, inference, drift_response, cost
-├── plots/                     ← G1, G2, G3
-├── experiments/               ← run_experiment.py, tune_pretrain.py
-├── tests/                     ← test_leakage.py (13 test)
-└── results/                   ← bảng CSV + hình PNG
+├── README.md                  ← sơ đồ module-3
+├── final/                     ← CODE CUỐI CÙNG (từ 09/11/2026)
+│   ├── config/                  data.yaml (14 chuỗi, độ trễ), concepts.yaml (21 feature → 10 concept)
+│   ├── data_pipeline/           tải thô, căn lịch, cập nhật hằng ngày, snapshot
+│   ├── features/                build_features.py (21 feature log return)
+│   ├── tests/                   chống rò rỉ, canh giữ bộ feature đã chốt
+│   └── data/                    feature_shortlist.md, snapshot_2026-11-06/ (dữ liệu chốt)
+└── experiments/               ← CODE CŨ (vòng 1–38), giữ để tham khảo; chạy từ module-3/experiments/
+    ├── config/online_config.yaml  ← mọi hằng số: mốc chia, 8 chế độ thị trường, α, ngưỡng
+    ├── build_dataset.py           ← tải + căn dữ liệu (yfinance + FRED)
+    ├── data_io/ features/ core/ learners/ continual/ metrics/ plots/
+    ├── experiments/               ← 68 script thí nghiệm (run_experiment.py, ...)
+    ├── tests/                     ← test_leakage.py, test_learners.py
+    ├── results/                   ← bảng CSV + hình PNG
+    └── README.md, EXPERIMENTS.md, feature.md
 ```
 
 ---
@@ -123,7 +127,7 @@ số quên vừa phải (0,0686) vì trí nhớ suy giảm theo hàm mũ.
 
 **H2 phát biểu lại:** online đạt độ chính xác ngang retrain theo lô trên toàn bộ
 lịch sử với 1/63 chi phí và không lưu dữ liệu; thắng áp đảo retrain cửa sổ trượt.
-Chi tiết từng vòng: `module-3/EXPERIMENTS.md`.
+Chi tiết từng vòng: `module-3/experiments/EXPERIMENTS.md`.
 
 B1 (dự báo lợi suất 0) **quá yếu** cho tài sản có xu hướng: vàng tăng
 $1.200 → $4.190 trong 2017–2026. Benchmark đúng theo literature (Welch &
@@ -379,4 +383,6 @@ M3 (nếu có) ─────────────────────�
 | 2026-10-26 | M3 | Vòng 34: `module-3/experiments/module2_vs_current.py` — dựng lại bộ đặc trưng module-1 và chạy 6 mô hình module-2 với đúng tham số; cả 6 kém trung bình lịch sử và kém M2 của module-3 (2,3–21,7% MAE). Chẩn đoán: feature dạng mức, quá phức tạp, học nhiễu |
 | 2026-10-26 | M3 | Vòng 35: `module-3/experiments/module2_folds.py` — mọi cấu hình module-3 chạy trên 22 feature module-1 (bộ tạo feature đọc cột có sẵn) và 6 mô hình module-2, đánh giá theo từng mốc chia của TimeSeriesSplit |
 | 2026-11-03 | M3 | Thêm `module-3/feature.md`: chốt 8 feature của mô hình log return (công thức, nguồn, độ trễ, luồng sinh, thống kê, VIF, ablation, giới hạn) |
+| 2026-11-09 | M3 | Thêm `module-3/final/`: pipeline dữ liệu 14 chuỗi miễn phí (Yahoo, Treasury, NY Fed EFFR, GPR, GLD holdings, CFTC), cập nhật hằng ngày; 21 feature log return, mapping trong `module-3/final/config/concepts.yaml` (10 concept); chốt dữ liệu đến phiên 06/11/2026 (`snapshot_2026-11-06`, SHA-256) và chốt 21 feature (L10). Ghi chép: `module-3/final/data/feature_shortlist.md` |
+| 2026-11-09 | M3 | Gom toàn bộ code cũ của module-3 (vòng 1–38) vào `module-3/experiments/` để tham khảo; đường dẫn cũ `module-3/<x>` nay là `module-3/experiments/<x>` (các dòng changelog trước giữ nguyên đường dẫn lúc đó) |
 | | | *(Thêm dòng mới khi có thay đổi)* |

@@ -1,23 +1,9 @@
-# Du lieu tho tai ve -- tai lai bang: python build_dataset.py
-data/raw/
-
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .env
 
-# .gitignore o goc repo chan *.csv (quy tac danh cho du lieu tho). Bang ket qua
-# va dataset da can khop LA san pham cua do an nen phai nam trong git.
-!results/**/*.csv
-!data/processed/*.csv
-
-# ...nhung hai file nay tai sinh duoc bang mot lenh chay va nang ~1.5 MB moi cai
-results/**/predictions.csv
-results/**/fading_curves.csv
-
-# Dump du bao / mang trung gian -- tai sinh bang cach chay lai script tuong ung
-results/complementary_pred_*.csv
-results/explain_arrays.npz
+# Code cu (luu tham khao) co .gitignore rieng: experiments/.gitignore
 
 # final/: du lieu tho va du lieu "song" (cap nhat moi sang boi update_daily) khong vao git;
 # dung lai bang python -m final.data_pipeline.update_daily. Du lieu cho luan van la snapshot ben duoi.

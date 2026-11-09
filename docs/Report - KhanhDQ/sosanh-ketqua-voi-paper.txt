@@ -3,8 +3,8 @@ KhanhDQ — Module 3 (Online & Continual Learning) — 20/10/2026
 -------------------------------------------------------------------------------
 Bài báo: thư mục "docs/Report - KhanhDQ/Tài liệu tham khảo" (10 bài về giá vàng;
          bài Gama et al. về stream learning không thuộc phạm vi so sánh này).
-Số liệu tính lại: module-3/experiments/compare_papers.py
-                  -> module-3/results/compare_papers.csv
+Số liệu tính lại: module-3/experiments/experiments/compare_papers.py
+                  -> module-3/experiments/results/compare_papers.csv
 Chạy lại:  cd module-3  &&  python experiments/compare_papers.py  (~15 giây)
 -------------------------------------------------------------------------------
 

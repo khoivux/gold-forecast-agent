@@ -1,6 +1,6 @@
 """Căn các chuỗi thô theo lịch phiên giao dịch vàng → ``final/data/processed/gold_daily.csv``.
 
-Ba quy tắc (lấy từ ``module-3/data_io/align.py``), đều để chống rò rỉ thông tin
+Ba quy tắc (lấy từ ``module-3/experiments/data_io/align.py`` — code cũ), đều để chống rò rỉ thông tin
 tương lai:
 
 1. **Lịch phiên vàng là lịch chuẩn.** Chỉ những ngày vàng COMEX có giá chốt mới

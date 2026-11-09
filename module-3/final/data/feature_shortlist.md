@@ -5,13 +5,14 @@
 >
 > Ghi lần đầu ngày 09/11/2026. Đây là các chuỗi thô KhanhDQ muốn giữ để cân nhắc
 > tiếp; sẽ còn hỏi thêm và bổ sung feature khác. Bộ 8 feature đang chạy trong code vẫn là `core_set`
-> ([`module-3/feature.md`](../../feature.md)) — file này **chưa** thay đổi gì trong config hay code.
+> ([`module-3/experiments/feature.md`](../../experiments/feature.md)) — file này **chưa** thay đổi gì trong config hay code.
 >
 > Nguyên tắc: chỉ dùng dữ liệu **thu thập miễn phí trên mạng**.
 >
-> Mọi đường dẫn trong file (`data/...`, `data_io/...`, `final/...`) tính từ thư mục `module-3/`.
+> Mọi đường dẫn trong file tính từ thư mục `module-3/`. Code cũ của module-3 (vòng 1–38) đã gom vào `experiments/`
+> ngày 09/11/2026 để tham khảo; code cuối cùng nằm ở `final/`.
 
-Ký hiệu trạng thái: ✔ đã có trong `data/processed/gold_daily.csv` (dataset cũ) · ⬇ trước chỉ tải riêng.
+Ký hiệu trạng thái: ✔ đã có trong `experiments/data/processed/gold_daily.csv` (dataset cũ) · ⬇ trước chỉ tải riêng.
 Từ 09/11/2026 cả 14 chuỗi được tải và căn lịch bằng code trong `final/data_pipeline/` (xem mục 5).
 
 ## 1. Danh sách
@@ -34,17 +35,17 @@ Từ 09/11/2026 cả 14 chuỗi được tải và căn lịch bằng code trong
 | 14 | `cftc_net` | CFTC COT legacy, vàng COMEX (088691): (đầu cơ long − short) / open interest | Tuần (chốt thứ Ba) / 7 ngày | ⬇ (09/11/2026) | `cftc_net`, `cftc_net_chg_4w` |
 
 Ghi chú:
-- **Mọi chuỗi chỉ lấy từ 01/01/2003** (theo `data.start` trong `config/online_config.yaml`), kể cả khi nguồn có
+- **Mọi chuỗi chỉ lấy từ 01/01/2003** (theo `data.start` trong `experiments/config/online_config.yaml`), kể cả khi nguồn có
   lịch sử dài hơn (ví dụ GPR có từ 1985).
 - "Độ trễ 1 ngày": ở phiên t dùng giá trị của ngày t−1, vì các chuỗi này chốt hoặc được công bố sau giờ chốt giá
-  vàng COMEX (13:30 ET). Quy ước giống `data_io/align.py`.
+  vàng COMEX (13:30 ET). Quy ước giống `experiments/data_io/align.py`.
 - Đã có trong dataset nhưng **không** giữ ở bản nháp này: `vix`, `nominal_10y`, `cpi`, `gvzr`, `gvzd`.
 
 ## 2. Lưu ý từng chuỗi
 
 **`effr`:** lãi suất Fed hiệu dụng (mức hiện tại, không phải kỳ vọng). Tải ngày 09/11/2026 từ API của NY Fed
 (`https://markets.newyorkfed.org/api/rates/unsecured/effr/search.csv?startDate=2003-01-01&endDate=...`) vì FRED từ chối
-kết nối lúc tải; đọc bằng `data_io.drivers.load_effr` (cùng định dạng file vòng 30). NY Fed công bố EFFR ngày d vào
+kết nối lúc tải; đọc bằng `load_effr` trong `experiments/data_io/drivers.py` (cùng định dạng file vòng 30). NY Fed công bố EFFR ngày d vào
 9:00 ET ngày d+1 → lùi 1 ngày lịch.
 - Dữ liệu thô: `final/data/raw/effr.csv` (tải bằng `download_raw`), không thiếu giá trị, 0,04–5,41%.
 - Đã nằm trong `final/data/processed/gold_daily.csv` (cột `effr`, lùi 1 ngày).
@@ -75,7 +76,7 @@ vị thế quá đông thường đi kèm rủi ro đảo chiều khi họ chố
 
 **`gpr`, `gpr_threat`, `gpr_act`:**
 - Nguồn: chỉ số rủi ro địa chính trị của Caldara & Iacoviello (*American Economic Review*, 2022), file
-  `https://www.matteoiacoviello.com/gpr_files/data_gpr_daily_recent.xls` — đúng nguồn `data_io/download.py` đang tải.
+  `https://www.matteoiacoviello.com/gpr_files/data_gpr_daily_recent.xls` — đúng nguồn `experiments/data_io/download.py` đang tải.
   Đây là kênh thông tin duy nhất trong danh sách được **đọc từ báo chí** (tỉ lệ bài báo nói về chiến tranh, khủng bố,
   căng thẳng), không phải một chuỗi giá.
 - `gpr_threat` (đe doạ) và `gpr_act` (hành động) tương quan 0,89 và 0,81 với `gpr`. Theo tác giả, phần đe doạ tác động
@@ -85,7 +86,7 @@ vị thế quá đông thường đi kèm rủi ro đảo chiều khi họ chố
   lệch 0,2–0,5%. Việc sửa tập trung vào vài tuần gần nhất trước ngày tải; số liệu cũ hơn vài tháng gần như không đổi.
   → Ghi vào phần giới hạn: rủi ro dùng số đã sửa là nhỏ và có giới hạn.
 - **Cuối tuần:** file có số liệu cả thứ Bảy, Chủ nhật (ít bài báo nên thấp hơn: trung bình thứ Bảy 86, Chủ nhật 74,
-  ngày thường 115–125). `align.py` cũ lấy giá trị ngày liền trước, nên phiên thứ Hai chỉ dùng số Chủ nhật. **Đã sửa
+  ngày thường 115–125). `experiments/data_io/align.py` cũ lấy giá trị ngày liền trước, nên phiên thứ Hai chỉ dùng số Chủ nhật. **Đã sửa
   trong `final/`:** phiên thứ Hai (và phiên sau ngày lễ) lấy **max** của các ngày từ sau phiên trước. Sau khi sửa, tỉ số
   GPR / nền 30 phiên của thứ Hai = 1,01, ngang các ngày khác; còn lệch nhẹ theo thứ (thứ Sáu 0,96, thứ Tư 1,05).
 - Ngày 09/02/2025 nguồn ghi GPR = 0 (dù có 333 bài báo) — giá trị có thật trong nguồn, cần xử lý khi tính tỉ số.

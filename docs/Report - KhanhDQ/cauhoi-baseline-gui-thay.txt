@@ -100,14 +100,14 @@ dưới sẽ không đọc được.
   và trung bình lại thì gần như bằng nhau.
 
 2.6. Mỗi con số nằm ở file nào (để thầy đối chiếu được)
-  module-3/results/return_h1_core/table1_main.csv     bảng chính h=1
-  module-3/results/return_h5_core/table1_main.csv     bảng chính h=5
-  module-3/results/return_h1_core/predictions.csv     từng phiên: y thật, dự
+  module-3/experiments/results/return_h1_core/table1_main.csv     bảng chính h=1
+  module-3/experiments/results/return_h5_core/table1_main.csv     bảng chính h=5
+  module-3/experiments/results/return_h1_core/predictions.csv     từng phiên: y thật, dự
                                                       báo của từng mô hình, giá
-  module-3/results/volatility_h5_vol/table1_main.csv  nhiệm vụ biến động
-  Script sinh ra: module-3/experiments/run_experiment.py
-  Công thức metric: module-3/metrics/accuracy.py
-  Kiểm định:       module-3/metrics/inference.py
+  module-3/experiments/results/volatility_h5_vol/table1_main.csv  nhiệm vụ biến động
+  Script sinh ra: module-3/experiments/experiments/run_experiment.py
+  Công thức metric: module-3/experiments/metrics/accuracy.py
+  Kiểm định:       module-3/experiments/metrics/inference.py
 
 
 3. KẾT QUẢ CỦA EM
@@ -455,5 +455,5 @@ Em cảm ơn thầy ạ.
 ===============================================================================
 Mã nguồn và toàn bộ bảng kết quả: github.com/khoivux/DATN, nhánh feat/module-3
 Thư mục module-3/ — 34 file Python, 13 test chống rò rỉ dữ liệu, kết quả lưu
-ở module-3/results/
+ở module-3/experiments/results/
 ===============================================================================
