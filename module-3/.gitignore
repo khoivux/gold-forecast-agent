@@ -18,3 +18,12 @@ results/**/fading_curves.csv
 # Dump du bao / mang trung gian -- tai sinh bang cach chay lai script tuong ung
 results/complementary_pred_*.csv
 results/explain_arrays.npz
+
+# final/: du lieu tho va du lieu "song" (cap nhat moi sang boi update_daily) khong vao git;
+# dung lai bang python -m final.data_pipeline.update_daily. Du lieu cho luan van la snapshot ben duoi.
+final/data/raw/
+final/data/processed/
+final/logs/
+# snapshot du lieu chot cho luan van: gold_daily + features vao git, file tho chi de tren may
+!final/data/snapshot_*/*.csv
+final/data/snapshot_*/raw/
