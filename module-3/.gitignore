@@ -13,3 +13,6 @@ final/logs/
 # snapshot du lieu chot cho luan van: gold_daily + features vao git, file tho chi de tren may
 !final/data/snapshot_*/*.csv
 final/data/snapshot_*/raw/
+
+# moi truong ao rieng cua module-3 (CapyMOA + Java), tao lai bang python -m venv .venv
+.venv/
