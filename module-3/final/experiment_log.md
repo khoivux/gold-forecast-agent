@@ -16,7 +16,7 @@
 | Code thử nghiệm `final/experiment/` | Xong, 36/36 test đạt | `ba5344f` |
 | Chọn ngưỡng drift trên giả lập | Xong | `ba5344f` |
 | Tune trên 2003–2008 | Xong (lần 2, tham số dùng chung) | `ba5344f` |
-| **Chạy đoạn test 2009+** (A, B, S2012/2016/2020, seed 2–5) | **Chưa chạy** | — |
+| **Chạy đoạn test 2009+** (A, B, S2012/2016/2020, seed 2–5) | **Xong 11/11/2026, chạy một lần** | code `07a6dec` |
 
 ## 1. Dòng thời gian
 
@@ -150,7 +150,87 @@ ghi đè hoạt động, số lời gọi `train` khớp tính tay (ví dụ M-A
 | `.gitignore` gốc bỏ qua mọi `*.csv` → bảng giả lập / tune không vào git | Thêm ngoại lệ `!final/results/**/*.csv` ở `module-3/.gitignore` |
 | Bộ phát hiện drift trung bình cần thang không phụ thuộc độ biến động | Chạy trên lợi suất chia σ20 (kẹp ±5), không trên lợi suất thô |
 
-## 7. Chạy đoạn test (ghi khi chạy)
+## 7. Chạy đoạn test (11/11/2026, chạy một lần)
 
-*Chưa chạy.* Thứ tự theo protocol mục 8: `run --design A --retrain` → `B`, `S2012`, `S2016`, `S2020` → `--design A
---seeds 2 3 4 5` → `evaluate`. Mỗi lượt chạy lưu commit, phiên bản thư viện, SHA-256 snapshot trong `run_info.json`.
+Code tại commit `07a6dec` (cây `final/` sạch, `run_info.json` của mỗi lượt ghi `git_dirty: false`). Lệnh:
+
+```
+python -m final.experiment.run --design A --retrain          # 4 model, seed 1 + offline train lại mỗi 63 phiên
+python -m final.experiment.run --design B                     # rồi S2012, S2016, S2020 (seed 1)
+python -m final.experiment.run --design A --seeds 2 3 4 5
+python -m final.experiment.evaluate --design A                # và B, S2012, S2016, S2020
+```
+
+Không có lỗi, không lượt nào chạy lại. Bảng đầy đủ: `results/<thiết kế>/summary/`. Đơn vị MAE / RMSE: % lợi suất log
+theo ngày.
+
+### 7.1 Thiết kế A (kết quả chính) — test 02/01/2009 → 05/11/2026, 4.487 phiên, seed 1
+
+| Model | MAE P1 | MAE P2 | MAE P3 | RMSE P1 / P2 / P3 | DA P1 / P2 / P3 (%) |
+|---|---|---|---|---|---|
+| M-SGD | 0,7767 | **0,7761** | 0,7775 | 1,1107 / 1,1105 / 1,1118 | 52,4 / 53,0 / 52,8 |
+| M-PA | 0,7870 | **0,7841** | 0,7859 | 1,1233 / 1,1208 / 1,1217 | 52,2 / 51,9 / 52,2 |
+| M-ARF | **0,7816** | 0,7818 | 0,7842 | 1,1138 / 1,1167 / 1,1195 | 51,8 / 52,6 / 51,7 |
+| M-SGBR | 0,8261 | **0,8246** | 0,8287 | 1,1649 / 1,1737 / 1,1783 | 51,2 / 50,1 / 50,3 |
+
+Kiểm định theo cặp (Diebold–Mariano trên |e| cho MAE; Holm trên 12 so sánh):
+
+| Model | P2 vs P1: ΔMAE (p thô → Holm) | P3 vs P2 | P3 vs P1 |
+|---|---|---|---|
+| M-SGD | −0,07% (0,058 → 0,63) | +0,17% (0,019 → 0,23) | +0,10% (0,15 → 1) |
+| M-PA | −0,36% (0,076 → 0,75) | +0,23% (0,26 → 1) | −0,14% (0,55 → 1) |
+| M-ARF | +0,02% (0,93 → 1) | +0,31% (0,21 → 1) | +0,33% (0,24 → 1) |
+| M-SGBR | −0,17% (0,83 → 1) | +0,49% (0,43 → 1) | +0,32% (0,70 → 1) |
+
+- **Online thuần (P2) so với offline (P1):** MAE thấp hơn ở 3/4 model (SGD, PA, SGBR), cao hơn rất ít ở ARF; mọi chênh
+  lệch < 0,4% và **không cặp nào có ý nghĩa sau Holm**. MSE và DA cũng không cặp nào có ý nghĩa.
+- **Online + continual (P3) so với online thuần (P2):** P3 **kém hơn ở cả 4 model** (+0,17% đến +0,49% MAE), nhất quán
+  về chiều nhưng không có ý nghĩa sau Holm.
+- **DA:** 50–53%, sát mức luôn đoán "tăng" (52,7%). Pesaran–Timmermann chỉ có M-ARF P2 có p thô < 0,05 (p = 0,006).
+- **Bỏ phiên roll GC=F** (D12-1): MAE giảm đều ~0,008 điểm ở mọi pipeline, thứ tự giữa các pipeline không đổi.
+- **5 seed** (mục 5.5): độ lệch chuẩn MAE qua seed ≤ 0,012 điểm (lớn nhất SGBR P1); trung bình qua 5 seed: SGD
+  0,7767 / 0,7761 / 0,7767, PA 0,7870 / 0,7841 / 0,7881, ARF 0,7807 / 0,7819 / 0,7846, SGBR 0,8285 / 0,8206 / 0,8281
+  (P1 / P2 / P3) — P2 tốt nhất ở SGD, PA, SGBR; P3 không tốt hơn P2 ở model nào.
+- **Offline train lại mỗi 63 phiên** (D12-2): MAE ≈ P2 ở SGD (0,7761 vs 0,7761), PA (0,7842 vs 0,7841), tốt hơn P1 / P2
+  rất ít ở ARF; kém hơn ở SGBR (0,8363, DM so với P2 p = 0,045). Không cặp nào có ý nghĩa sau hiệu chỉnh.
+- **Theo chế độ** (D8): P2 tốt hơn P1 ở đa số chế độ với SGD và PA; ở chế độ 5 (sốc COVID, ~45 phiên) P1 tốt nhất với
+  cả 4 model (P2 kém hơn P1: SGD +0,4%, PA +3,7%, ARF +1,4%, SGBR +12,7%).
+- **Quên** (D5, MAE ảnh chụp cuối − ảnh chụp cuối chế độ đó, trung bình 7 chế độ, đơn vị 1e-4): P2 −0,19 / +0,01 /
+  −1,39 / +0,09 và P3 −0,39 / −1,30 / +1,02 / −3,84 (SGD / PA / ARF / SGBR) — rất nhỏ so với MAE (~78e-4), không có chiều
+  nhất quán. P1 = 0 theo định nghĩa.
+- **Thiệt hại quanh sự kiện** (MAE 60 phiên sau / 250 phiên trước): ×1,9–2,2 (2011, 2013), ×2,35–2,5 (COVID 2020),
+  ×1,04–1,23 (2022, 2024); ba pipeline gần như như nhau.
+
+### 7.2 Drift P3 tự phát hiện (D9, thiết kế A)
+
+| Model | Mốc phát hiện (loại) | Trúng sự kiện | Bỏ sót | Báo động lạc |
+|---|---|---|---|---|
+| M-SGD, M-PA | 26/10/2011 (quan hệ + độ biến động), 24/04/2020 (quan hệ + độ biến động), 28/05/2025 (quan hệ + độ biến động), 02/04/2026 (quan hệ) | 06/09/2011 (trễ 36 phiên), 09/03/2020 (trễ 33 phiên) | 12/04/2013, 16/03/2022, 01/03/2024 | 2 |
+| M-ARF, M-SGBR | 26/10/2011, 24/04/2020 (quan hệ + độ biến động), 28/05/2025 (độ biến động) | như trên | như trên | 1 |
+
+**Bộ phát hiện drift trung bình lợi suất không báo lần nào** (đúng như giả lập dự báo: cần hàng nghìn phiên). Bộ "quan
+hệ" gần như trùng bộ "độ biến động" vì dự báo lợi suất ngày rất nhỏ so với lợi suất thật, nên |sai số| ≈ |lợi suất|
+— drift mà P3 thấy thực chất là đổi độ biến động, và giống nhau ở mọi model.
+
+### 7.3 Thiết kế B và các mốc chia (độ vững, seed 1)
+
+| Thiết kế (số phiên test) | Model có cặp ý nghĩa sau Holm (MAE) | Chiều P2 vs P1 (4 model) | Chiều P3 vs P2 (4 model) |
+|---|---|---|---|
+| B: 2024–2026 (716) | Không | P2 tốt hơn ở PA, ARF, SGBR; kém hơn ở SGD | P3 kém hơn ở SGD, PA, ARF; tốt hơn ở SGBR |
+| S2012: 2013–2026 (3.481) | PA P2 < P1 (−0,87%, p Holm 0,023); SGBR P2 < P1 (−4,3%, 0,002), P3 < P1 (−4,6%, 0,0003) | P2 tốt hơn ở SGD, PA, SGBR | P3 kém hơn ở SGD, PA, ARF |
+| S2016: 2017–2026 (2.475) | SGBR P2 < P1 (−8,5%), P3 < P1 (−8,7%), p Holm < 0,0001 | P2 tốt hơn hoặc bằng ở cả 4 | Lẫn lộn (±0,7%) |
+| S2020: 2021–2026 (1.469) | SGBR P2 < P1 (−5,3%, 0,026), P3 < P1 (−5,9%, 0,011) | P2 kém hơn rất ít ở SGD, PA; tốt hơn ở SGBR | P3 kém hơn ở 3/4 |
+
+Khi pretrain dài hơn (đến 2012 / 2016 / 2020), **P1 của SGBR kém hẳn** (MAE cao hơn P2 4–9%) — boosting cây học trên
+nhiều năm rồi đóng băng thì hỏng nặng; học online sửa được phần lớn. Với ba model còn lại, chênh lệch vẫn < 1%.
+
+### 7.4 Tóm tắt (mô tả, không có giả thuyết — D2)
+
+1. Trên 17 năm (thiết kế A), **học online không làm sai số khác offline một cách có ý nghĩa** ở cả 4 model; chiều
+   chênh lệch nghiêng về online ở 3/4 model nhưng nhỏ (≤ 0,36% MAE).
+2. **Lớp continual (replay + phản ứng drift) không cải thiện thêm** — P3 kém P2 ở cả 4 model trong thiết kế A (nhỏ,
+   không có ý nghĩa), và không giảm quên một cách nhất quán.
+3. Ngoại lệ rõ nhất là **SGBR với pretrain dài**: offline đóng băng kém hơn online 4–9% MAE, có ý nghĩa sau Holm.
+4. P3 tự phát hiện 3–4 lần drift trong 17 năm, trúng 2/5 sự kiện (2011, 2020), chủ yếu là đổi độ biến động; không phát
+   hiện được đổi trung bình lợi suất.
+5. Kết quả khớp kỳ vọng từ code cũ (mục 7 protocol): online ≥ offline một chút, continual ≈ hoặc kém online.
