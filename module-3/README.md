@@ -4,7 +4,7 @@ Phần Member 3 của đề tài: so sánh **học online** với **mô hình of
 
 ```
 module-3/
-├── final/          code cuối cùng
+├── final/          code cuối cùng; experiment_protocol.md (yêu cầu, chốt trước), experiment_log.md (nhật ký + kết quả)
 │   ├── config/         data.yaml (14 chuỗi), concepts.yaml (21 feature → 10 concept), experiment.yaml,
 │   │                   detectors.yaml + tuned.yaml (sinh tự động)
 │   ├── data_pipeline/  tải dữ liệu thô, căn lịch phiên vàng, cập nhật hằng ngày, chốt snapshot
