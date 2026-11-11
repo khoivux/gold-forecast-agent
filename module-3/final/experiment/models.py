@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import warnings
+from pathlib import Path
 from typing import Protocol
 
 import numpy as np
@@ -70,9 +71,13 @@ class LinearModel:
         """Một bước SGD trên một mẫu."""
         self.learner.partial_fit(x[None, :], [y])
 
+    def prediction_weights(self) -> tuple[np.ndarray, float]:
+        """Trọng số đang dùng để dự báo: w̄ nếu dùng Polyak, ngược lại w."""
+        return self._average if self.polyak else self._current()
+
     def predict(self, x: np.ndarray) -> float:
         """ŷ = w·x + b, với w là trọng số trung bình nếu dùng Polyak."""
-        coef, intercept = self._average if self.polyak else self._current()
+        coef, intercept = self.prediction_weights()
         return float(x @ coef + intercept)
 
     def end_session(self) -> None:
@@ -96,11 +101,8 @@ class MoaModel:
     """M-ARF / M-SGBR: learner MOA qua CapyMOA. Pretrain đúng một vòng (cây Hoeffding không học lại cùng mẫu)."""
 
     def __init__(self, learner, schema):
-        from capymoa.core import RegressionInstance
-
         self.learner = learner
         self.schema = schema
-        self._instance = RegressionInstance.from_array
 
     def fit(self, X: np.ndarray, y: np.ndarray) -> None:
         """Một vòng qua đoạn pretrain."""
@@ -109,11 +111,11 @@ class MoaModel:
 
     def train(self, x: np.ndarray, y: float) -> None:
         """Học một mẫu."""
-        self.learner.train(self._instance(self.schema, x, y))
+        self.learner.train(_instance(self.schema, x, y))
 
     def predict(self, x: np.ndarray) -> float:
         """Dự báo; nhãn trong instance chỉ là chỗ trống (0.0), MOA không đọc khi dự báo."""
-        value = self.learner.predict(self._instance(self.schema, x, 0.0))
+        value = self.learner.predict(_instance(self.schema, x, 0.0))
         return 0.0 if value is None else float(value)
 
     def end_session(self) -> None:
@@ -133,6 +135,29 @@ class MoaModel:
         """Chuỗi tuỳ chọn MOA (để test kiểm tra cơ chế drift nội bộ đã tắt)."""
         java = self.learner.moa_learner
         return str(java.getCLICreationString(java.getClass()))
+
+
+def _instance(schema, x: np.ndarray, y: float):
+    """Instance hồi quy của CapyMOA cho một phiên."""
+    from capymoa.core import RegressionInstance
+
+    return RegressionInstance.from_array(schema, x, y)
+
+
+def save_model(model: Model, path: Path) -> None:
+    """Lưu model (cả phần Python lẫn phần Java của MOA) bằng pickle của JPype — cách lưu của CapyMOA."""
+    from capymoa.core.io import save_model as capymoa_save
+
+    with open(path, "wb") as file:
+        capymoa_save(model, file)
+
+
+def load_model(path: Path) -> Model:
+    """Đọc model đã lưu bằng ``save_model`` (dùng tiếp được: ``predict``, ``train``, ``clone``)."""
+    from capymoa.core.io import load_model as capymoa_load
+
+    with open(path, "rb") as file:
+        return capymoa_load(file)
 
 
 def model_params(spec: dict, tuned: dict) -> dict:

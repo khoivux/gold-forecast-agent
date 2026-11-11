@@ -20,7 +20,7 @@ from final.experiment.config import load_experiment
 from final.experiment.continual import ContinualConfig, DetectorConfig
 from final.experiment.data import Dataset, Design, exam_mask, prepare, roll_mask
 from final.experiment.metrics import diebold_mariano, holm, point_metrics
-from final.experiment.models import build_model, model_params
+from final.experiment.models import build_model, load_model, model_params, save_model
 from final.experiment.runner import pretrain, run
 
 # Tham số nhỏ cho test (không phải giá trị đã tune).
@@ -198,6 +198,37 @@ def test_same_seed_same_result(prepared, config, name):
     a = run_model(prepared, config, name).predictions
     b = run_model(prepared, config, name).predictions
     pd.testing.assert_frame_equal(a, b)
+
+
+# ---------------------------------------------------------------------------------------------- lưu model
+
+@pytest.mark.parametrize("name", MODELS)
+def test_saved_models_reload_identically(prepared, config, name, tmp_path):
+    """Model cuối, điểm xuất phát và ảnh chụp lưu ra file rồi đọc lại: dự báo y hệt, và vẫn học tiếp được."""
+    result = run_model(prepared, config, name)
+    assert set(result.models) == {"start", "p1", "p2", "p3"}
+    assert [r for r, _ in result.snapshots["p3"]] == [1, 2]
+    x, y = prepared.X[prepared.test_idx[-1]], float(prepared.y_scaled[prepared.test_idx[-1]])
+    for key, model in result.models.items():
+        before = model.predict(x)
+        save_model(model, tmp_path / f"{key}.pkl")
+        loaded = load_model(tmp_path / f"{key}.pkl")
+        assert loaded.predict(x) == before
+        for _ in range(20):                   # nhãn lệch hẳn để PA (vùng bỏ qua ε) chắc chắn cập nhật
+            loaded.train(x, y + 5.0)
+            loaded.end_session()
+        assert loaded.predict(x) != before and model.predict(x) == before   # học tiếp được, bản gốc không đổi
+
+
+def test_weight_trajectory_matches_forecasts(prepared, config):
+    """Đường đi trọng số (M-SGD) tái tạo đúng dự báo của P2 ở mọi phiên test."""
+    result = run_model(prepared, config, "sgd")
+    w = result.weights["p2"].loc[result.predictions.index]
+    X = prepared.X[prepared.test_idx]
+    linear = np.sum(X * w.iloc[:, :-1].to_numpy(), axis=1) + w["intercept"].to_numpy()
+    forecast = linear * prepared.sigma[prepared.test_idx]
+    np.testing.assert_allclose(forecast, result.predictions["p2"].to_numpy(), rtol=1e-12, atol=1e-15)
+    assert list(w.columns[:-1]) == list(prepared.feature_names)
 
 
 # ---------------------------------------------------------------------------------------------- thước đo

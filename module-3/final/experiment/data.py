@@ -107,6 +107,7 @@ class Prepared:
 
     design: Design
     dates: pd.DatetimeIndex
+    feature_names: tuple[str, ...]
     X: np.ndarray               # feature đã chuẩn hoá đóng băng
     y: np.ndarray               # nhãn gốc
     y_scaled: np.ndarray        # nhãn / σ20 (nhãn học)
@@ -178,6 +179,7 @@ def prepare(dataset: Dataset, design: Design, config: dict) -> Prepared:
     return Prepared(
         design=design,
         dates=data.dates,
+        feature_names=data.feature_names,
         X=scaler.transform(data.X_raw),
         y=data.y,
         y_scaled=data.y / data.sigma,

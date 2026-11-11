@@ -34,6 +34,9 @@ class RunResult:
     feature_warnings: list[pd.Timestamp]      # cảnh báo P(x) của P3
     cost: dict                                # số lời gọi train và thời gian học của từng pipeline
     forgetting: dict[str, np.ndarray] = field(default_factory=dict)   # D5: pipeline → ma trận 8 × 8 (MAE)
+    models: dict[str, Model] = field(default_factory=dict)            # start (sau pretrain P2/P3), p1, p2, p3 cuối
+    snapshots: dict[str, list[tuple[int, Model]]] = field(default_factory=dict)   # D5: pipeline → (chế độ, model)
+    weights: dict[str, pd.DataFrame] = field(default_factory=dict)    # tuyến tính: trọng số dự báo từng phiên
 
 
 def pretrain(name: str, params: dict, prepared: Prepared, idx: np.ndarray, seed: int) -> Model:
@@ -74,6 +77,8 @@ def run(prepared: Prepared, name: str, params: dict, continual: ContinualConfig,
 
     X, y, ys, sigma = prepared.X, prepared.y, prepared.y_scaled, prepared.sigma
     forecasts = {p: {} for p in PIPELINES}
+    linear = hasattr(base, "prediction_weights")
+    weights: dict[str, list[np.ndarray]] = {"p2": [], "p3": []}
     seconds = {"p2": 0.0, "p3": 0.0}
     learned = 0
     snapshots: dict[str, list[tuple[int, Model]]] = {"p1": [], "p2": [], "p3": []}
@@ -104,6 +109,10 @@ def run(prepared: Prepared, name: str, params: dict, continual: ContinualConfig,
             snapshot(int(prepared.regime[previous]))
         for key, model in (("p1", p1), ("p2", p2), ("p3", p3)):
             forecasts[key][t] = model.predict(X[t]) * sigma[t]
+        if linear:
+            for key, model in (("p2", p2), ("p3", p3.model)):
+                coef, intercept = model.prediction_weights()
+                weights[key].append(np.append(coef, intercept))
         pending = None if prepared.exam[t] else t
         previous = t
     if pending is not None:
@@ -125,7 +134,13 @@ def run(prepared: Prepared, name: str, params: dict, continual: ContinualConfig,
     cost = {"sessions_learned": learned, "train_calls_p2": learned, "train_calls_p3": p3.n_train_calls,
             "seconds_p2": round(seconds["p2"], 3), "seconds_p3": round(seconds["p3"], 3)}
     forgetting = {key: _forgetting_matrix(snaps, prepared) for key, snaps in snapshots.items() if snaps}
-    return RunResult(predictions, events, [prepared.dates[s] for s in p3.warnings], cost, forgetting)
+    columns = [*prepared.feature_names, "intercept"]
+    trajectories = {key: pd.DataFrame(rows, columns=columns,
+                                      index=pd.Index(prepared.dates[prepared.online_idx], name="timestamp"))
+                    for key, rows in weights.items() if rows}
+    return RunResult(predictions, events, [prepared.dates[s] for s in p3.warnings], cost, forgetting,
+                     models={"start": base, "p1": p1, "p2": p2, "p3": p3.model},
+                     snapshots={k: v for k, v in snapshots.items() if v}, weights=trajectories)
 
 
 def run_offline_retrain(prepared: Prepared, name: str, params: dict, seed: int, every: int) -> pd.Series:
