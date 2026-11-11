@@ -87,6 +87,16 @@ ORTO và StochasticGradientTree (500 mẫu online không đổi dự báo), Hube
 - **Mỗi model** tune **một lần, chỉ trên 2003–2008**, rồi áp dụng **nguyên bộ** cho cả ba pipeline của model đó. Không
   tune riêng từng pipeline, không tune trên 2009+. Bốn model tune độc lập với nhau, cùng một cách làm (D3).
 - Chung cho cả 4 model: z-score đóng băng kẹp ±3σ (D4); học trên y/σ20, chấm điểm trên y gốc.
+- **Tham số dùng chung giữa các model (chốt 11/11/2026, KhanhDQ):** tham số nào nhiều model cùng có thì các model
+  đó dùng **cùng một giá trị**; chỉ tham số riêng của một model mới tune riêng. Cụ thể:
+  - cả 4 model: tham số lớp continual k, m, N (và mọi tham số continual khác, vốn đã chung);
+  - M-SGD và M-PA: số vòng pretrain, Polyak (có / không, decay);
+  - M-ARF và M-SGBR: grace period, split confidence của cây Hoeffding.
+
+  Cách chọn giá trị chung (D3): với mỗi giá trị, mỗi model chọn tham số riêng tốt nhất của mình; điểm của giá trị =
+  trung bình qua các model của MAE / MAE nhỏ nhất của chính model đó (để so được giữa các model khác thang), theo
+  pipeline của bước (hình dạng → P1, tốc độ → P2, continual → P3). Tham số cùng tên nhưng khác nghĩa không tính là
+  dùng chung: `epsilon` (δ của Huber ở M-SGD, vùng bỏ qua ε ở M-PA), `eta0` (bước học η ở M-SGD, bước tối đa C ở M-PA).
 - Siêu tham số riêng từng model (giá trị do lần tune quyết định, ghi lại kèm commit). Cột "Chọn theo" theo quy tắc D3:
   tham số **hình dạng model** chọn theo MAE của P1, tham số **tốc độ cập nhật** chọn theo MAE của P2.
 
@@ -242,11 +252,11 @@ chạy 2009+:
 
 | Tham số | Ý nghĩa | Gợi ý ban đầu | Cách chốt |
 |---|---|---|---|
-| k | Số mẫu cũ ôn lại mỗi phiên | 1 | Thi thử 2003–2008 như D3, theo MAE của P3 — **riêng từng model** |
+| k | Số mẫu cũ ôn lại mỗi phiên | 1 | Thi thử 2003–2008 như D3, theo MAE của P3 — **một giá trị chung cho 4 model** (mục 3.2) |
 | Quota mỗi đoạn | Số mẫu giữ trong bộ nhớ mỗi đoạn | 500 | Giữ như code cũ, chung 4 model |
 | Giảm theo tuổi / sàn | Ưu tiên mẫu gần đây nhưng không xoá mẫu cũ | 0,0005 / 0,05 | Giữ như code cũ, chung 4 model |
-| m, N | Học mẫu mới mấy lần, trong bao nhiêu phiên sau drift | 3 lần, 50 phiên | Thi thử 2003–2008 — **riêng từng model** |
-| Tham số CUSUM (μ₀, ngưỡng, độ chừa) | Độ nhạy với đổi trung bình | μ₀ = trung bình đoạn hiện tại | Dữ liệu giả lập có tiêm drift (như `validate_detector.py` cũ), không nhìn 2009+ |
+| m, N | Học mẫu mới mấy lần, trong bao nhiêu phiên sau drift | 3 lần, 50 phiên | Thi thử 2003–2008 — **một giá trị chung cho 4 model** (mục 3.2) |
+| Tham số CUSUM (μ₀, ngưỡng, độ chừa) | Độ nhạy với đổi trung bình | μ₀ = trung bình đoạn hiện tại | Dữ liệu giả lập có tiêm drift (như `validate_detector.py` cũ), không nhìn 2009+ → **λ = 40, δ = 0,05** trên lợi suất chia σ20 (mục 8) |
 | ADWIN / Page-Hinkley trên sai số và \|r_t\| | Độ nhạy | Như code cũ (δ = 0,05; ngưỡng PH 25) | Giữ như code cũ (đã chọn bằng dữ liệu giả lập) |
 
 ## 4. Thước đo
@@ -303,7 +313,7 @@ Ngược chiều giữa các họ → báo cáo đúng như vậy, không chọn
 | Chi phí | Số mẫu phải tính, thời gian mỗi lần cập nhật, dữ liệu phải lưu | |
 | Riêng P3 | Số lần drift theo từng loại (quan hệ / trung bình lợi suất / độ biến động), thời điểm, số lần ôn replay, các giai đoạn tăng tốc học | So mốc tự tìm với mốc lịch sử (D9) |
 
-## 4b. Còn phải chốt trước khi chạy (đề xuất của Claude, chờ KhanhDQ duyệt — 10/11/2026)
+## 4b. Các quyết định trước khi chạy (D1–D14, đã chốt 10–11/11/2026)
 
 **Chặn — phải chốt trước khi tune:**
 
@@ -311,7 +321,7 @@ Ngược chiều giữa các họ → báo cáo đúng như vậy, không chọn
 |---|---|---|---|
 | D1 | **Thước đo chính** | **ĐÃ CHỐT (10/11/2026): MAE.** DA, MSE, RMSE báo cáo đầy đủ nhưng là phụ; kết luận "pipeline nào tốt hơn" dựa trên MAE | 4 thước đo × 3 cặp = 12 phép so; chốt trước thì không bị nói chọn thước đo có lợi |
 | D2 | **Giả thuyết** | **ĐÃ CHỐT: không đặt giả thuyết.** Báo cáo so sánh mô tả trên 4 thước đo; kiểm định Diebold–Mariano / McNemar (mục 4.2) chỉ để cho biết chênh lệch có ý nghĩa thống kê hay không | — |
-| D3 | **Cách tune trên 2003–2008** | **ĐÃ CHỐT CÁCH LÀM (10/11/2026): quyết bằng thử nghiệm.** Học trên 2003–2006, thi thử 2007–2008 (chạy online đúng như thật), **làm riêng cho từng model trong 4 model**, chọn theo MAE: tham số hình dạng model (δ, α, số vòng pretrain; ε của PA; kích thước rừng / boosting, grace period) theo MAE của P1 (offline), tham số tốc độ cập nhật (η, C, λ, bước học ở lá, learning rate boosting, có / không Polyak) theo MAE của P2 (online) — bảng ở mục 3.2; chênh dưới 0,1% thì chọn bộ đơn giản hơn; rồi pretrain lại trên toàn bộ 2003–2008. Giá trị cụ thể và lưới cuối cùng **ghi lại khi viết code tune** | Không được nhìn 2009+ |
+| D3 | **Cách tune trên 2003–2008** | **ĐÃ CHỐT CÁCH LÀM (10/11/2026): quyết bằng thử nghiệm.** Học trên 2003–2006, thi thử 2007–2008 (chạy online đúng như thật), **làm riêng cho từng model trong 4 model**, chọn theo MAE: tham số hình dạng model (δ, α, số vòng pretrain; ε của PA; kích thước rừng / boosting, grace period) theo MAE của P1 (offline), tham số tốc độ cập nhật (η, C, λ, bước học ở lá, learning rate boosting, có / không Polyak) theo MAE của P2 (online) — bảng ở mục 3.2; chênh dưới 0,1% thì chọn bộ đơn giản hơn; tham số nhiều model cùng có thì chọn **một giá trị chung** (mục 3.2); rồi pretrain lại trên toàn bộ 2003–2008. Giá trị cụ thể và lưới cuối cùng **ghi lại khi viết code tune** | Không được nhìn 2009+ |
 | D4 | **Chuẩn hoá** | **ĐÃ CHỐT (10/11/2026): z-score** — z = (x − trung bình) / độ lệch chuẩn của từng feature, kẹp ±3σ; trung bình / độ lệch chuẩn tính **một lần trên toàn bộ đoạn trước test** rồi đóng băng, dùng chung cho cả ba pipeline, **cho cả hai thiết kế** (A: 2003–2008; B: 2003–2023). Lúc tune (D3): tính trên 2003–2006 | Đầu vào lúc học và lúc test cùng một thang; đoạn test không dùng thống kê tương lai |
 | D5 | **Đo quên** | **ĐÃ CHỐT (10/11/2026).** **Đề thi:** cứ mỗi phiên thứ 10 trong đoạn test (~449 phiên): vẫn dự báo và chấm điểm như thường (tập test và 4 thước đo không đổi) nhưng **không pipeline nào học** phiên đó. **Chỉ một lượt chạy**: hết mỗi chế độ trong 8 chế độ của D8 thì **sao lưu model** ("ảnh chụp": trọng số với model tuyến tính, cả rừng / chuỗi cây với model cây) → 8 ảnh chụp mỗi model. Sau khi chạy xong, đem từng ảnh chụp làm đề thi của từng chế độ (chỉ tính dự báo, không train lại) → **ma trận 8 × 8 = 8 ảnh chụp × 8 bộ đề**, ô (i, j) = MAE của trọng số cuối chế độ i trên đề chế độ j. Quên của chế độ j = ô (8, j) − ô (j, j). Làm cho cả ba pipeline của cả 4 model (P1 có 8 ảnh chụp giống hệt nhau → quên = 0) | Phiên dùng đo quên phải chưa từng được học, kể cả bởi champion của P3 (code cũ lệch chỗ này) |
 | D6 | **Cấu hình P3** | **ĐÃ CHỐT HƯỚNG (10/11/2026, sửa lại):** P3 = P2 + replay luôn bật + phản ứng khi drift, cùng **một model** xuất phát từ ảnh chụp pretrain, cùng bộ siêu tham số của model đó (mục 3.2) và cùng bộ chuẩn hoá. Lớp continual chỉ thêm lời gọi `train`, nên áp được cho cả 4 model (mục 3.6). Bỏ thiết kế cũ "ứng viên + shadow + cửa kiểm" (5/5 ứng viên bị loại → P3 cũ trùng P2, không đo được continual). Chi tiết và tham số riêng: mục 3.6 | Để P3 luôn khác P2 đúng ở cơ chế "nhớ" |
@@ -349,7 +359,8 @@ Ngược chiều giữa các họ → báo cáo đúng như vậy, không chọn
 1. Chốt các mục D1–D14 (mục 4b), commit file này (đăng ký trước).
 2. Tune siêu tham số dùng chung trên 2003–2008, ghi kết quả và commit.
 3. Kiểm tra trước khi chạy (chốt 10/11/2026) — viết thành test tự động, phải đạt hết:
-   - **Test suy biến (cho từng model):** P2 không gọi `train` (M-SGD còn thêm: bước học η = 0) cho dự báo trùng hệt P1;
+   - **Test suy biến (cho từng model):** P2 không gọi `train` cho dự báo trùng hệt P1 (dạng η = 0 không làm được:
+     scikit-learn không nhận η = 0; thay bằng so P1 với một model chỉ pretrain — mục 8);
      P3 với k = 0 và tắt phản ứng drift cho dự báo trùng hệt P2. Chứng minh khác biệt giữa các pipeline chỉ đến từ đúng
      cơ chế cần đo.
    - Trong mỗi model, ba pipeline xuất phát từ cùng một ảnh chụp pretrain; mỗi model × pipeline có đúng 4.487 dự báo
@@ -388,3 +399,64 @@ Ngược chiều giữa các họ → báo cáo đúng như vậy, không chọn
 - Online thắng offline đóng băng: M2 0,9975 vs STATIC 1,0005 (p = 0,028).
 - Online + continual ≈ online: cả 5 ứng viên của M3 bị loại, M3 ≈ M1a.
 - Online hoà offline train lại cửa sổ mở rộng (p = 0,49) nhưng rẻ hơn ~63 lần.
+
+## 8. Triển khai (code `final/experiment/`, 11/11/2026)
+
+Thứ tự chạy (từ thư mục `module-3/`, môi trường `.venv`):
+
+| Bước | Lệnh | Đọc dữ liệu | Sinh ra |
+|---|---|---|---|
+| 1 | `python -m final.experiment.calibrate_detectors` | Chỉ dữ liệu giả lập | `config/detectors.yaml`, `results/calibration/` |
+| 2 | `python -m final.experiment.tune` | Snapshot cắt đến 31/12/2008 | `config/tuned.yaml`, `results/tuning/` |
+| 3 | `python -m pytest final/tests -p no:faulthandler` | Đến hết 2008 | Kiểm tra mục 6.3 |
+| 4 | `python -m final.experiment.run --design A --retrain`, rồi `--design B`, `S2012`, `S2016`, `S2020`; `--seeds 2 3 4 5` | Đoạn test — **chạy một lần** | `results/<thiết kế>/<model>/seed<k>/` |
+| 5 | `python -m final.experiment.evaluate --design A` (và B, ...) | Kết quả bước 4 | `results/<thiết kế>/summary/` |
+
+| File | Nội dung |
+|---|---|
+| `config/experiment.yaml` | Mốc thời gian 6 thiết kế (A, B, S2012/2016/2020, tune), 8 chế độ, sự kiện D9, lưới tune, tham số continual chung |
+| `experiment/data.py` | Snapshot → mảng; z-score đóng băng kẹp ±3σ; nhãn chia σ20; mặt nạ đề thi D5, chế độ D8, roll D12 |
+| `experiment/models.py` | 4 model cùng giao diện `fit` (pretrain) / `train` / `predict` / `clone`; Polyak cho M-SGD, M-PA |
+| `experiment/continual.py` | Lớp continual của P3: bộ nhớ replay chia đoạn, bộ phát hiện drift, tăng tốc học |
+| `experiment/runner.py` | Một lượt prequential chung P1/P2/P3; ảnh chụp D5; offline train lại D12 |
+| `experiment/metrics.py` | DA/MSE/MAE/RMSE, Diebold–Mariano (Newey–West), McNemar, Pesaran–Timmermann, Holm, quên, D9 |
+| `tests/test_experiment.py` | 26 test của mục 6.3, chỉ dùng dữ liệu đến hết 2008 |
+
+Chi tiết chốt khi viết code (trước khi chạy đoạn test, không nhìn 2009+):
+
+- **Pretrain = cùng thuật toán:** M-SGD / M-PA pretrain bằng `partial_fit` trên cả mảng, không xáo trộn — test chứng minh
+  trùng khớp (sai khác ≤ 1e-12) với gọi `train` từng mẫu. **Bước học η (M-SGD) và C (M-PA) dùng chung cho pretrain và
+  online**; vì vậy ở D3 bước 1 (hình dạng, theo P1) tham số tốc độ để ở giá trị đầu lưới, bước 2 (tốc độ, theo P2)
+  pretrain lại với từng giá trị.
+- **Thứ tự một phiên:** học nhãn phiên trước (P2, P3) → nếu vừa hết một chế độ thì chụp model → ba pipeline dự báo
+  phiên hiện tại. P3 học một phiên theo thứ tự: cập nhật bộ phát hiện bằng sai số dự báo của chính nó → nếu xác nhận
+  drift: mở đoạn nhớ mới, đặt lại Polyak, bật tăng tốc → học mẫu mới (m lần nếu đang tăng tốc) → ôn k mẫu cũ → ghi
+  nhớ mẫu mới → cập nhật Polyak (một lần mỗi phiên, như P2).
+- **Bộ nhớ replay:** đoạn 0 = toàn bộ đoạn pretrain của P2/P3 (reservoir 500 mẫu); ôn tập chỉ lấy từ các đoạn đã đóng.
+- **Bộ phát hiện drift** (`config/detectors.yaml`): |sai số| và |lợi suất| chia cho 3 × độ lệch chuẩn lợi suất đoạn
+  pretrain rồi kẹp ≤ 1 (như code cũ, ADWIN cần dòng bị chặn). Drift trung bình: Page-Hinkley hai phía trên **lợi suất
+  chia σ20** (kẹp ±5) — chia σ20 để đổi độ biến động không bị nhầm thành đổi trung bình; độ chừa δ = 0,05; ngưỡng
+  **λ = 40** chọn trên giả lập (nhỏ nhất có báo động lạc ≤ 5% trên dòng Student-t(4) dài 4.487 phiên). Ở ngưỡng này,
+  dịch trung bình 0,2σ được phát hiện ở 92% dòng giả lập nhưng trễ trung vị ~1.100 phiên — đúng như dự kiến ở mục 3.6.
+  Bộ phát hiện quan hệ và độ biến động (giữ tham số cũ): 0 báo động lạc, phát hiện độ biến động ×2 ở 100% dòng, trễ
+  trung vị 79 và 47 phiên.
+- **Mốc D9 của thiết kế B:** sự kiện 15/09/2008 nằm trong đoạn pretrain của P2/P3 (P3 chỉ chạy online từ 2009), nên
+  P3 không thể phát hiện; bảng D9 ghi riêng nó là "trước đoạn online" thay vì tính là bỏ sót.
+- **Chống chạy lại:** `run.py` không ghi đè kết quả đã có; mỗi lượt lưu commit git, phiên bản thư viện, SHA-256
+  snapshot, mọi tham số và chi phí (số lời gọi `train`, thời gian học).
+
+**Kết quả tune D3 (11/11/2026, chỉ 2003–2008; `config/tuned.yaml`, bảng đầy đủ ở `results/tuning/`):**
+
+| Nhóm | Tham số | Giá trị |
+|---|---|---|
+| **Chung 4 model** | Lớp continual k / m / N | **2 / 2 / 50** (ôn 2 mẫu cũ mỗi phiên; sau drift học mẫu mới 2 lần trong 50 phiên) |
+| **Chung M-SGD, M-PA** | Số vòng pretrain; Polyak | **5 vòng; Polyak 0,95** |
+| **Chung M-ARF, M-SGBR** | Grace period; split confidence | **200; 0,01** |
+| Riêng M-SGD | δ của Huber; α; η | 1,35; 1e-4; 1e-4 |
+| Riêng M-PA | ε; C | 1,0; 0,001 |
+| Riêng M-ARF | Số cây; λ; bước học ở lá | 30; 6; 0,02 |
+| Riêng M-SGBR | Số vòng boosting; learning rate | 10; 1,0 |
+
+Ghi chú: k / m / N chung lấy (2, 2, 50) vì là bộ đứng trước trong lưới có điểm chênh < 0,1% so với bộ tốt nhất
+(4, 3, 50); bước học ở lá của M-ARF (0,02 hay 0,005) không làm đổi dự báo trên 2007–2008 nên lấy giá trị đầu. Các con
+số MAE ở bảng tune là của đoạn thi thử 2007–2008 — không phải kết quả thử nghiệm.

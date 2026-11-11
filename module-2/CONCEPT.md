@@ -33,10 +33,13 @@ DATN/
 module-3/                    ← [M3] Online + Continual Learning (độc lập, dữ liệu THEO NGÀY)
 ├── README.md                  ← sơ đồ module-3
 ├── final/                     ← CODE CUỐI CÙNG (từ 09/11/2026)
-│   ├── config/                  data.yaml (14 chuỗi, độ trễ), concepts.yaml (21 feature → 10 concept)
+│   ├── config/                  data.yaml (14 chuỗi, độ trễ), concepts.yaml (21 feature → 10 concept),
+│   │                            experiment.yaml, detectors.yaml + tuned.yaml (sinh tự động)
 │   ├── data_pipeline/           tải thô, căn lịch, cập nhật hằng ngày, snapshot
 │   ├── features/                build_features.py (21 feature log return)
-│   ├── tests/                   chống rò rỉ, canh giữ bộ feature đã chốt
+│   ├── experiment/              thử nghiệm 3 pipeline × 4 model (protocol: experiment_protocol.md)
+│   ├── results/                 ngưỡng drift (giả lập), tune 2003–2008, kết quả chạy
+│   ├── tests/                   chống rò rỉ, canh giữ feature, kiểm tra trước khi chạy thử nghiệm
 │   └── data/                    feature_shortlist.md, snapshot_2026-11-06/ (dữ liệu chốt)
 └── experiments/               ← CODE CŨ (vòng 1–38), giữ để tham khảo; chạy từ module-3/experiments/
     ├── config/online_config.yaml  ← mọi hằng số: mốc chia, 8 chế độ thị trường, α, ngưỡng
@@ -386,4 +389,5 @@ M3 (nếu có) ─────────────────────�
 | 2026-11-09 | M3 | Thêm `module-3/final/`: pipeline dữ liệu 14 chuỗi miễn phí (Yahoo, Treasury, NY Fed EFFR, GPR, GLD holdings, CFTC), cập nhật hằng ngày; 21 feature log return, mapping trong `module-3/final/config/concepts.yaml` (10 concept); chốt dữ liệu đến phiên 06/11/2026 (`snapshot_2026-11-06`, SHA-256) và chốt 21 feature (L10). Ghi chép: `module-3/final/data/feature_shortlist.md` |
 | 2026-11-09 | M3 | Gom toàn bộ code cũ của module-3 (vòng 1–38) vào `module-3/experiments/` để tham khảo; đường dẫn cũ `module-3/<x>` nay là `module-3/experiments/<x>` (các dòng changelog trước giữ nguyên đường dẫn lúc đó) |
 | 2026-11-10 | M3 | Thêm `module-3/final/experiment_protocol.md`: đăng ký trước thử nghiệm 3 pipeline (offline / online / online + continual) × 4 model CapyMOA–sklearn (SGDRegressor-Huber, PassiveAggressive, ARF-Reg, SGBR), mỗi model một thuật toán từ pretrain đến online; test 2009–2026 (A) và 2024–2026 (B); MAE chính, DA/MSE/RMSE phụ |
+| 2026-11-11 | M3 | Thêm `module-3/final/experiment/`: code thử nghiệm 3 pipeline × 4 model (data, models, continual, runner, metrics; calibrate_detectors, tune, run, evaluate), `config/experiment.yaml`, 26 test kiểm tra trước khi chạy (`final/tests/test_experiment.py`); ngưỡng drift chọn trên giả lập, siêu tham số tune trên 2003–2008 |
 | | | *(Thêm dòng mới khi có thay đổi)* |

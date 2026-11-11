@@ -1,0 +1,30 @@
+# Sinh bởi python -m final.experiment.tune — KHÔNG sửa tay. D3: học 2003–2006, thi thử 2007–2008; hình dạng theo MAE
+# của P1, tốc độ cập nhật theo MAE của P2, k/m/N theo MAE của P3; tham số dùng chung (khối shared) cùng một giá trị cho
+# mọi model có nó; chênh < 0,1% lấy bộ đứng trước trong lưới. Bảng đầy đủ: final/results/tuning/<bước>_<nhóm>.csv.
+models:
+  sgd:
+    epochs: 5
+    epsilon: 1.35
+    alpha: 0.0001
+    polyak: 0.95
+    eta0: 0.0001
+  pa:
+    epochs: 5
+    epsilon: 1.0
+    polyak: 0.95
+    eta0: 0.001
+  arf:
+    grace_period: 200
+    split_confidence: 0.01
+    ensemble_size: 30
+    lambda_param: 6.0
+    learning_ratio: 0.02
+  sgbr:
+    grace_period: 200
+    split_confidence: 0.01
+    boosting_iterations: 10
+    learning_rate: 1.0
+continual:
+  k: 2
+  boost_m: 2
+  boost_n: 50

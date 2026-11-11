@@ -5,10 +5,13 @@ Phần Member 3 của đề tài: so sánh **học online** với **mô hình of
 ```
 module-3/
 ├── final/          code cuối cùng
-│   ├── config/         data.yaml (14 chuỗi dữ liệu, độ trễ công bố), concepts.yaml (21 feature → 10 concept)
+│   ├── config/         data.yaml (14 chuỗi), concepts.yaml (21 feature → 10 concept), experiment.yaml,
+│   │                   detectors.yaml + tuned.yaml (sinh tự động)
 │   ├── data_pipeline/  tải dữ liệu thô, căn lịch phiên vàng, cập nhật hằng ngày, chốt snapshot
 │   ├── features/       build_features.py — 21 feature + target_return
-│   ├── tests/          chống rò rỉ, canh giữ bộ feature đã chốt
+│   ├── experiment/     thử nghiệm 3 pipeline × 4 model (xem experiment_protocol.md mục 8)
+│   ├── results/        ngưỡng drift (giả lập), kết quả tune 2003–2008, kết quả chạy
+│   ├── tests/          chống rò rỉ, canh giữ bộ feature đã chốt, kiểm tra trước khi chạy thử nghiệm
 │   └── data/           feature_shortlist.md (ghi chép đầy đủ), snapshot_2026-11-06/ (dữ liệu chốt cho luận văn)
 └── experiments/    code cũ (vòng 1–38) — lưu để tham khảo, xem experiments/README.md và experiments/EXPERIMENTS.md
 ```
@@ -16,10 +19,14 @@ module-3/
 ## final/ — chạy từ thư mục `module-3/`
 
 ```bash
-pip install pandas numpy pyyaml xlrd openpyxl pytest
+pip install pandas numpy pyyaml xlrd openpyxl pytest scikit-learn==1.9.1 capymoa==0.15.1   # CapyMOA cần JDK 11+
 python -m final.data_pipeline.update_daily     # tải phần mới + dựng gold_daily.csv và features_daily.csv
-python -m pytest final/tests -q                 # test chống rò rỉ và canh giữ
+python -m pytest final/tests -q -p no:faulthandler   # test chống rò rỉ, canh giữ, kiểm tra trước khi chạy
 ```
+
+- **Thử nghiệm** (protocol: `final/experiment_protocol.md`; thứ tự chạy ở mục 8):
+  `calibrate_detectors` → `tune` → test → `run --design A --retrain` (rồi B, S2012/2016/2020, thêm seed) → `evaluate`,
+  đều chạy bằng `python -m final.experiment.<tên>`.
 
 - **Dữ liệu cho luận văn:** `final/data/snapshot_2026-11-06/` — chốt đến phiên 06/11/2026, đọc qua
   `final.data_pipeline.snapshot.load_snapshot()` (có kiểm tra SHA-256). Không tải thêm vào snapshot.
