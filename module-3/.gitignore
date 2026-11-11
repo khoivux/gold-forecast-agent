@@ -18,6 +18,8 @@ final/data/snapshot_*/raw/
 # model cây (ARF, SGBR) hàng trăm MB mỗi lượt: chỉ giữ trên máy; model tuyến tính (vài KB) vào git
 final/results/*/arf/*/models/
 final/results/*/sgbr/*/models/
+!final/results/*/sgd/*/models/*.pkl.gz
+!final/results/*/pa/*/models/*.pkl.gz
 
 # moi truong ao rieng cua module-3 (CapyMOA + Java), tao lai bang python -m venv .venv
 .venv/

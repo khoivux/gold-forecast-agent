@@ -17,6 +17,7 @@
 | Chọn ngưỡng drift trên giả lập | Xong | `ba5344f` |
 | Tune trên 2003–2008 | Xong (lần 2, tham số dùng chung) | `ba5344f` |
 | **Chạy đoạn test 2009+** (A, B, S2012/2016/2020, seed 2–5) | **Xong 11/11/2026, chạy một lần** | code `07a6dec` |
+| Lưu model của mọi lượt chạy (trích lại, có kiểm tra trùng khớp) | Xong 11/11/2026, 36/36 lượt | code `be2fd85` |
 
 ## 1. Dòng thời gian
 
@@ -350,4 +351,49 @@ có thêm ba mốc chia); `pairs.csv` thêm cột ΔRMSE, các số khác không
    có ý nghĩa nào theo DA.
 4. **Kết luận chung không đổi** so với mục 7.4, nhưng phải nói rõ: chiều "online tốt hơn offline" **phụ thuộc thước
    đo** (DA và MAE nghiêng về online, MSE / RMSE thì không), và lớp continual không cải thiện theo thước đo nào.
+
+## 8. Lưu model (11/11/2026)
+
+**Thiếu sót của lần chạy đầu:** mục 7 chỉ lưu dự báo, mốc drift và ma trận MAE; model (trọng số, cây) chỉ nằm trong bộ
+nhớ lúc chạy. Đã bổ sung: từ nay `run.py` luôn lưu model, và 36 lượt đã chạy được **trích lại**.
+
+**Cách trích** (`python -m final.experiment.run --design <X> [--seeds ...] --extract-models`, code tại commit `be2fd85`):
+chạy lại đúng lượt đó (tất định: cùng code, cùng seed), rồi **so với kết quả đã lưu** — dự báo P1/P2/P3 từng phiên
+(sai khác tương đối ≤ 1e-8, tức chỉ do làm tròn khi ghi CSV), mốc và loại drift, ma trận quên. Chỉ khi trùng mới ghi
+model; không trùng thì dừng. **36/36 lượt trùng khớp** (A: 4 model × 5 seed; B, S2012, S2016, S2020: 4 model × seed 1).
+Đây là trích xuất, không phải chạy lại thử nghiệm: không con số nào ở mục 7 thay đổi.
+
+**Lưu gì** (trong thư mục của mỗi lượt, `results/<thiết kế>/<model>/seed<k>/`):
+
+| File | Nội dung | Có ở |
+|---|---|---|
+| `models/start.pkl.gz` | Model ngay sau pretrain 2003–2008 — điểm xuất phát chung của P2 và P3 | Mọi lượt |
+| `models/p1.pkl.gz`, `p2.pkl.gz`, `p3.pkl.gz` | Model cuối của từng pipeline (sau phiên 05/11/2026; P1 = model đóng băng) | Mọi lượt |
+| `models/regime<i>_p2.pkl.gz`, `regime<i>_p3.pkl.gz` | Ảnh chụp cuối mỗi chế độ i = 1..8 (D5) — chính các model đã dùng để tính ma trận quên | Thiết kế A |
+| `weights_p2.csv`, `weights_p3.csv` | Trọng số dùng để dự báo ở **từng phiên online** (21 hệ số + `intercept`, 4.487 dòng) | M-SGD, M-PA |
+
+Đọc lại: `final.experiment.models.load_model(path)` → dùng tiếp được `predict(x)`, `train(x, y)`, `clone()`. Đầu vào
+`x` là 21 feature đã chuẩn hoá bằng bộ chuẩn hoá đóng băng của thiết kế đó; đầu ra nhân với σ20 để ra lợi suất
+(xem `data.prepare`). Định dạng: pickle của JPype (cách lưu của CapyMOA, giữ được phần Java của model cây), nén gzip.
+
+**Dung lượng và git:**
+
+| Model | Mỗi lượt thiết kế A | Tổng 9 lượt | Vào git |
+|---|---|---|---|
+| M-SGD, M-PA | 84 KB (20 file) | 0,5 MB mỗi model | Có (model + `weights_*.csv`, 53 MB) |
+| M-ARF | 216 MB | 1,3 GB | **Không** — chỉ trên máy (`module-3/.gitignore`) |
+| M-SGBR | 559 MB | 3,3 GB | **Không** — chỉ trên máy |
+
+Model cây nặng vì cây Hoeffding giữ cả thống kê tách nhánh ở mọi lá. Mất file thì trích lại bằng lệnh trên (mỗi lượt
+vài phút, có kiểm tra trùng khớp). Model của bản offline train lại mỗi 63 phiên (D12, 72 model mỗi lượt) không lưu;
+tái tạo được bằng `runner.run_offline_retrain`.
+
+**Kiểm tra đọc lại từ đĩa** (thiết kế A, seed 1, cả 4 model):
+- `p1.pkl.gz` đọc lại tái tạo đủ 4.487 dự báo P1 đã lưu, lệch lớn nhất 5e-13 đến 5e-12;
+- `start.pkl.gz` ≡ `p1.pkl.gz` (thiết kế A: cùng điểm xuất phát); `regime8_p2.pkl.gz` ≡ `p2.pkl.gz` (ảnh chụp chế độ
+  cuối chính là model cuối);
+- `weights_p2.csv`, `weights_p3.csv` (SGD, PA) nhân với feature tái tạo dự báo P2, P3 đã lưu, lệch lớn nhất 6e-12.
+
+Test tự động: thêm 5 test (lưu → đọc lại dự báo y hệt và học tiếp được, bản gốc không đổi; đường đi trọng số khớp dự
+báo) → **41/41 đạt**.
 
