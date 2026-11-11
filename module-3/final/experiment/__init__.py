@@ -6,5 +6,6 @@
 - ``continual``  lớp continual của P3: bộ nhớ replay + bộ phát hiện drift + tăng tốc học
 - ``runner``     chạy P1/P2/P3 chung một lượt prequential (test-then-train, trễ nhãn 1 phiên)
 - ``metrics``    DA/MSE/MAE/RMSE, Diebold–Mariano, McNemar, Pesaran–Timmermann, Holm, ma trận quên
-- ``calibrate_detectors`` / ``tune`` / ``run`` / ``evaluate``: các script chạy (python -m final.experiment.<tên>)
+- ``calibrate_detectors`` / ``tune`` / ``run`` / ``evaluate`` / ``report``: các script chạy
+  (python -m final.experiment.<tên>)
 """

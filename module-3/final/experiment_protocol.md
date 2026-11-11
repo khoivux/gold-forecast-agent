@@ -411,6 +411,7 @@ Thứ tự chạy (từ thư mục `module-3/`, môi trường `.venv`):
 | 3 | `python -m pytest final/tests -p no:faulthandler` | Đến hết 2008 | Kiểm tra mục 6.3 |
 | 4 | `python -m final.experiment.run --design A --retrain`, rồi `--design B`, `S2012`, `S2016`, `S2020`; `--seeds 2 3 4 5` | Đoạn test — **chạy một lần** | `results/<thiết kế>/<model>/seed<k>/` |
 | 5 | `python -m final.experiment.evaluate --design A` (và B, ...) | Kết quả bước 4 | `results/<thiết kế>/summary/` |
+| 6 | `python -m final.experiment.report` | Bảng của bước 5 | `results/summary_tables.md` (đủ 4 thước đo, mọi thiết kế) |
 
 | File | Nội dung |
 |---|---|

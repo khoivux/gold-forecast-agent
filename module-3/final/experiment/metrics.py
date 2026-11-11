@@ -103,6 +103,7 @@ def compare_pairs(predictions: pd.DataFrame) -> pd.DataFrame:
             "pair": f"{a}_vs_{b}",
             "dMAE_pct": 100 * (np.mean(np.abs(ea)) / np.mean(np.abs(eb)) - 1),
             "dMSE_pct": 100 * (np.mean(ea ** 2) / np.mean(eb ** 2) - 1),
+            "dRMSE_pct": 100 * (np.sqrt(np.mean(ea ** 2) / np.mean(eb ** 2)) - 1),
             "dDA_pp": 100 * (hit_a[used].mean() - hit_b[used].mean()),
             "DM_MAE": dm_abs, "p_MAE": p_abs, "DM_MSE": dm_sq, "p_MSE": p_sq,
             "p_DA": mcnemar(hit_a[used], hit_b[used]),

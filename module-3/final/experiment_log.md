@@ -234,3 +234,120 @@ nhiều năm rồi đóng băng thì hỏng nặng; học online sửa được 
 4. P3 tự phát hiện 3–4 lần drift trong 17 năm, trúng 2/5 sự kiện (2011, 2020), chủ yếu là đổi độ biến động; không phát
    hiện được đổi trung bình lợi suất.
 5. Kết quả khớp kỳ vọng từ code cũ (mục 7 protocol): online ≥ offline một chút, continual ≈ hoặc kém online.
+
+### 7.5 Bổ sung (11/11/2026): đủ 4 thước đo DA, MSE, MAE, RMSE
+
+Mục 7.1–7.4 nói chủ yếu theo MAE (thước đo chính, D1). Protocol mục 4.1 yêu cầu báo cáo đủ bốn thước đo và chỉ ra khi
+chúng mâu thuẫn — mục này bổ sung. Bảng sinh bởi `python -m final.experiment.report` (`results/summary_tables.md`,
+có thêm ba mốc chia); `pairs.csv` thêm cột ΔRMSE, các số khác không đổi. RMSE xếp hạng giống MSE nên dùng chung kiểm
+định Diebold–Mariano của MSE.
+
+**Chiều chênh lệch** — số model (trên 4) mà pipeline đứng trước tốt hơn, theo từng thước đo:
+
+| Thiết kế | Cặp | DA tốt hơn | MSE / RMSE tốt hơn | MAE tốt hơn | Có ý nghĩa sau Holm (p < 0,05) |
+|---|---|---|---|---|---|
+| A | P2 vs P1 | 2/4 | 2/4 | 3/4 | không |
+| A | P3 vs P2 | 2/4 | 0/4 | 0/4 | không |
+| A | P3 vs P1 | 2/4 | 1/4 | 1/4 | không |
+| B | P2 vs P1 | 4/4 | 1/4 | 3/4 | không |
+| B | P3 vs P2 | 2/4 | 1/4 | 1/4 | không |
+| B | P3 vs P1 | 4/4 | 1/4 | 2/4 | không |
+| S2012 | P2 vs P1 | 4/4 | 3/4 | 3/4 | PA (MAE), SGBR (MAE) |
+| S2012 | P3 vs P2 | 1/4 | 1/4 | 1/4 | không |
+| S2012 | P3 vs P1 | 3/4 | 2/4 | 3/4 | SGBR (MSE), SGBR (MAE) |
+| S2016 | P2 vs P1 | 3/4 | 4/4 | 4/4 | SGBR (MSE), SGBR (MAE) |
+| S2016 | P3 vs P2 | 2/4 | 1/4 | 2/4 | không |
+| S2016 | P3 vs P1 | 4/4 | 2/4 | 3/4 | SGBR (MSE), SGBR (MAE) |
+| S2020 | P2 vs P1 | 3/4 | 1/4 | 2/4 | SGBR (MAE) |
+| S2020 | P3 vs P2 | 2/4 | 1/4 | 1/4 | không |
+| S2020 | P3 vs P1 | 2/4 | 1/4 | 1/4 | SGBR (MSE), SGBR (MAE) |
+
+#### Thiết kế A (2009–2026)
+
+**Thiết kế A (2009–2026)** — 4487 phiên (DA trên 4469 phiên y ≠ 0). DA %, MSE %², MAE và RMSE %.
+
+| Model | Pipeline | DA | MSE | MAE | RMSE | Pesaran–Timmermann p |
+|---|---|---|---|---|---|---|
+| SGD | P1 | 52,38 | 1,2336 | 0,7767 | 1,1107 | 0,363 |
+| SGD | P2 | 52,96 | 1,2333 | 0,7761 | 1,1105 | 0,095 |
+| SGD | P3 | 52,83 | 1,2360 | 0,7775 | 1,1118 | 0,149 |
+| PA | P1 | 52,16 | 1,2619 | 0,7870 | 1,1233 | 0,139 |
+| PA | P2 | 51,89 | 1,2562 | 0,7841 | 1,1208 | 0,217 |
+| PA | P3 | 52,23 | 1,2583 | 0,7859 | 1,1217 | 0,172 |
+| ARF | P1 | 51,85 | 1,2405 | 0,7816 | 1,1138 | 0,105 |
+| ARF | P2 | 52,56 | 1,2471 | 0,7818 | 1,1167 | 0,006 |
+| ARF | P3 | 51,71 | 1,2532 | 0,7842 | 1,1195 | 0,183 |
+| SGBR | P1 | 51,22 | 1,3569 | 0,8261 | 1,1649 | 0,911 |
+| SGBR | P2 | 50,15 | 1,3777 | 0,8246 | 1,1737 | 0,609 |
+| SGBR | P3 | 50,30 | 1,3884 | 0,8287 | 1,1783 | 0,633 |
+
+| Model | Cặp | ΔDA (điểm %) · McNemar p thô → Holm | ΔMSE % · DM p thô → Holm | ΔMAE % · DM p thô → Holm | ΔRMSE % |
+|---|---|---|---|---|---|
+| SGD | P2 vs P1 | 0,58 · 0,105 → 1,000 | -0,02 · 0,775 → 1,000 | -0,07 · 0,058 → 0,635 | -0,01 |
+| SGD | P3 vs P2 | -0,13 · 0,752 → 1,000 | 0,22 · 0,184 → 1,000 | 0,17 · 0,019 → 0,232 | 0,11 |
+| SGD | P3 vs P1 | 0,45 · 0,266 → 1,000 | 0,19 · 0,132 → 1,000 | 0,10 · 0,150 → 1,000 | 0,10 |
+| PA | P2 vs P1 | -0,27 · 0,701 → 1,000 | -0,45 · 0,201 → 1,000 | -0,36 · 0,075 → 0,755 | -0,23 |
+| PA | P3 vs P2 | 0,34 · 0,628 → 1,000 | 0,17 · 0,765 → 1,000 | 0,23 · 0,263 → 1,000 | 0,08 |
+| PA | P3 vs P1 | 0,07 · 0,944 → 1,000 | -0,28 · 0,634 → 1,000 | -0,13 · 0,548 → 1,000 | -0,14 |
+| ARF | P2 vs P1 | 0,72 · 0,474 → 1,000 | 0,53 · 0,251 → 1,000 | 0,02 · 0,933 → 1,000 | 0,27 |
+| ARF | P3 vs P2 | -0,85 · 0,346 → 1,000 | 0,49 · 0,210 → 1,000 | 0,31 · 0,211 → 1,000 | 0,25 |
+| ARF | P3 vs P1 | -0,13 · 0,903 → 1,000 | 1,03 · 0,037 → 0,442 | 0,33 · 0,239 → 1,000 | 0,51 |
+| SGBR | P2 vs P1 | -1,07 · 0,301 → 1,000 | 1,53 · 0,394 → 1,000 | -0,17 · 0,832 → 1,000 | 0,76 |
+| SGBR | P3 vs P2 | 0,16 · 0,883 → 1,000 | 0,78 · 0,549 → 1,000 | 0,49 · 0,435 → 1,000 | 0,39 |
+| SGBR | P3 vs P1 | -0,92 · 0,364 → 1,000 | 2,32 · 0,217 → 1,000 | 0,32 · 0,697 → 1,000 | 1,15 |
+
+#### Thiết kế B (2024–2026)
+
+**Thiết kế B (2024–2026)** — 716 phiên (DA trên 714 phiên y ≠ 0). DA %, MSE %², MAE và RMSE %.
+
+| Model | Pipeline | DA | MSE | MAE | RMSE | Pesaran–Timmermann p |
+|---|---|---|---|---|---|---|
+| SGD | P1 | 54,76 | 1,9594 | 0,9922 | 1,3998 | 0,233 |
+| SGD | P2 | 55,46 | 1,9661 | 0,9937 | 1,4022 | 0,222 |
+| SGD | P3 | 56,44 | 1,9693 | 0,9943 | 1,4033 | 0,057 |
+| PA | P1 | 53,08 | 1,9698 | 0,9964 | 1,4035 | 0,114 |
+| PA | P2 | 55,32 | 1,9826 | 0,9927 | 1,4080 | 0,071 |
+| PA | P3 | 53,78 | 1,9971 | 0,9975 | 1,4132 | 0,752 |
+| ARF | P1 | 50,70 | 2,0083 | 1,0032 | 1,4172 | 0,780 |
+| ARF | P2 | 53,78 | 1,9798 | 0,9966 | 1,4071 | 0,287 |
+| ARF | P3 | 52,80 | 1,9939 | 1,0017 | 1,4120 | 0,315 |
+| SGBR | P1 | 48,04 | 2,0699 | 1,0472 | 1,4387 | 0,912 |
+| SGBR | P2 | 52,66 | 2,2010 | 1,0443 | 1,4836 | 0,247 |
+| SGBR | P3 | 53,64 | 2,0812 | 1,0300 | 1,4426 | 0,131 |
+
+| Model | Cặp | ΔDA (điểm %) · McNemar p thô → Holm | ΔMSE % · DM p thô → Holm | ΔMAE % · DM p thô → Holm | ΔRMSE % |
+|---|---|---|---|---|---|
+| SGD | P2 vs P1 | 0,70 · 0,649 → 1,000 | 0,34 · 0,161 → 1,000 | 0,15 · 0,358 → 1,000 | 0,17 |
+| SGD | P3 vs P2 | 0,98 · 0,494 → 1,000 | 0,16 · 0,662 → 1,000 | 0,06 · 0,803 → 1,000 | 0,08 |
+| SGD | P3 vs P1 | 1,68 · 0,266 → 1,000 | 0,51 · 0,268 → 1,000 | 0,21 · 0,481 → 1,000 | 0,25 |
+| PA | P2 vs P1 | 2,24 · 0,221 → 1,000 | 0,65 · 0,432 → 1,000 | -0,37 · 0,322 → 1,000 | 0,33 |
+| PA | P3 vs P2 | -1,54 · 0,406 → 1,000 | 0,73 · 0,597 → 1,000 | 0,48 · 0,498 → 1,000 | 0,37 |
+| PA | P3 vs P1 | 0,70 · 0,800 → 1,000 | 1,39 · 0,328 → 1,000 | 0,11 · 0,899 → 1,000 | 0,69 |
+| ARF | P2 vs P1 | 3,08 · 0,141 → 1,000 | -1,42 · 0,067 → 0,804 | -0,65 · 0,209 → 1,000 | -0,71 |
+| ARF | P3 vs P2 | -0,98 · 0,705 → 1,000 | 0,71 · 0,569 → 1,000 | 0,51 · 0,393 → 1,000 | 0,35 |
+| ARF | P3 vs P1 | 2,10 · 0,436 → 1,000 | -0,72 · 0,557 → 1,000 | -0,14 · 0,834 → 1,000 | -0,36 |
+| SGBR | P2 vs P1 | 4,62 · 0,066 → 0,724 | 6,33 · 0,110 → 1,000 | -0,27 · 0,877 → 1,000 | 3,12 |
+| SGBR | P3 vs P2 | 0,98 · 0,715 → 1,000 | -5,45 · 0,076 → 0,838 | -1,38 · 0,406 → 1,000 | -2,76 |
+| SGBR | P3 vs P1 | 5,60 · 0,042 → 0,510 | 0,54 · 0,875 → 1,000 | -1,64 · 0,363 → 1,000 | 0,27 |
+
+### 7.6 Đọc lại kết quả theo đủ 4 thước đo
+
+1. **Thiết kế A:**
+   - P2 vs P1: các thước đo **không cùng chiều** — MAE nghiêng về online (3/4 model), MSE / RMSE và DA chia đôi (2/4).
+     Mọi chênh lệch: MAE ≤ 0,36%, MSE ≤ 1,5%, DA ≤ 1,1 điểm %; không cặp nào có ý nghĩa sau Holm ở bất kỳ thước đo nào.
+   - P3 vs P2: P3 **kém hơn ở cả 4 model theo cả MAE lẫn MSE / RMSE** (MSE +0,2% đến +0,8%); DA chia đôi. Chiều nhất
+     quán nhưng không có ý nghĩa.
+2. **Thiết kế B — các thước đo mâu thuẫn rõ:**
+   - P2 vs P1: **DA nghiêng về online ở cả 4 model** (+0,7 đến +4,6 điểm %), MAE ở 3/4, nhưng **MSE / RMSE nghiêng về
+     offline ở 3/4** (SGD, PA, SGBR; SGBR MSE +6,3%). Online đúng chiều hơn và lệch trung bình nhỏ hơn, nhưng sai nặng
+     hơn ở vài ngày cực đoan (2026) — đúng trường hợp protocol mục 4.1 dặn phải báo cáo cả hai.
+   - P3 vs P1: DA tốt hơn ở 4/4, MSE chỉ 1/4.
+   - DA của mọi pipeline (48–56%) chỉ quanh mức luôn đoán "tăng" trong đoạn này (55,6%); Pesaran–Timmermann không
+     pipeline nào có ý nghĩa.
+   - Không cặp nào có ý nghĩa sau Holm ở bất kỳ thước đo nào (716 phiên).
+3. **Mốc chia:** chỗ có ý nghĩa gần như chỉ ở **SGBR**: P3 tốt hơn P1 theo cả MSE lẫn MAE ở cả ba mốc; P2 tốt hơn
+   P1 theo MAE ở cả ba mốc (theo MSE chỉ ở S2016). Ngoài ra **PA** ở S2012 (P2 tốt hơn P1 theo MAE). Không có kết quả
+   có ý nghĩa nào theo DA.
+4. **Kết luận chung không đổi** so với mục 7.4, nhưng phải nói rõ: chiều "online tốt hơn offline" **phụ thuộc thước
+   đo** (DA và MAE nghiêng về online, MSE / RMSE thì không), và lớp continual không cải thiện theo thước đo nào.
+
