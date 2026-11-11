@@ -211,8 +211,8 @@ def test_saved_models_reload_identically(prepared, config, name, tmp_path):
     x, y = prepared.X[prepared.test_idx[-1]], float(prepared.y_scaled[prepared.test_idx[-1]])
     for key, model in result.models.items():
         before = model.predict(x)
-        save_model(model, tmp_path / f"{key}.pkl")
-        loaded = load_model(tmp_path / f"{key}.pkl")
+        save_model(model, tmp_path / f"{key}.pkl.gz")
+        loaded = load_model(tmp_path / f"{key}.pkl.gz")
         assert loaded.predict(x) == before
         for _ in range(20):                   # nhãn lệch hẳn để PA (vùng bỏ qua ε) chắc chắn cập nhật
             loaded.train(x, y + 5.0)

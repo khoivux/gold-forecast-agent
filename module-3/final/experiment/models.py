@@ -16,6 +16,7 @@ Model cây (M-ARF, M-SGBR) dùng ``capymoa.regressor`` (MOA). Cơ chế drift c�
 from __future__ import annotations
 
 import copy
+import gzip
 import warnings
 from pathlib import Path
 from typing import Protocol
@@ -145,10 +146,11 @@ def _instance(schema, x: np.ndarray, y: float):
 
 
 def save_model(model: Model, path: Path) -> None:
-    """Lưu model (cả phần Python lẫn phần Java của MOA) bằng pickle của JPype — cách lưu của CapyMOA."""
+    """Lưu model (cả phần Python lẫn phần Java của MOA) bằng pickle của JPype — cách lưu của CapyMOA — nén gzip
+    (model cây giữ thống kê tách nhánh nên rất lớn; nén giảm ~3 lần). Nên đặt đuôi ``.pkl.gz``."""
     from capymoa.core.io import save_model as capymoa_save
 
-    with open(path, "wb") as file:
+    with gzip.open(path, "wb", compresslevel=6) as file:
         capymoa_save(model, file)
 
 
@@ -156,7 +158,7 @@ def load_model(path: Path) -> Model:
     """Đọc model đã lưu bằng ``save_model`` (dùng tiếp được: ``predict``, ``train``, ``clone``)."""
     from capymoa.core.io import load_model as capymoa_load
 
-    with open(path, "rb") as file:
+    with gzip.open(path, "rb") as file:
         return capymoa_load(file)
 
 

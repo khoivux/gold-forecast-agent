@@ -5,8 +5,9 @@ Mỗi (thiết kế, model, seed) là **một lượt** chạy P1/P2/P3 chung. K
 test một lần (mục 6.4–6.5); muốn chạy lại phải xoá thư mục kết quả bằng tay và ghi rõ lý do.
 
 Model được lưu trong ``models/`` của mỗi lượt (đọc lại bằng ``final.experiment.models.load_model``):
-``start.pkl`` (điểm xuất phát của P2/P3 sau pretrain), ``p1.pkl`` / ``p2.pkl`` / ``p3.pkl`` (model cuối),
-``regime<i>_p2.pkl`` / ``regime<i>_p3.pkl`` (ảnh chụp cuối mỗi chế độ, thiết kế A). Model tuyến tính có thêm
+``start.pkl.gz`` (điểm xuất phát của P2/P3 sau pretrain), ``p1`` / ``p2`` / ``p3.pkl.gz`` (model cuối),
+``regime<i>_p2`` / ``regime<i>_p3.pkl.gz`` (ảnh chụp cuối mỗi chế độ, thiết kế A). Model cây nặng (hàng trăm MB mỗi
+lượt) nên không vào git — xem ``module-3/.gitignore``. Model tuyến tính có thêm
 ``weights_p2.csv`` / ``weights_p3.csv``: trọng số dùng để dự báo ở từng phiên online.
 
 ``--extract-models``: với lượt đã có kết quả nhưng chưa có ``models/``, chạy lại (tất định: cùng code, cùng seed),
@@ -64,10 +65,10 @@ def save_models(result: RunResult, folder: Path) -> None:
     target = folder / "models"
     target.mkdir()
     for name, model in result.models.items():
-        save_model(model, target / f"{name}.pkl")
+        save_model(model, target / f"{name}.pkl.gz")
     for pipeline in ("p2", "p3"):             # ảnh chụp của P1 luôn trùng p1.pkl
         for regime, model in result.snapshots.get(pipeline, []):
-            save_model(model, target / f"regime{regime}_{pipeline}.pkl")
+            save_model(model, target / f"regime{regime}_{pipeline}.pkl.gz")
     for pipeline, frame in result.weights.items():
         frame.to_csv(folder / f"weights_{pipeline}.csv", float_format="%.10g")
 
