@@ -21,6 +21,7 @@
 | Đối chiếu: P3 biết trước 8 chế độ D8 (bổ sung sau kết quả, mục 9) | Xong 12/11/2026, 20/20 lượt (P1, P2 trùng lượt chính) | code `1e8b678` |
 | Đối chiếu: P3 không replay (bổ sung sau kết quả, mục 10) | Xong 12/11/2026, 20/20 lượt (P1, P2 trùng lượt chính) | code `1e8b678` |
 | Bảng 5 pipeline × 5 thiết kế; hai biến thể P3 trên B và các mốc chia (bổ sung, mục 11) | Xong 12/11/2026, 32/32 lượt (P1, P2 trùng lượt chính) | code `54a9757` |
+| Xếp hạng gộp; chốt mô hình tốt nhất và mô hình cho demo (mục 12) | Xong 12/11/2026 | code `920f85e` |
 
 ## 1. Dòng thời gian
 
@@ -515,3 +516,17 @@ thể P3 không replay và P3-D8. **Chỉ để đối chiếu**, như mục 9�
 
 **Đọc kết quả:** kết luận của mục 9–10 đúng ở cả 5 thiết kế: bỏ replay thì P3 về ngang online thuần; biết trước mốc chế
 độ không giúp; M-SGD tốt nhất trong 4 model nhưng không hơn rõ rệt các cách dự báo ngây thơ.
+
+## 12. Xếp hạng gộp và chốt mô hình (12/11/2026)
+
+- Thêm vào `results/metrics_all_pipelines.md` (sinh bởi `experiment/tables.py`) phần **Kết luận** và **bảng xếp hạng gộp
+  20 tổ hợp model × pipeline**: hạng trong từng thiết kế rồi lấy trung bình qua 5 thiết kế (seed 1), kèm mức chênh so
+  với trung bình lịch sử. Số liệu xếp hạng: `results/metrics_all_pipelines_ranking.csv`.
+- **Chốt (KhanhDQ, 12/11/2026):**
+  - **Mô hình tốt nhất: M-SGD.** MAE thấp nhất ở 5/5 thiết kế, chiếm 5 hạng đầu bảng xếp hạng gộp; M-SGBR chiếm 5
+    hạng cuối.
+  - **Tổ hợp tốt nhất: M-SGD + P2 (online thuần).** Tốt nhất trong ba pipeline chốt trước theo hạng trung bình của 4
+    thước đo (2,9; P1: 3,2) và hơn trung bình lịch sử ở 4/5 thiết kế. M-SGD + P3 không replay đứng hạng 1 theo số nhưng
+    là biến thể làm sau khi đã có kết quả.
+  - **Demo dùng M-SGD + P3.** Đề tài là online + continual learning nên demo cần đủ lớp continual (phát hiện drift,
+    replay, phản ứng khi drift). Đây không phải tổ hợp tốt nhất.

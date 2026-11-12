@@ -16,6 +16,40 @@
 | S2016 | 03/01/2017 → 05/11/2026 | 2.475 | 2003–2016 | học online từ 2009, không chấm đến hết 2016 |
 | S2020 | 04/01/2021 → 05/11/2026 | 1.469 | 2003–2020 | học online từ 2009, không chấm đến hết 2020 |
 
+## Kết luận
+
+- **Mô hình tốt nhất: SGD.** SGD có MAE thấp nhất ở 5/5 thiết kế và chiếm 5 hạng đầu bảng xếp hạng gộp; SGBR chiếm 5 hạng cuối. Chọn model quan trọng hơn chọn pipeline nhiều: trong cùng thiết kế, các pipeline của SGD chênh nhau tối đa 0,34% MAE (không tính P3-D8), còn MAE tốt nhất của SGBR cao hơn của SGD 3,8–6,1%.
+- **Tổ hợp tốt nhất: SGD + P2 (online thuần).** Trong ba pipeline chốt trước theo protocol, SGD + P2 có hạng trung bình theo 4 thước đo tốt nhất (2,9; P1: 3,2) và hơn trung bình lịch sử ở 4/5 thiết kế (P1: 3/5); theo riêng MAE thì SGD + P1 nhỉnh hơn một chút (hạng 2,6 so với 3,0). SGD + P3 không replay đứng hạng 1 theo số nhưng là biến thể làm sau khi đã có kết quả, chỉ khác P2 ở phần phản ứng khi drift.
+- **Không tổ hợp nào hơn rõ rệt cách dự báo ngây thơ:** SGD + P2 hơn trung bình lịch sử trung bình 0,18% MAE và thua ở thiết kế A.
+- **Demo dùng SGD + P3** (chốt 12/11/2026): đề tài là online + continual learning nên demo cần đủ lớp continual (phát hiện drift, replay, phản ứng khi drift). SGD + P3 không phải tổ hợp tốt nhất; tổ hợp tốt nhất vẫn là SGD + P2. Khi trình diễn, báo động drift của P3 nên ghi đúng là đợt biến động tăng (nhật ký mục 7.2).
+
+## Xếp hạng gộp 20 tổ hợp model × pipeline (seed 1)
+
+Xếp hạng 20 tổ hợp **trong từng thiết kế** (hạng 1 = MAE thấp nhất; với 4 thước đo: DA cao nhất, MSE, MAE, RMSE thấp nhất), rồi lấy trung bình qua 5 thiết kế. "So với trung bình lịch sử" = trung bình qua 5 thiết kế của (MAE của tổ hợp ÷ MAE của trung bình lịch sử cùng thiết kế − 1); âm là tốt hơn. Phải xếp hạng trong từng thiết kế vì MAE giữa các thiết kế không cộng trực tiếp được.
+
+| Hạng | Model | Pipeline | Hạng TB theo MAE | Hạng TB theo 4 thước đo | So với trung bình lịch sử (MAE) | Số thiết kế hơn trung bình lịch sử | Ghi chú |
+|---|---|---|---|---|---|---|---|
+| 1 | SGD | P3 không replay | 2,0 | 1,8 | -0,20% | 4/5 |  |
+| 2 | SGD | P1 | 2,6 | 3,2 | -0,21% | 3/5 |  |
+| 3 | SGD | P2 | 3,0 | 2,9 | -0,18% | 4/5 | **Tốt nhất (chốt)** |
+| 4 | SGD | P3 | 5,0 | 3,9 | -0,08% | 3/5 | Dùng cho demo |
+| 5 | SGD | P3-D8 | 6,2 | 7,2 | +0,09% | 1/5 |  |
+| 6 | PA | P2 | 6,4 | 7,7 | +0,26% | 2/5 |  |
+| 7 | PA | P3 không replay | 7,2 | 7,1 | +0,28% | 2/5 |  |
+| 8 | ARF | P2 | 8,4 | 7,9 | +0,35% | 1/5 |  |
+| 9 | PA | P3 | 9,2 | 10,3 | +0,49% | 1/5 |  |
+| 10 | PA | P1 | 9,8 | 10,0 | +0,61% | 2/5 |  |
+| 11 | ARF | P3 không replay | 10,2 | 10,2 | +0,60% | 0/5 |  |
+| 12 | ARF | P1 | 10,4 | 9,8 | +0,58% | 0/5 |  |
+| 13 | ARF | P3 | 12,6 | 12,4 | +0,83% | 0/5 |  |
+| 14 | PA | P3-D8 | 13,4 | 12,9 | +0,95% | 0/5 |  |
+| 15 | ARF | P3-D8 | 13,6 | 14,9 | +1,00% | 0/5 |  |
+| 16 | SGBR | P3 không replay | 16,6 | 17,1 | +4,99% | 0/5 |  |
+| 17 | SGBR | P3 | 17,0 | 16,2 | +5,01% | 0/5 |  |
+| 18 | SGBR | P2 | 17,6 | 17,2 | +5,43% | 0/5 |  |
+| 19 | SGBR | P1 | 19,4 | 18,3 | +9,60% | 0/5 |  |
+| 20 | SGBR | P3-D8 | 19,4 | 19,0 | +6,61% | 0/5 |  |
+
 ## Tổng quan MAE (%), seed 1
 
 | Model | Pipeline | A | B | S2012 | S2016 | S2020 |
