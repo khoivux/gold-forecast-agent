@@ -18,6 +18,9 @@ module-3/
 
 ## final/ — chạy từ thư mục `module-3/`
 
+- **Lý thuyết nền tảng:** `final/THEORY.md` — bài toán, dữ liệu, 4 model, học online và trí nhớ mờ dần, concept
+  drift, bộ phát hiện drift, continual learning, thước đo, kiểm định, thiết kế thí nghiệm, thuật ngữ, tài liệu.
+
 ```bash
 pip install pandas numpy pyyaml xlrd openpyxl pytest scikit-learn==1.9.1 capymoa==0.15.1   # CapyMOA cần JDK 11+
 python -m final.data_pipeline.update_daily     # tải phần mới + dựng gold_daily.csv và features_daily.csv
