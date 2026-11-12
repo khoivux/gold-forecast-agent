@@ -32,6 +32,9 @@ python -m pytest final/tests -q -p no:faulthandler   # test chống rò rỉ, ca
   trước 8 chế độ D8) và P3 không replay:
   `python -m final.experiment.variants --variant <p3_d8 | p3_k0> --design A --seeds 1 2 3 4 5`, rồi `--summary`.
 
+- **Bảng tổng hợp** 4 thước đo × 4 model × 5 pipeline (P1, P2, P3 và hai biến thể) × 5 thiết kế, kèm dự báo 0
+  và trung bình lịch sử: `python -m final.experiment.tables` → `final/results/metrics_all_pipelines.md`.
+
 - **Dữ liệu cho luận văn:** `final/data/snapshot_2026-11-06/` — chốt đến phiên 06/11/2026, đọc qua
   `final.data_pipeline.snapshot.load_snapshot()` (có kiểm tra SHA-256). Không tải thêm vào snapshot.
 - **Dữ liệu "sống":** `final/data/processed/` — cập nhật mỗi sáng 07:00 (Task Scheduler gọi

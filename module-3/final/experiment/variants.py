@@ -249,6 +249,8 @@ def after_changes(runs: dict[str, dict[int, pd.DataFrame]]) -> pd.DataFrame:
         for start in np.flatnonzero(np.diff(regime) != 0) + 1:
             window[start:start + AFTER] = True
         for part, mask in (("sau mốc", window), ("còn lại", ~window)):
+            if not mask.any():                 # vd. thiết kế B: đoạn test nằm trọn trong một chế độ D8
+                continue
             row = {"model": model, "part": part, "n": int(mask.sum())}
             for pipeline in ("p2", "p3", *VARIANTS):
                 used = [f for f in frames if pipeline in f]
