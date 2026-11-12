@@ -20,6 +20,7 @@
 | Lưu model của mọi lượt chạy (trích lại, có kiểm tra trùng khớp) | Xong 11/11/2026, 36/36 lượt | code `be2fd85` |
 | Đối chiếu: P3 biết trước 8 chế độ D8 (bổ sung sau kết quả, mục 9) | Xong 12/11/2026, 20/20 lượt (P1, P2 trùng lượt chính) | code `1e8b678` |
 | Đối chiếu: P3 không replay (bổ sung sau kết quả, mục 10) | Xong 12/11/2026, 20/20 lượt (P1, P2 trùng lượt chính) | code `1e8b678` |
+| Bảng 5 pipeline × 5 thiết kế; hai biến thể P3 trên B và các mốc chia (bổ sung, mục 11) | Xong 12/11/2026, 32/32 lượt (P1, P2 trùng lượt chính) | code `54a9757` |
 
 ## 1. Dòng thời gian
 
@@ -484,3 +485,33 @@ Dự báo 0: MAE 0,7772%. Đủ 4 thước đo và cặp so với P1: `results/v
 **Đọc kết quả (gộp mục 9–10):** replay là phần gây hại chính của P3; bỏ replay thì P3 gần như trùng online thuần. Phần
 phản ứng khi drift (đặt lại Polyak, học tăng tốc) trung tính với M-SGD, M-PA, M-ARF và có hại với M-SGBR; biết trước mốc
 chế độ (mục 9) cũng không làm nó có ích. Trên lợi suất vàng ngày, lớp continual không thêm giá trị so với online thuần.
+
+## 11. Bảng tổng hợp 5 pipeline × 5 thiết kế (12/11/2026, bổ sung sau kết quả)
+
+**Vì sao:** KhanhDQ cần một file thể hiện rõ 4 thước đo của 4 model trên từng pipeline ở cả 5 thiết kế, gồm cả hai biến
+thể P3 không replay và P3-D8. **Chỉ để đối chiếu**, như mục 9–10.
+
+**Cách làm:**
+
+- Chạy thêm hai biến thể trên B, S2012, S2016, S2020 với seed 1, như lượt chính của các thiết kế này
+  (`python -m final.experiment.variants --variant <p3_k0 | p3_d8> --design <X> --seeds 1`): 32 lượt, cả 32 kiểm P1, P2
+  trùng hệt lượt chính. Bảng kiểm định từng thiết kế: `results/variants/<X>/summary.md`.
+- Script mới `experiment/tables.py` → **`results/metrics_all_pipelines.md`** (kèm `.csv`): tổng quan MAE ở 5 thiết kế;
+  từng thiết kế có DA, MSE, MAE, RMSE của 4 model × 5 pipeline, kèm dự báo 0 và trung bình lịch sử; thiết kế A có thêm
+  bảng trung bình 5 seed. Số đậm = tốt nhất trong 5 pipeline của model đó.
+- Sửa nhỏ `variants.py`: bảng "60 phiên sau mốc D8" bỏ phần không có phiên nào (thiết kế B: đoạn test nằm trọn trong
+  chế độ 8). Bảng của thiết kế A không đổi.
+
+**Kết quả** (MAE, seed 1):
+
+- **M-SGD tốt nhất ở cả 5 thiết kế:** A, S2012, S2016 ở P3 không replay; B, S2020 ở P1. Trong cùng thiết kế, các
+  pipeline của M-SGD chỉ chênh nhau 0,04–0,34% (không kể P3-D8).
+- **Pipeline có MAE thấp nhất trong 20 ô (4 model × 5 thiết kế):** P3 không replay 8 ô, P2 5, P1 4, P3 3, **P3-D8 0**.
+- Kiểm định DM (A gộp 5 seed, các thiết kế khác seed 1; Holm trong từng thiết kế):
+  - P3 không replay tốt hơn P3 ở 17/20 ô (có ý nghĩa: A, M-PA −0,56%) và ngang P2 (tốt hơn 10/20 ô, không ô nào có
+    ý nghĩa);
+  - P3-D8 không tốt hơn P2 ở ô nào (kém có ý nghĩa: A ở M-PA, M-ARF, M-SGBR) và tốt hơn P3 ở 4/20 ô, không có ý nghĩa.
+- Mốc ngây thơ: M-SGD chênh với trung bình lịch sử từ −0,4% đến +0,04%; không model nào hơn rõ rệt các mốc ngây thơ.
+
+**Đọc kết quả:** kết luận của mục 9–10 đúng ở cả 5 thiết kế: bỏ replay thì P3 về ngang online thuần; biết trước mốc chế
+độ không giúp; M-SGD tốt nhất trong 4 model nhưng không hơn rõ rệt các cách dự báo ngây thơ.
