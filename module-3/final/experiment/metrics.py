@@ -88,11 +88,11 @@ def holm(p_values: pd.Series) -> pd.Series:
     return pd.Series(np.minimum(adjusted, 1.0), index=order.index).reindex(p_values.index)
 
 
-def compare_pairs(predictions: pd.DataFrame) -> pd.DataFrame:
-    """Ba cặp pipeline (P2 vs P1, P3 vs P2, P3 vs P1): chênh lệch và p-value chưa hiệu chỉnh."""
+def compare_pairs(predictions: pd.DataFrame, pairs: tuple[tuple[str, str], ...] = PAIRS) -> pd.DataFrame:
+    """Các cặp pipeline (mặc định P2 vs P1, P3 vs P2, P3 vs P1): chênh lệch và p-value chưa hiệu chỉnh."""
     y = predictions["y"].to_numpy()
     rows = []
-    for a, b in PAIRS:
+    for a, b in pairs:
         fa, fb = predictions[a].to_numpy(), predictions[b].to_numpy()
         ea, eb = y - fa, y - fb
         used, hit_a = direction_hits(y, fa)

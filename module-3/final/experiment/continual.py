@@ -12,6 +12,8 @@ Bộ phát hiện drift theo dõi hai dạng drift:
   |lợi suất|;
 - đầu vào P(x): kiểm định KS từng feature, **chỉ cảnh báo**.
 
+Biến thể đối chiếu ``RegimeDrift`` (không thuộc thiết kế chính): P3 biết trước 8 chế độ D8, thay cho bộ phát hiện.
+
 Phiên đề thi D5 không đi qua lớp này (runner bỏ qua chúng), nên không lọt vào bộ nhớ hay bộ phát hiện.
 """
 
@@ -129,8 +131,11 @@ class DriftDetectors:
         self.mean_down = PageHinkley(delta=c.mean_ph_delta, lambda_=c.mean_ph_threshold)
         self.vol_adwin = ADWIN(delta=c.vol_adwin_delta)
 
-    def update(self, abs_error: float, ret: float, ret_scaled: float) -> list[str]:
-        """Cập nhật bằng một phiên đã có nhãn; trả về các loại drift vừa phát hiện (rỗng nếu không có)."""
+    def update(self, abs_error: float, ret: float, ret_scaled: float, step: int | None = None) -> list[str]:
+        """Cập nhật bằng một phiên đã có nhãn; trả về các loại drift vừa phát hiện (rỗng nếu không có).
+
+        ``step`` không dùng; có để cùng giao diện với ``RegimeDrift``.
+        """
         error = min(abs_error / self.error_scale, 1.0)         # ADWIN cần dòng dữ liệu bị chặn
         vol = min(abs(ret) / self.error_scale, 1.0)
         z = float(np.clip(ret_scaled, -self.config.mean_clip, self.config.mean_clip))
@@ -146,6 +151,29 @@ class DriftDetectors:
         if self.vol_adwin.detected_change():
             kinds.append("volatility")
         return kinds
+
+
+class RegimeDrift:
+    """Biến thể đối chiếu, **không thuộc thiết kế chính**: P3 biết trước 8 chế độ D8, thay cho bộ phát hiện.
+
+    Báo drift khi P3 học phiên đầu tiên của một chế độ mới (phiên đề thi không được học nên không tính). Không nhìn
+    sai số hay lợi suất. D8 cấm P3 biết các mốc này; biến thể cố ý bỏ ràng buộc đó để xem P3 ra sao nếu biết đúng lúc
+    thị trường đổi chế độ (``final/experiment/variants.py``).
+    """
+
+    def __init__(self, regime: np.ndarray):
+        self.regime = regime
+        self.current: int | None = None
+
+    def reset(self) -> None:
+        """Không có gì để đặt lại: sau khi xác nhận drift vẫn giữ chế độ hiện tại."""
+
+    def update(self, abs_error: float, ret: float, ret_scaled: float, step: int | None = None) -> list[str]:
+        """Trả ``["regime"]`` nếu phiên ``step`` thuộc chế độ khác phiên được học ngay trước nó."""
+        regime = int(self.regime[step])
+        changed = self.current is not None and regime != self.current
+        self.current = regime
+        return ["regime"] if changed else []
 
 
 class FeatureShiftWarning:
@@ -211,7 +239,7 @@ class DriftEvent:
 class ContinualLearner:
     """P3: bọc một model, thêm replay luôn bật và phản ứng khi drift."""
 
-    def __init__(self, model: Model, config: ContinualConfig, detectors: DriftDetectors,
+    def __init__(self, model: Model, config: ContinualConfig, detectors: DriftDetectors | RegimeDrift,
                  feature_warning: FeatureShiftWarning, rng: np.random.Generator):
         self.model = model
         self.config = config
@@ -250,7 +278,7 @@ class ContinualLearner:
         self._sessions += 1
         if self.feature_warning.update(x):
             self.warnings.append(step)
-        kinds = self.detectors.update(abs(y_raw - prediction_raw), y_raw, y_scaled)
+        kinds = self.detectors.update(abs(y_raw - prediction_raw), y_raw, y_scaled, step)
         if self._confirm(kinds):
             self.events.append(DriftEvent(step, tuple(kinds)))
             self._last_drift = self._sessions

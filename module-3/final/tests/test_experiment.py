@@ -5,6 +5,8 @@
 - chống rò rỉ: đổi nhãn tương lai không đổi dự báo quá khứ; đổi nhãn phiên đề thi D5 không đổi dự báo nào
   (không ai học, không lọt vào bộ nhớ replay hay bộ phát hiện drift); bộ chuẩn hoá chỉ dùng đoạn trước test;
 - pretrain theo lô = học từng mẫu (cùng một thuật toán); cơ chế drift nội bộ của cây đã tắt; chạy lại ra y hệt.
+- biến thể đối chiếu (P3-D8, P3 không replay) chỉ khác P3 chính đúng chỗ đã nêu; P3-D8 báo drift đúng phiên học
+  đầu tiên của chế độ mới, P1 / P2 không đổi.
 """
 
 from __future__ import annotations
@@ -17,11 +19,12 @@ import pandas as pd
 import pytest
 
 from final.experiment.config import load_experiment
-from final.experiment.continual import ContinualConfig, DetectorConfig
+from final.experiment.continual import ContinualConfig, DetectorConfig, RegimeDrift
 from final.experiment.data import Dataset, Design, exam_mask, prepare, roll_mask
 from final.experiment.metrics import diebold_mariano, holm, point_metrics
 from final.experiment.models import build_model, load_model, model_params, save_model
 from final.experiment.runner import pretrain, run
+from final.experiment.variants import VARIANTS
 
 # Tham số nhỏ cho test (không phải giá trị đã tune).
 PARAMS = {
@@ -106,6 +109,39 @@ def test_continual_layer_changes_p3(prepared, config, name):
 
 
 # ---------------------------------------------------------------------------------------------- dữ liệu và ngày
+
+def test_regime_drift_fires_on_first_learned_session_of_new_regime():
+    """Biến thể D8: drift ở phiên học đầu tiên của chế độ mới, kể cả khi phiên đầu chế độ là đề thi."""
+    drift = RegimeDrift(np.array([1, 1, 2, 2, 3, 3]))
+    fired = [step for step in (0, 1, 3, 5) if drift.update(0.0, 0.0, 0.0, step)]    # phiên 2 và 4 là đề thi
+    assert fired == [3, 5]
+
+
+@pytest.mark.parametrize("name", ["sgd", "arf"])
+def test_regime_drift_changes_only_p3(prepared, config, name):
+    """Biến thể D8: P1, P2 y hệt lượt thường; P3 có đúng một drift, ở phiên học đầu tiên của chế độ 2008."""
+    params, ks = params_of(name, config), config["continual"]["feature_ks"]
+    known = ContinualConfig.build({**config["continual"], "warmup": 0, "cooldown": 0}, k=2, boost_m=3, boost_n=20)
+    usual = run(prepared, name, params, continual(config), SENSITIVE, 1, ks)
+    oracle = run(prepared, name, params, known, SENSITIVE, 1, ks, regime_drift=True)
+    for pipeline in ("p1", "p2"):
+        np.testing.assert_array_equal(usual.predictions[pipeline], oracle.predictions[pipeline])
+    assert not np.array_equal(usual.predictions["p3"], oracle.predictions["p3"])
+    learned = prepared.online_idx[~prepared.exam[prepared.online_idx]]
+    first = learned[prepared.regime[learned] == 2][0]
+    assert oracle.drift_events["timestamp"].tolist() == [prepared.dates[first]]
+    assert oracle.drift_events["kinds"].tolist() == ["regime"]
+
+
+def test_variants_differ_from_main_p3_only_where_stated(config):
+    """Biến thể đối chiếu chỉ khác P3 chính đúng chỗ đã nêu: P3-D8 bỏ khởi động / nghỉ, P3 không replay có k = 0."""
+    tuned = {"continual": {"k": 2, "boost_m": 2, "boost_n": 50}}
+    main = ContinualConfig.build(config["continual"], **tuned["continual"])
+    d8, k0 = (VARIANTS[key].config(config, tuned) for key in ("p3_d8", "p3_k0"))
+    assert (d8.warmup, d8.cooldown) == (0, 0) and replace(d8, warmup=main.warmup, cooldown=main.cooldown) == main
+    assert k0.k == 0 and replace(k0, k=main.k) == main
+    assert VARIANTS["p3_d8"].regime_drift and not VARIANTS["p3_k0"].regime_drift
+
 
 def test_same_sessions_for_every_pipeline(prepared, config):
     """Mỗi pipeline có đúng một dự báo cho mọi phiên test, không thiếu, không NaN."""

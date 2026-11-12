@@ -28,6 +28,10 @@ python -m pytest final/tests -q -p no:faulthandler   # test chống rò rỉ, ca
   `calibrate_detectors` → `tune` → test → `run --design A --retrain` (rồi B, S2012/2016/2020, thêm seed) → `evaluate`,
   đều chạy bằng `python -m final.experiment.<tên>`.
 
+- **Đối chiếu các biến thể của P3** (bổ sung sau kết quả, không thuộc protocol; nhật ký mục 9–10): P3-D8 (biết
+  trước 8 chế độ D8) và P3 không replay:
+  `python -m final.experiment.variants --variant <p3_d8 | p3_k0> --design A --seeds 1 2 3 4 5`, rồi `--summary`.
+
 - **Dữ liệu cho luận văn:** `final/data/snapshot_2026-11-06/` — chốt đến phiên 06/11/2026, đọc qua
   `final.data_pipeline.snapshot.load_snapshot()` (có kiểm tra SHA-256). Không tải thêm vào snapshot.
 - **Dữ liệu "sống":** `final/data/processed/` — cập nhật mỗi sáng 07:00 (Task Scheduler gọi

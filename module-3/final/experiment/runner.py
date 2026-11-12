@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from final.experiment.continual import (ContinualConfig, ContinualLearner, DetectorConfig, DriftDetectors,
-                                        FeatureShiftWarning)
+                                        FeatureShiftWarning, RegimeDrift)
 from final.experiment.data import Prepared
 from final.experiment.models import Model, build_model
 
@@ -60,14 +60,18 @@ def _forgetting_matrix(snapshots: list[tuple[int, Model]], prepared: Prepared) -
 
 
 def run(prepared: Prepared, name: str, params: dict, continual: ContinualConfig, detectors: DetectorConfig,
-        seed: int, ks: dict) -> RunResult:
-    """Một lượt chạy prequential của ba pipeline cho model ``name``."""
+        seed: int, ks: dict, regime_drift: bool = False) -> RunResult:
+    """Một lượt chạy prequential của ba pipeline cho model ``name``.
+
+    ``regime_drift``: biến thể đối chiếu, P3 biết trước 8 chế độ D8 thay cho bộ phát hiện (xem ``RegimeDrift``).
+    """
     base = pretrain(name, params, prepared, prepared.pretrain_idx, seed)
     same_start = np.array_equal(prepared.offline_idx, prepared.pretrain_idx)
     p1 = base.clone() if same_start else pretrain(name, params, prepared, prepared.offline_idx, seed)
     p2 = base.clone()
+    drift = RegimeDrift(prepared.regime) if regime_drift else DriftDetectors(detectors, prepared.error_scale)
     p3 = ContinualLearner(
-        base.clone(), continual, DriftDetectors(detectors, prepared.error_scale),
+        base.clone(), continual, drift,
         FeatureShiftWarning(prepared.X[prepared.pretrain_idx], ks["window"], ks["every"], ks["alpha"],
                             ks["min_ratio"]),
         np.random.default_rng(seed),
