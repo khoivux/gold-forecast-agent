@@ -1,0 +1,3 @@
+detector,false_alarm_rate,detect_vol_x2,median_delay_vol_x2
+relation (ADWIN + PH trên |sai số|),0.0,1.0,79.0
+volatility (ADWIN trên |lợi suất|),0.0,1.0,47.0

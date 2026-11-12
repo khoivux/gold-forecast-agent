@@ -2,7 +2,7 @@ SO SÁNH KẾT QUẢ CỦA EM VỚI CÁC NGHIÊN CỨU UY TÍN VỀ DỰ BÁO V�
 KhanhDQ — Module 3 (Online & Continual Learning) — 20/10/2026
 -------------------------------------------------------------------------------
 Đi kèm: "sosanh-ketqua-voi-paper.txt" (10 bài trong thư mục tham khảo).
-Số liệu của em: module-3/results/final_metrics.csv, compare_har.csv,
+Số liệu của em: module-3/experiments/results/final_metrics.csv, compare_har.csv,
                 compare_garch.csv;  chạy lại: python experiments/compare_har.py
 -------------------------------------------------------------------------------
 
@@ -359,7 +359,7 @@ Nếu thầy hoặc thư viện có quyền truy cập, em sẽ đọc bổ sung
 ===============================================================================
 Mục đích: chạy phương pháp của em trên ĐÚNG loại dữ liệu các bài uy tín dùng,
 và kiểm lại các kết quả dương mà họ công bố. Tiêu chí ghi vào log đăng ký
-trước khi viết code (module-3/results/preregistration.log).
+trước khi viết code (module-3/experiments/results/preregistration.log).
 
 Dữ liệu:
   - Biến động thực hiện 5 phút của vàng tương lai COMEX, Risk Lab (Dacheng

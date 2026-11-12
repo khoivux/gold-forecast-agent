@@ -1,0 +1,13 @@
+model,pipeline,seeds,drifts,train_calls,same_drifts
+sgd,p3,1,3,13611,
+sgd,p3_d8,1,7,13804,0
+sgd,p3_k0,1,3,4637,1
+pa,p3,1,3,13611,
+pa,p3_d8,1,7,13804,0
+pa,p3_k0,1,3,4637,1
+arf,p3,1,3,13611,
+arf,p3_d8,1,7,13804,0
+arf,p3_k0,1,3,4637,1
+sgbr,p3,1,3,13611,
+sgbr,p3_d8,1,7,13804,0
+sgbr,p3_k0,1,3,4637,1
