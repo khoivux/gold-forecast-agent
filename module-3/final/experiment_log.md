@@ -18,6 +18,8 @@
 | Tune trên 2003–2008 | Xong (lần 2, tham số dùng chung) | `ba5344f` |
 | **Chạy đoạn test 2009+** (A, B, S2012/2016/2020, seed 2–5) | **Xong 11/11/2026, chạy một lần** | code `07a6dec` |
 | Lưu model của mọi lượt chạy (trích lại, có kiểm tra trùng khớp) | Xong 11/11/2026, 36/36 lượt | code `be2fd85` |
+| Đối chiếu: P3 biết trước 8 chế độ D8 (bổ sung sau kết quả, mục 9) | Xong 12/11/2026, 20/20 lượt (P1, P2 trùng lượt chính) | code `1e8b678` |
+| Đối chiếu: P3 không replay (bổ sung sau kết quả, mục 10) | Xong 12/11/2026, 20/20 lượt (P1, P2 trùng lượt chính) | code `1e8b678` |
 
 ## 1. Dòng thời gian
 
@@ -397,3 +399,88 @@ tái tạo được bằng `runner.run_offline_retrain`.
 Test tự động: thêm 5 test (lưu → đọc lại dự báo y hệt và học tiếp được, bản gốc không đổi; đường đi trọng số khớp dự
 báo) → **41/41 đạt**.
 
+## 9. Đối chiếu: P3 biết trước 8 chế độ D8 (12/11/2026, bổ sung sau kết quả)
+
+**Vì sao:** KhanhDQ muốn xem P3 có khá hơn không nếu lấy đúng 8 chế độ D8 làm mốc drift, thay cho bộ phát hiện. **Chỉ để
+đối chiếu:** protocol cấm P3 biết các mốc này (mục 3.6, D8), và mốc D8 được đặt khi đã biết lịch sử, nên đây là P3 "biết
+trước" — chặn trên cho phần phát hiện drift, không phải một pipeline dùng được thật. Đoạn test đã dùng ở mục 7 nên mọi
+p-value dưới đây chỉ để mô tả; kết luận chính ở mục 7 không đổi.
+
+**Cách làm** (`python -m final.experiment.variants --variant p3_d8 --design A --seeds 1 2 3 4 5`, rồi `--summary`;
+code mới: `experiment/variants.py`, lớp `RegimeDrift` trong `continual.py`, cờ `regime_drift` của `runner.run`):
+
+- P3-D8 = P3, nhưng xác nhận drift đúng phiên học đầu tiên của mỗi chế độ mới: 01/09/2011, 04/01/2016, 02/01/2019,
+  02/03/2020, 01/05/2020, 03/01/2022, 02/01/2024 (7 lần). Bỏ khởi động 200 / nghỉ 50 phiên, vì chế độ 5 (sốc COVID)
+  chỉ có khoảng 40 phiên học: giữ giai đoạn nghỉ thì mất mốc 01/05/2020.
+- Mọi thứ khác giữ nguyên, không tune lại: model, siêu tham số, k = 2, m = 2, N = 50, bộ nhớ replay, seed 1–5.
+- Mỗi lượt chạy lại cả ba pipeline và **kiểm tra P1, P2 trùng hệt lượt chính** (sai khác tương đối ≤ 1e-8) rồi mới ghi:
+  20/20 lượt trùng. Chỉ ghi dự báo P3-D8, mốc drift và ma trận quên (không ghi model). Kết quả ở
+  `results/variants/A/` (lượt chạy trong `p3_d8/`; `summary.md` đủ 4 thước đo, thêm cặp P3-D8 vs P1; các CSV).
+- Số lời gọi `train` của P3-D8: 12.456 mỗi lượt (P3: 12.267–12.317), tức 7 mốc × 50 phiên tăng tốc, trừ phần chồng nhau
+  ở chế độ COVID.
+- Test: thêm 3 (drift đúng phiên học đầu tiên của chế độ mới, kể cả khi phiên đầu chế độ là đề thi; P1, P2 không đổi và
+  P3 có đúng một drift) → **44/44 đạt**.
+
+**Kết quả** (MAE %, trung bình 5 seed; DM Newey–West trên sai số đã lấy trung bình qua seed, Holm trên 12 so sánh;
+trong ngoặc: p Holm và số seed P3-D8 có MAE thấp hơn):
+
+| Model | P2 | P3 | P3-D8 | P3-D8 so với P3 | P3-D8 so với P2 |
+|---|---|---|---|---|---|
+| M-SGD | 0,7761 | 0,7767 | 0,7766 | −0,01% (1,000; 3/5) | +0,06% (1,000; 0/5) |
+| M-PA | 0,7841 | 0,7881 | 0,7876 | −0,06% (1,000; 3/5) | +0,44% (<0,001; 0/5) |
+| M-ARF | 0,7819 | 0,7846 | 0,7854 | +0,10% (1,000; 1/5) | +0,44% (0,012; 0/5) |
+| M-SGBR | 0,8206 | 0,8281 | 0,8313 | +0,38% (1,000; 2/5) | +1,30% (0,007; 0/5) |
+
+Dự báo 0: MAE 0,7772%.
+
+- **Biết trước mốc không làm P3 khá hơn:** so với P3 tự phát hiện, chênh −0,06% đến +0,38%, không cặp nào có ý nghĩa.
+- **Vẫn kém online thuần:** P3-D8 kém P2 ở cả 4 model và cả 5 seed; có ý nghĩa sau Holm ở M-PA, M-ARF, M-SGBR.
+- **Ngay sau mốc** (60 phiên sau mỗi lần đổi chế độ, 403 phiên), nơi P3-D8 học mẫu mới gấp đôi: kém P3 0,10–2,12% và
+  kém P2 0,15–3,63%; M-SGBR kém nhất.
+- **Quên (D5):** không khác đáng kể (phép đo kém nhạy).
+
+**Đọc kết quả:** nút thắt của P3 không phải là phát hiện drift sai lúc: cho biết đúng lúc đổi chế độ cũng không giúp. P3
+và P3-D8 kém P2 với mức gần như nhau (P3: +0,07 / +0,50 / +0,35 / +0,92%; P3-D8: +0,06 / +0,44 / +0,44 / +1,30%), khớp
+với phép tách cơ chế của vòng thẩm định 11/11/2026: phần gây hại là replay luôn bật, còn phần phản ứng khi drift gần như
+trung tính. Chế độ D8 được đặt theo xu hướng giá và bối cảnh vĩ mô; ở mức tín hiệu của lợi suất ngày, đổi chế độ không đi
+kèm một thay đổi quan hệ feature → lợi suất mà model học kịp, nên biết trước mốc cũng không có gì để khai thác.
+
+## 10. Đối chiếu: P3 không replay (12/11/2026, bổ sung sau kết quả)
+
+**Vì sao:** mục 9 cho thấy biết trước mốc drift cũng không giúp, nên nghi phần gây hại là replay. KhanhDQ muốn xem P3 ra
+sao nếu bỏ replay. **Chỉ để đối chiếu**, như mục 9: kết luận chính ở mục 7 không đổi, p-value chỉ để mô tả.
+
+**Cách làm** (`python -m final.experiment.variants --variant p3_k0 --design A --seeds 1 2 3 4 5`, rồi `--summary`):
+
+- P3 không replay = P3 với k = 0: không ôn mẫu cũ; giữ nguyên bộ phát hiện drift (cùng ngưỡng, khởi động 200, nghỉ 50)
+  và phản ứng khi drift (đặt lại Polyak, học mẫu mới 2 lần trong 50 phiên). Không tune lại.
+- Code: gộp biến thể của mục 9 và mục này vào `experiment/variants.py` (thay cho `regime_drift.py`). Kết quả P3-D8 được
+  chuyển sang `results/variants/A/p3_d8/`, không chạy lại; đường dẫn ở mục 9 đã sửa theo. Bảng chung của cả hai biến
+  thể: `results/variants/A/summary.md`.
+- Kiểm tra P1, P2 trùng hệt lượt chính: 20/20 lượt. Test: thêm 1 (biến thể chỉ khác P3 chính đúng chỗ đã nêu) →
+  **45/45 đạt**.
+- Số lời gọi `train` mỗi lượt: 4.189–4.229 (P2: 4.039; P3: 12.267–12.317). Số lần drift 3,0–3,8; mốc trùng hệt P3
+  chính ở 1–4/5 seed tuỳ model (dự báo khác thì sai số khác, nên bộ phát hiện có thể báo lệch vài phiên hoặc thêm,
+  bớt một lần).
+
+**Kết quả** (MAE %, trung bình 5 seed; DM Newey–West trên sai số đã lấy trung bình qua seed, Holm trên 12 so sánh;
+trong ngoặc: p Holm và số seed P3 không replay có MAE thấp hơn):
+
+| Model | P2 | P3 | P3 không replay | so với P3 | so với P2 |
+|---|---|---|---|---|---|
+| M-SGD | 0,7761 | 0,7767 | 0,7760 | −0,09% (0,605; 5/5) | −0,01% (0,589; 5/5) |
+| M-PA | 0,7841 | 0,7881 | 0,7837 | −0,56% (<0,001; 5/5) | −0,06% (0,605; 5/5) |
+| M-ARF | 0,7819 | 0,7846 | 0,7818 | −0,37% (0,185; 4/5) | −0,02% (1,000; 3/5) |
+| M-SGBR | 0,8206 | 0,8281 | 0,8261 | −0,24% (1,000; 4/5) | +0,68% (0,273; 1/5) |
+
+Dự báo 0: MAE 0,7772%. Đủ 4 thước đo và cặp so với P1: `results/variants/A/summary.md`.
+
+- **Bỏ replay thì P3 khá lên ở cả 4 model** (18/20 lượt có MAE thấp hơn P3; có ý nghĩa sau Holm ở M-PA).
+- **Và về ngang online thuần:** với M-SGD, M-PA, M-ARF chênh với P2 chỉ −0,06% đến −0,01%, không có ý nghĩa.
+- **Riêng M-SGBR vẫn kém P2 0,68%** (p thô 0,027; sau Holm 0,273; 1/5 seed tốt hơn). Không có Polyak, nên khác biệt
+  với P2 chỉ đến từ khoảng 190 lần học lặp mẫu mới sau drift (4.229 − 4.039 lời gọi): với cây, học lặp làm đổi cách
+  tách nhánh về sau.
+
+**Đọc kết quả (gộp mục 9–10):** replay là phần gây hại chính của P3; bỏ replay thì P3 gần như trùng online thuần. Phần
+phản ứng khi drift (đặt lại Polyak, học tăng tốc) trung tính với M-SGD, M-PA, M-ARF và có hại với M-SGBR; biết trước mốc
+chế độ (mục 9) cũng không làm nó có ích. Trên lợi suất vàng ngày, lớp continual không thêm giá trị so với online thuần.
