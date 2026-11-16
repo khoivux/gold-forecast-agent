@@ -9,7 +9,8 @@ module-3/
 │   │                   detectors.yaml + tuned.yaml (sinh tự động)
 │   ├── data_pipeline/  tải dữ liệu thô, căn lịch phiên vàng, cập nhật hằng ngày, chốt snapshot
 │   ├── features/       build_features.py — 21 feature + target_return
-│   ├── experiment/     thử nghiệm 3 pipeline × 4 model (xem experiment_protocol.md mục 8)
+│   ├── experiment/     thử nghiệm 3 pipeline × 4 model (xem experiment_protocol.md mục 8);
+│   │                   forecast.py: dự báo hằng ngày SGD + P3 → JSON cho M1 (bàn giao)
 │   ├── results/        ngưỡng drift (giả lập), kết quả tune 2003–2008, kết quả chạy
 │   ├── tests/          chống rò rỉ, canh giữ bộ feature đã chốt, kiểm tra trước khi chạy thử nghiệm
 │   └── data/           feature_shortlist.md (ghi chép đầy đủ), snapshot_2026-11-06/ (dữ liệu chốt cho luận văn)
@@ -24,7 +25,7 @@ module-3/
 ```bash
 pip install pandas numpy pyyaml xlrd openpyxl pytest scikit-learn==1.9.1 capymoa==0.15.1   # CapyMOA cần JDK 11+
 python -m final.data_pipeline.update_daily     # tải phần mới + dựng gold_daily.csv và features_daily.csv
-python -m pytest final/tests -q -p no:faulthandler   # test chống rò rỉ, canh giữ, kiểm tra trước khi chạy
+python -m pytest final/tests -q -p no:faulthandler   # chống rò rỉ, canh giữ, kiểm tra trước khi chạy, dự báo
 ```
 
 - **Thử nghiệm** (protocol: `final/experiment_protocol.md`; thứ tự chạy ở mục 8):
@@ -38,10 +39,15 @@ python -m pytest final/tests -q -p no:faulthandler   # test chống rò rỉ, ca
 - **Bảng tổng hợp** 4 thước đo × 4 model × 5 pipeline (P1, P2, P3 và hai biến thể) × 5 thiết kế, kèm dự báo 0
   và trung bình lịch sử: `python -m final.experiment.tables` → `final/results/metrics_all_pipelines.md`.
 
+- **Dự báo hằng ngày cho demo** (SGD + P3, bàn giao cho M1; không thuộc protocol, nhật ký mục 13):
+  `python -m final.experiment.forecast` → `final/data/processed/forecast_latest.json` (+ `forecast_log.csv`);
+  `--snapshot` để thử trên snapshot. Cần `.venv` (CapyMOA + Java); `run_daily_update.bat` tự chạy bước này sau
+  khi cập nhật dữ liệu. Các trường JSON và đề xuất endpoint cho M1: mục M3 trong `module-2/CONCEPT.md`.
+
 - **Dữ liệu cho luận văn:** `final/data/snapshot_2026-11-06/` — chốt đến phiên 06/11/2026, đọc qua
   `final.data_pipeline.snapshot.load_snapshot()` (có kiểm tra SHA-256). Không tải thêm vào snapshot.
 - **Dữ liệu "sống":** `final/data/processed/` — cập nhật mỗi sáng 07:00 (Task Scheduler gọi
-  `final/data_pipeline/run_daily_update.bat`), dùng cho dự báo thực tế, không vào git.
+  `final/data_pipeline/run_daily_update.bat`), dùng cho dự báo hằng ngày (`forecast`), không vào git.
 - **Bộ 21 feature đã chốt 09/11/2026** (quy tắc L10): danh sách ở `final/config/concepts.yaml`, công thức ở
   `final/features/build_features.py`, lý do và giới hạn dữ liệu ở `final/data/feature_shortlist.md`.
 

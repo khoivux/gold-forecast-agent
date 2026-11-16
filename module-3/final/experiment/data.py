@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from final.data_pipeline.snapshot import load_snapshot
-from final.features.build_features import TARGET, feature_names
+from final.features.build_features import OUTPUT_FILE as LIVE_FEATURES, TARGET, feature_names
 
 
 @dataclass(frozen=True)
@@ -65,11 +65,25 @@ class Dataset:
     def load(cls, config: dict) -> "Dataset":
         """Đọc snapshot (có kiểm tra SHA-256) và lấy 21 feature theo thứ tự trong ``concepts.yaml``."""
         _, frame, _ = load_snapshot(config["data"]["snapshot"])
+        return cls.from_frame(frame, config, "snapshot")
+
+    @classmethod
+    def load_live(cls, config: dict) -> "Dataset":
+        """Đọc dữ liệu "sống" ``final/data/processed/features_daily.csv`` (đổi mỗi sáng, không có SHA-256).
+
+        Chỉ dùng cho dự báo hằng ngày (``final.experiment.forecast``); thí nghiệm luôn đọc snapshot.
+        """
+        frame = pd.read_csv(LIVE_FEATURES, parse_dates=["timestamp"], index_col="timestamp")
+        return cls.from_frame(frame, config, "dữ liệu sống")
+
+    @classmethod
+    def from_frame(cls, frame: pd.DataFrame, config: dict, source: str) -> "Dataset":
+        """Lấy 21 feature theo thứ tự trong ``concepts.yaml`` từ bảng ``features_daily``, kể từ ``data.start``."""
         frame = frame.loc[pd.Timestamp(config["data"]["start"]):]
         names = feature_names()
         sigma = frame[config["data"]["sigma_column"]].to_numpy(float)
         if (sigma <= 0).any() or np.isnan(frame[names].to_numpy()).any():
-            raise ValueError("snapshot có σ20 ≤ 0 hoặc feature thiếu sau phiên bắt đầu")
+            raise ValueError(f"{source} có σ20 ≤ 0 hoặc feature thiếu sau phiên bắt đầu")
         return cls(dates=frame.index, feature_names=tuple(names), X_raw=frame[names].to_numpy(float),
                    sigma=sigma, y=frame[TARGET].to_numpy(float))
 

@@ -8,4 +8,6 @@
 - ``metrics``    DA/MSE/MAE/RMSE, Diebold–Mariano, McNemar, Pesaran–Timmermann, Holm, ma trận quên
 - ``calibrate_detectors`` / ``tune`` / ``run`` / ``evaluate`` / ``report``: các script chạy
   (python -m final.experiment.<tên>)
+- ``variants`` / ``tables``: đối chiếu biến thể P3 và bảng tổng hợp (bổ sung sau kết quả)
+- ``forecast``: dự báo hằng ngày SGD + P3 cho demo, ghi JSON cho M1 (không thuộc protocol)
 """
