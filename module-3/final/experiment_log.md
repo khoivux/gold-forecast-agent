@@ -23,6 +23,7 @@
 | Bảng 5 pipeline × 5 thiết kế; hai biến thể P3 trên B và các mốc chia (bổ sung, mục 11) | Xong 12/11/2026, 32/32 lượt (P1, P2 trùng lượt chính) | code `54a9757` |
 | Xếp hạng gộp; chốt mô hình tốt nhất và mô hình cho demo (mục 12) | Xong 12/11/2026 | code `920f85e` |
 | Dự báo hằng ngày M-SGD + P3 cho demo, bàn giao cho M1 (không thuộc protocol, mục 13) | Xong 12/11/2026; trên snapshot trùng hệt lượt B đã lưu | `final/experiment/forecast.py` |
+| Hình cho chương kết quả: 5 hình vẽ lại từ file kết quả đã có (bổ sung sau kết quả, chỉ để đối chiếu) | Xong 12/11/2026, 7 test | `final/experiment/figures.py` |
 
 ## 1. Dòng thời gian
 

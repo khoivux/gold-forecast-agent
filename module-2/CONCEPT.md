@@ -39,7 +39,7 @@ module-3/                    ← [M3] Online + Continual Learning (độc lập,
 │   ├── features/                build_features.py (21 feature log return)
 │   ├── experiment/              thử nghiệm 3 pipeline × 4 model (protocol: experiment_protocol.md)
 │   │                            forecast.py: dự báo hằng ngày SGD + P3 → JSON cho M1 (bàn giao)
-│   ├── results/                 ngưỡng drift (giả lập), tune 2003–2008, kết quả chạy
+│   ├── results/                 ngưỡng drift (giả lập), tune 2003–2008, kết quả chạy, hình (figures/)
 │   ├── tests/                   chống rò rỉ, canh giữ feature, kiểm tra trước khi chạy thử nghiệm
 │   ├── data/                    feature_shortlist.md, snapshot_2026-11-06/ (dữ liệu chốt)
 │   └── experiment_protocol.md, experiment_log.md (nhật ký + kết quả), THEORY.md (lý thuyết)
@@ -394,4 +394,5 @@ M3 (Online + Continual, độc lập) ──────────────
 | 2026-11-12 | M3 | `module-3/final/results/metrics_all_pipelines.md`: thêm kết luận và bảng xếp hạng gộp 20 tổ hợp model × pipeline (+ `metrics_all_pipelines_ranking.csv`); chốt mô hình tốt nhất M-SGD, tổ hợp tốt nhất M-SGD + P2, demo dùng M-SGD + P3 (đề tài online + continual); nhật ký mục 12 |
 | 2026-11-12 | M3 | Thêm `module-3/final/THEORY.md`: lý thuyết nền tảng của module-3 — bài toán, dữ liệu, 4 model (SGD-Huber, PA, ARF, SGBR), học online và trí nhớ mờ dần, concept drift, bộ phát hiện và giới hạn phát hiện drift, continual learning (replay, đo quên), thước đo, kiểm định (DM–Newey–West, Holm, McNemar, Pesaran–Timmermann, Clark–West, SPA), thiết kế thí nghiệm, thuật ngữ, tài liệu tham khảo |
 | 2026-11-12 | M3 | Thêm `module-3/final/experiment/forecast.py` (+ `Dataset.load_live`, 5 test `final/tests/test_forecast.py`): dự báo hằng ngày SGD + P3 trên dữ liệu sống → `final/data/processed/forecast_latest.json` + `forecast_log.csv` cho M1, dựng lại đúng lượt chạy thiết kế B; `run_daily_update.bat` chạy thêm bước này (bằng `.venv`). Viết lại mục M3 ở trên: bỏ phần thí nghiệm cũ, thêm kết quả chính và bàn giao cho M1, M2 (tích hợp do M1, M2 làm) |
+| 2026-11-12 | M3 | Thêm `module-3/final/experiment/figures.py` (+ 7 test `final/tests/test_figures.py`): 5 hình PNG cho chương kết quả trong `module-3/final/results/figures/`, vẽ chỉ từ file kết quả đã có — chênh sai số tuyệt đối cộng dồn P2 − P1, P3 − P2 (A, SGD); mốc drift P3 trên giá vàng và độ biến động 20 phiên; trọng số SGD theo 10 concept của `concepts.yaml`; MAE so với trung bình lịch sử (4 model × 5 pipeline × 5 thiết kế); ma trận quên 8 × 8; phần ngoài protocol ghi "bổ sung sau kết quả, chỉ để đối chiếu" |
 | | | *(Thêm dòng mới khi có thay đổi)* |

@@ -11,7 +11,7 @@ module-3/
 │   ├── features/       build_features.py — 21 feature + target_return
 │   ├── experiment/     thử nghiệm 3 pipeline × 4 model (xem experiment_protocol.md mục 8);
 │   │                   forecast.py: dự báo hằng ngày SGD + P3 → JSON cho M1 (bàn giao)
-│   ├── results/        ngưỡng drift (giả lập), kết quả tune 2003–2008, kết quả chạy
+│   ├── results/        ngưỡng drift (giả lập), kết quả tune 2003–2008, kết quả chạy, hình (figures/)
 │   ├── tests/          chống rò rỉ, canh giữ bộ feature đã chốt, kiểm tra trước khi chạy thử nghiệm
 │   └── data/           feature_shortlist.md (ghi chép đầy đủ), snapshot_2026-11-06/ (dữ liệu chốt cho luận văn)
 └── experiments/    code cũ (vòng 1–38) — lưu để tham khảo, xem experiments/README.md và experiments/EXPERIMENTS.md
@@ -25,7 +25,7 @@ module-3/
 ```bash
 pip install pandas numpy pyyaml xlrd openpyxl pytest scikit-learn==1.9.1 capymoa==0.15.1   # CapyMOA cần JDK 11+
 python -m final.data_pipeline.update_daily     # tải phần mới + dựng gold_daily.csv và features_daily.csv
-python -m pytest final/tests -q -p no:faulthandler   # chống rò rỉ, canh giữ, kiểm tra trước khi chạy, dự báo
+python -m pytest final/tests -q -p no:faulthandler   # chống rò rỉ, canh giữ, kiểm tra trước khi chạy, dự báo, hình
 ```
 
 - **Thử nghiệm** (protocol: `final/experiment_protocol.md`; thứ tự chạy ở mục 8):
@@ -38,6 +38,11 @@ python -m pytest final/tests -q -p no:faulthandler   # chống rò rỉ, canh gi
 
 - **Bảng tổng hợp** 4 thước đo × 4 model × 5 pipeline (P1, P2, P3 và hai biến thể) × 5 thiết kế, kèm dự báo 0
   và trung bình lịch sử: `python -m final.experiment.tables` → `final/results/metrics_all_pipelines.md`.
+
+- **Hình cho chương kết quả** (vẽ lại từ file kết quả đã có, không chạy lại thí nghiệm):
+  `python -m final.experiment.figures` → 5 PNG trong `final/results/figures/` (chênh sai số cộng dồn, mốc drift và
+  độ biến động, trọng số SGD theo concept, MAE so với trung bình lịch sử, ma trận quên); `--bare` bỏ tiêu đề và ghi
+  chú để chèn vào luận văn.
 
 - **Dự báo hằng ngày cho demo** (SGD + P3, bàn giao cho M1; không thuộc protocol, nhật ký mục 13):
   `python -m final.experiment.forecast` → `final/data/processed/forecast_latest.json` (+ `forecast_log.csv`);

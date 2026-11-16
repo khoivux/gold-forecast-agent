@@ -10,4 +10,5 @@
   (python -m final.experiment.<tên>)
 - ``variants`` / ``tables``: đối chiếu biến thể P3 và bảng tổng hợp (bổ sung sau kết quả)
 - ``forecast``: dự báo hằng ngày SGD + P3 cho demo, ghi JSON cho M1 (không thuộc protocol)
+- ``figures``: hình cho chương kết quả, vẽ lại từ file kết quả đã có
 """
