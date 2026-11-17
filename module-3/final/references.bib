@@ -1,0 +1,854 @@
+% ===================================================================================================
+% Tài liệu tham khảo cho phần lý thuyết module-3 (final/THEORY.md), 69 mục:
+%   52 mục có trong THEORY.md mục 16, ghi chú [THEORY.md mục 16];
+%   17 mục đề xuất thêm cho các đoạn THEORY.md đang thiếu nguồn, ghi chú [đề xuất thêm].
+% (tuỳ chọn) = chỉ cần nếu giữ đoạn tương ứng (mục 8.4, 9, 12.6-12.7).
+% Đối chiếu ngày 17/11/2026 với Crossref (DOI), OpenAlex, arXiv và trang chính thức (JMLR, PMLR, NeurIPS, ESANN,
+% Cornell eCommons). Mỗi mục có một dòng ghi nguồn đã kiểm và chỗ nào còn theo trích dẫn chuẩn.
+% Tên bài viết theo Title Case, tên riêng và từ viết tắt được bọc ngoặc nhọn; ký tự có dấu viết theo LaTeX.
+% Dùng được với BibTeX (natbib, apalike, IEEEtran) và biblatex/biber; nhập được vào Zotero, Mendeley.
+% ===================================================================================================
+
+% ---------------------------------------------------------------------------------------------------
+% 1. Bài toán, tín hiệu yếu, chuẩn hoá nhãn (THEORY mục 1)
+% ---------------------------------------------------------------------------------------------------
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1093/rfs/hhm014.
+@article{welch2008comprehensive,
+  author  = {Welch, Ivo and Goyal, Amit},
+  title   = {A Comprehensive Look at the Empirical Performance of Equity Premium Prediction},
+  journal = {Review of Financial Studies},
+  volume  = {21},
+  number  = {4},
+  pages   = {1455--1508},
+  year    = {2008},
+  doi     = {10.1093/rfs/hhm014}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1093/rfs/hhm055.
+@article{campbell2008predicting,
+  author  = {Campbell, John Y. and Thompson, Samuel B.},
+  title   = {Predicting Excess Stock Returns Out of Sample: Can Anything Beat the Historical Average?},
+  journal = {Review of Financial Studies},
+  volume  = {21},
+  number  = {4},
+  pages   = {1509--1531},
+  year    = {2008},
+  doi     = {10.1093/rfs/hhm055}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.2307/1912773. Trang cuối theo trích dẫn chuẩn; Crossref (bản JSTOR) chỉ ghi trang đầu 987.
+@article{engle1982autoregressive,
+  author  = {Engle, Robert F.},
+  title   = {Autoregressive Conditional Heteroscedasticity with Estimates of the Variance of {United Kingdom} Inflation},
+  journal = {Econometrica},
+  volume  = {50},
+  number  = {4},
+  pages   = {987--1007},
+  year    = {1982},
+  doi     = {10.2307/1912773}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1016/0304-4076(86)90063-1.
+@article{bollerslev1986generalized,
+  author  = {Bollerslev, Tim},
+  title   = {Generalized Autoregressive Conditional Heteroskedasticity},
+  journal = {Journal of Econometrics},
+  volume  = {31},
+  number  = {3},
+  pages   = {307--327},
+  year    = {1986},
+  doi     = {10.1016/0304-4076(86)90063-1}
+}
+
+% [đề xuất thêm] 17/11/2026: Kiểm qua Crossref, doi:10.2307/2325486. DOI và trang theo bản Wiley trên Crossref (bản JSTOR 10.2307/2325486 chỉ ghi trang đầu).
+@article{fama1970efficient,
+  author  = {Fama, Eugene F.},
+  title   = {Efficient Capital Markets: A Review of Theory and Empirical Work},
+  journal = {The Journal of Finance},
+  volume  = {25},
+  number  = {2},
+  pages   = {383--417},
+  year    = {1970},
+  doi     = {10.1111/j.1540-6261.1970.tb00518.x}
+}
+
+% ---------------------------------------------------------------------------------------------------
+% 2. Dữ liệu và lý do kinh tế của 10 concept (THEORY mục 2)
+% ---------------------------------------------------------------------------------------------------
+
+% [đề xuất thêm] 17/11/2026: Kiểm qua Crossref, doi:10.1257/aer.20191823.
+@article{caldara2022measuring,
+  author  = {Caldara, Dario and Iacoviello, Matteo},
+  title   = {Measuring Geopolitical Risk},
+  journal = {American Economic Review},
+  volume  = {112},
+  number  = {4},
+  pages   = {1194--1225},
+  year    = {2022},
+  doi     = {10.1257/aer.20191823}
+}
+
+% [đề xuất thêm] 17/11/2026: Kiểm qua Crossref, doi:10.1016/j.irfa.2015.07.005. Bản tạp chí (Crossref còn có bản SSRN 10.2139/ssrn.2628018).
+@article{oconnor2015financial,
+  author  = {O'Connor, Fergal A. and Lucey, Brian M. and Batten, Jonathan A. and Baur, Dirk G.},
+  title   = {The Financial Economics of Gold --- A Survey},
+  journal = {International Review of Financial Analysis},
+  volume  = {41},
+  pages   = {186--205},
+  year    = {2015},
+  doi     = {10.1016/j.irfa.2015.07.005}
+}
+
+% [đề xuất thêm] 17/11/2026: Kiểm qua Crossref, doi:10.1111/j.1540-6288.2010.00244.x.
+@article{baur2010hedge,
+  author  = {Baur, Dirk G. and Lucey, Brian M.},
+  title   = {Is Gold a Hedge or a Safe Haven? An Analysis of Stocks, Bonds and Gold},
+  journal = {Financial Review},
+  volume  = {45},
+  number  = {2},
+  pages   = {217--229},
+  year    = {2010},
+  doi     = {10.1111/j.1540-6288.2010.00244.x}
+}
+
+% [đề xuất thêm] 17/11/2026: Kiểm qua Crossref, doi:10.2469/faj.v69.n4.1. Bản tạp chí (Crossref còn có bản NBER w18706 và SSRN).
+@article{erb2013golden,
+  author  = {Erb, Claude B. and Harvey, Campbell R.},
+  title   = {The Golden Dilemma},
+  journal = {Financial Analysts Journal},
+  volume  = {69},
+  number  = {4},
+  pages   = {10--42},
+  year    = {2013},
+  doi     = {10.2469/faj.v69.n4.1}
+}
+
+% ---------------------------------------------------------------------------------------------------
+% 3. Bốn model và học online (THEORY mục 5-6)
+% ---------------------------------------------------------------------------------------------------
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1214/aoms/1177703732.
+@article{huber1964robust,
+  author  = {Huber, Peter J.},
+  title   = {Robust Estimation of a Location Parameter},
+  journal = {The Annals of Mathematical Statistics},
+  volume  = {35},
+  number  = {1},
+  pages   = {73--101},
+  year    = {1964},
+  doi     = {10.1214/aoms/1177703732}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1214/aoms/1177729586.
+@article{robbins1951stochastic,
+  author  = {Robbins, Herbert and Monro, Sutton},
+  title   = {A Stochastic Approximation Method},
+  journal = {The Annals of Mathematical Statistics},
+  volume  = {22},
+  number  = {3},
+  pages   = {400--407},
+  year    = {1951},
+  doi     = {10.1214/aoms/1177729586}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Không có bản điện tử chính thức của WESCON để đối chiếu số trang (theo trích dẫn chuẩn). Tác giả, tên bài, năm khớp báo cáo kỹ thuật cùng tên trên Crossref: DTIC AD0241531, doi:10.21236/AD0241531 (30/06/1960).
+@inproceedings{widrow1960adaptive,
+  author    = {Widrow, Bernard and Hoff, Marcian E.},
+  title     = {Adaptive Switching Circuits},
+  booktitle = {{IRE} {WESCON} Convention Record, Part 4},
+  pages     = {96--104},
+  year      = {1960}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm trên Cornell eCommons (hdl 1813/8664, tháng 2/1988, file TR000781.pdf).
+@techreport{ruppert1988efficient,
+  author      = {Ruppert, David},
+  title       = {Efficient Estimations from a Slowly Convergent {Robbins-Monro} Process},
+  institution = {School of Operations Research and Industrial Engineering, Cornell University},
+  address     = {Ithaca, NY},
+  type        = {Technical Report},
+  number      = {781},
+  year        = {1988},
+  url         = {https://hdl.handle.net/1813/8664}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1137/0330046.
+@article{polyak1992acceleration,
+  author  = {Polyak, B. T. and Juditsky, A. B.},
+  title   = {Acceleration of Stochastic Approximation by Averaging},
+  journal = {SIAM Journal on Control and Optimization},
+  volume  = {30},
+  number  = {4},
+  pages   = {838--855},
+  year    = {1992},
+  doi     = {10.1137/0330046}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1007/978-3-642-75894-2. ISBN bản in theo Crossref.
+@book{benveniste1990adaptive,
+  author    = {Benveniste, Albert and M{\'{e}}tivier, Michel and Priouret, Pierre},
+  title     = {Adaptive Algorithms and Stochastic Approximations},
+  year      = {1990},
+  publisher = {Springer},
+  address   = {Berlin, Heidelberg},
+  isbn      = {978-3-642-75896-6},
+  doi       = {10.1007/978-3-642-75894-2}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm trên trang JMLR (không có DOI).
+@article{crammer2006online,
+  author  = {Crammer, Koby and Dekel, Ofer and Keshet, Joseph and Shalev-Shwartz, Shai and Singer, Yoram},
+  title   = {Online Passive-Aggressive Algorithms},
+  journal = {Journal of Machine Learning Research},
+  volume  = {7},
+  number  = {19},
+  pages   = {551--585},
+  year    = {2006},
+  url     = {https://www.jmlr.org/papers/v7/crammer06a.html}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1080/01621459.1963.10500830.
+@article{hoeffding1963probability,
+  author  = {Hoeffding, Wassily},
+  title   = {Probability Inequalities for Sums of Bounded Random Variables},
+  journal = {Journal of the American Statistical Association},
+  volume  = {58},
+  number  = {301},
+  pages   = {13--30},
+  year    = {1963},
+  doi     = {10.1080/01621459.1963.10500830}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1145/347090.347107.
+@inproceedings{domingos2000mining,
+  author    = {Domingos, Pedro and Hulten, Geoff},
+  title     = {Mining High-Speed Data Streams},
+  booktitle = {Proceedings of the Sixth {ACM} {SIGKDD} International Conference on Knowledge Discovery and Data Mining},
+  pages     = {71--80},
+  year      = {2000},
+  publisher = {ACM},
+  doi       = {10.1145/347090.347107}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1007/s10618-010-0201-y.
+@article{ikonomovska2011learning,
+  author  = {Ikonomovska, Elena and Gama, Jo{\~{a}}o and D{\v{z}}eroski, Sa{\v{s}}o},
+  title   = {Learning Model Trees from Evolving Data Streams},
+  journal = {Data Mining and Knowledge Discovery},
+  volume  = {23},
+  number  = {1},
+  pages   = {128--168},
+  year    = {2011},
+  doi     = {10.1007/s10618-010-0201-y}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm trên trang PMLR (AISTATS 2001, in lại thành PMLR R3).
+@inproceedings{oza2001online,
+  author    = {Oza, Nikunj C. and Russell, Stuart J.},
+  title     = {Online Bagging and Boosting},
+  booktitle = {Proceedings of the Eighth International Workshop on Artificial Intelligence and Statistics},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {R3},
+  pages     = {229--236},
+  publisher = {PMLR},
+  year      = {2001},
+  url       = {https://proceedings.mlr.press/r3/oza01a.html}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1007/s10994-017-5642-8. Crossref ghi sai tên tác giả thứ sáu ("Pfharinger"), đã sửa thành Pfahringer.
+@article{gomes2017adaptive,
+  author  = {Gomes, Heitor M. and Bifet, Albert and Read, Jesse and Barddal, Jean Paul and Enembreck, Fabr{\'{\i}}cio and Pfahringer, Bernhard and Holmes, Geoff and Abdessalem, Talel},
+  title   = {Adaptive Random Forests for Evolving Data Stream Classification},
+  journal = {Machine Learning},
+  volume  = {106},
+  number  = {9--10},
+  pages   = {1469--1495},
+  year    = {2017},
+  doi     = {10.1007/s10994-017-5642-8}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm trên trang kỷ yếu ESANN 2018 (mã bài ES2018-183). Trang ESANN ghi tác giả thứ ba là "Luis Eduardo Boiko", bản HAL/OpenAlex ghi đủ "Luis Eduardo Boiko Ferreira". Chưa đối chiếu được số trang nên không ghi.
+@inproceedings{gomes2018adaptive,
+  author    = {Gomes, Heitor Murilo and Barddal, Jean Paul and Ferreira, Luis Eduardo Boiko and Bifet, Albert},
+  title     = {Adaptive Random Forests for Data Stream Regression},
+  booktitle = {Proceedings of the European Symposium on Artificial Neural Networks, Computational Intelligence and Machine Learning ({ESANN} 2018)},
+  address   = {Bruges, Belgium},
+  year      = {2018},
+  url       = {https://www.esann.org/sites/default/files/proceedings/legacy/es2018-183.pdf}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1007/s10994-024-06517-y.
+@article{gunasekara2024gradient,
+  author  = {Gunasekara, Nuwan and Pfahringer, Bernhard and Gomes, Heitor and Bifet, Albert},
+  title   = {Gradient Boosted Trees for Evolving Data Streams},
+  journal = {Machine Learning},
+  volume  = {113},
+  number  = {5},
+  pages   = {3325--3352},
+  year    = {2024},
+  doi     = {10.1007/s10994-024-06517-y}
+}
+
+% ---------------------------------------------------------------------------------------------------
+% 4. Phần mềm đã dùng (scikit-learn, MOA, CapyMOA)
+% ---------------------------------------------------------------------------------------------------
+
+% [đề xuất thêm] 17/11/2026: Kiểm trên trang JMLR (không có DOI).
+@article{pedregosa2011scikit,
+  author  = {Pedregosa, Fabian and Varoquaux, Ga{\"{e}}l and Gramfort, Alexandre and Michel, Vincent and Thirion, Bertrand and Grisel, Olivier and Blondel, Mathieu and Prettenhofer, Peter and Weiss, Ron and Dubourg, Vincent and Vanderplas, Jake and Passos, Alexandre and Cournapeau, David and Brucher, Matthieu and Perrot, Matthieu and Duchesnay, {\'{E}}douard},
+  title   = {{Scikit-learn}: Machine Learning in {Python}},
+  journal = {Journal of Machine Learning Research},
+  volume  = {12},
+  number  = {85},
+  pages   = {2825--2830},
+  year    = {2011},
+  url     = {https://www.jmlr.org/papers/v12/pedregosa11a.html}
+}
+
+% [đề xuất thêm] 17/11/2026: Kiểm trên trang JMLR (không có DOI).
+@article{bifet2010moa,
+  author  = {Bifet, Albert and Holmes, Geoff and Kirkby, Richard and Pfahringer, Bernhard},
+  title   = {{MOA}: Massive Online Analysis},
+  journal = {Journal of Machine Learning Research},
+  volume  = {11},
+  number  = {52},
+  pages   = {1601--1604},
+  year    = {2010},
+  url     = {https://www.jmlr.org/papers/v11/bifet10a.html}
+}
+
+% [đề xuất thêm] 17/11/2026: Kiểm qua arXiv API (đăng 2025-02-11).
+@misc{gomes2025capymoa,
+  author        = {Gomes, Heitor Murilo and Lee, Anton and Gunasekara, Nuwan and Sun, Yibin and Cassales, Guilherme Weigert and Liu, Justin and Heyden, Marco and Cerqueira, Vitor and Bahri, Maroua and Koh, Yun Sing and Pfahringer, Bernhard and Bifet, Albert},
+  title         = {{CapyMOA}: Efficient Machine Learning for Data Streams and Online Continual Learning in {Python}},
+  howpublished  = {arXiv preprint arXiv:2502.07432},
+  year          = {2025},
+  eprint        = {2502.07432},
+  archiveprefix = {arXiv},
+  primaryclass  = {cs.LG},
+  url           = {https://arxiv.org/abs/2502.07432}
+}
+
+% ---------------------------------------------------------------------------------------------------
+% 5. Concept drift, bộ phát hiện, giới hạn phát hiện (THEORY mục 7-9)
+% ---------------------------------------------------------------------------------------------------
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1093/biomet/41.1-2.100. DOI của Oxford (bản JSTOR 10.2307/2333009 chỉ ghi trang đầu).
+@article{page1954continuous,
+  author  = {Page, E. S.},
+  title   = {Continuous Inspection Schemes},
+  journal = {Biometrika},
+  volume  = {41},
+  number  = {1/2},
+  pages   = {100--115},
+  year    = {1954},
+  doi     = {10.1093/biomet/41.1-2.100}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1093/biomet/58.3.509.
+@article{hinkley1971inference,
+  author  = {Hinkley, D. V.},
+  title   = {Inference About the Change-Point from Cumulative Sum Tests},
+  journal = {Biometrika},
+  volume  = {58},
+  number  = {3},
+  pages   = {509--523},
+  year    = {1971},
+  doi     = {10.1093/biomet/58.3.509}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1214/aoms/1177693055.
+@article{lorden1971procedures,
+  author  = {Lorden, G.},
+  title   = {Procedures for Reacting to a Change in Distribution},
+  journal = {The Annals of Mathematical Statistics},
+  volume  = {42},
+  number  = {6},
+  pages   = {1897--1908},
+  year    = {1971},
+  doi     = {10.1214/aoms/1177693055}
+}
+
+% [đề xuất thêm] (tuỳ chọn) 17/11/2026: Kiểm qua Crossref, doi:10.1214/aos/1176350164.
+@article{moustakides1986optimal,
+  author  = {Moustakides, George V.},
+  title   = {Optimal Stopping Times for Detecting Changes in Distributions},
+  journal = {The Annals of Statistics},
+  volume  = {14},
+  number  = {4},
+  pages   = {1379--1387},
+  year    = {1986},
+  doi     = {10.1214/aos/1176350164}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1109/18.737522.
+@article{lai1998information,
+  author  = {Lai, Tze Leung},
+  title   = {Information Bounds and Quick Detection of Parameter Changes in Stochastic Systems},
+  journal = {IEEE Transactions on Information Theory},
+  volume  = {44},
+  number  = {7},
+  pages   = {2917--2929},
+  year    = {1998},
+  doi     = {10.1109/18.737522}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1007/BF00116900. DOI Springer (cùng bài còn có DOI Kluwer cũ 10.1023/A:1018046501280).
+@article{widmer1996learning,
+  author  = {Widmer, Gerhard and Kubat, Miroslav},
+  title   = {Learning in the Presence of Concept Drift and Hidden Contexts},
+  journal = {Machine Learning},
+  volume  = {23},
+  number  = {1},
+  pages   = {69--101},
+  year    = {1996},
+  doi     = {10.1007/BF00116900}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1137/1.9781611972771.42.
+@inproceedings{bifet2007learning,
+  author    = {Bifet, Albert and Gavald{\`{a}}, Ricard},
+  title     = {Learning from Time-Changing Data with Adaptive Windowing},
+  booktitle = {Proceedings of the 2007 {SIAM} International Conference on Data Mining},
+  pages     = {443--448},
+  year      = {2007},
+  publisher = {Society for Industrial and Applied Mathematics},
+  doi       = {10.1137/1.9781611972771.42}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1145/2523813.
+@article{gama2014survey,
+  author  = {Gama, Jo{\~{a}}o and {\v{Z}}liobait{\.{e}}, Indr{\.{e}} and Bifet, Albert and Pechenizkiy, Mykola and Bouchachia, Abdelhamid},
+  title   = {A Survey on Concept Drift Adaptation},
+  journal = {ACM Computing Surveys},
+  volume  = {46},
+  number  = {4},
+  pages   = {1--37},
+  year    = {2014},
+  doi     = {10.1145/2523813}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1109/TKDE.2018.2876857. Crossref/OpenAlex chỉ có bản online sớm (2018, tr. 1-1); tập 31 số 12 tr. 2346-2363 theo journal_ref của arXiv:2004.05785 (IEEE Xplore chặn truy cập tự động nên chưa đối chiếu trực tiếp). Crossref ghi "Joao", đã sửa thành João.
+@article{lu2019learning,
+  author  = {Lu, Jie and Liu, Anjin and Dong, Fan and Gu, Feng and Gama, Jo{\~{a}}o and Zhang, Guangquan},
+  title   = {Learning Under Concept Drift: A Review},
+  journal = {IEEE Transactions on Knowledge and Data Engineering},
+  volume  = {31},
+  number  = {12},
+  pages   = {2346--2363},
+  year    = {2019},
+  doi     = {10.1109/TKDE.2018.2876857}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1111/j.1467-937x.2009.00545.x.
+@article{giacomini2009detecting,
+  author  = {Giacomini, Raffaella and Rossi, Barbara},
+  title   = {Detecting and Predicting Forecast Breakdowns},
+  journal = {Review of Economic Studies},
+  volume  = {76},
+  number  = {2},
+  pages   = {669--705},
+  year    = {2009},
+  doi     = {10.1111/j.1467-937X.2009.00545.x}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1002/jae.2794. Tên bài theo nhà xuất bản dùng "US" (THEORY.md ghi "U.S."). Đã kiểm cả ở drift_detector_proposal.md.
+@article{harvey2021realtime,
+  author  = {Harvey, David I. and Leybourne, Stephen J. and Sollis, Robert and Taylor, A. M. Robert},
+  title   = {Real-Time Detection of Regimes of Predictability in the {US} Equity Premium},
+  journal = {Journal of Applied Econometrics},
+  volume  = {36},
+  number  = {1},
+  pages   = {45--70},
+  year    = {2021},
+  doi     = {10.1002/jae.2794}
+}
+
+% [đề xuất thêm] (tuỳ chọn) 17/11/2026: Kiểm qua OpenAlex (tập 4, tr. 83-91); không có DOI. Tên tạp chí theo trích dẫn chuẩn.
+@article{kolmogorov1933sulla,
+  author  = {Kolmogorov, A. N.},
+  title   = {{Sulla determinazione empirica di una legge di distribuzione}},
+  journal = {Giornale dell'Istituto Italiano degli Attuari},
+  volume  = {4},
+  pages   = {83--91},
+  year    = {1933}
+}
+
+% [đề xuất thêm] (tuỳ chọn) 17/11/2026: Kiểm qua Crossref, doi:10.1214/aoms/1177730256.
+@article{smirnov1948table,
+  author  = {Smirnov, N.},
+  title   = {Table for Estimating the Goodness of Fit of Empirical Distributions},
+  journal = {The Annals of Mathematical Statistics},
+  volume  = {19},
+  number  = {2},
+  pages   = {279--281},
+  year    = {1948},
+  doi     = {10.1214/aoms/1177730256}
+}
+
+% [đề xuất thêm] (tuỳ chọn) 17/11/2026: Kiểm qua Crossref, doi:10.1080/01621459.1961.10482090.
+@article{dunn1961multiple,
+  author  = {Dunn, Olive Jean},
+  title   = {Multiple Comparisons Among Means},
+  journal = {Journal of the American Statistical Association},
+  volume  = {56},
+  number  = {293},
+  pages   = {52--64},
+  year    = {1961},
+  doi     = {10.1080/01621459.1961.10482090}
+}
+
+% ---------------------------------------------------------------------------------------------------
+% 6. Continual learning (THEORY mục 10)
+% ---------------------------------------------------------------------------------------------------
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1016/S0079-7421(08)60536-8. Chương sách trong bộ Psychology of Learning and Motivation (Crossref: ISBN 9780125433242, tr. 109-165). Tập 24, người biên tập, nhà xuất bản theo trích dẫn chuẩn; Crossref không ghi.
+@incollection{mccloskey1989catastrophic,
+  author    = {McCloskey, Michael and Cohen, Neal J.},
+  title     = {Catastrophic Interference in Connectionist Networks: The Sequential Learning Problem},
+  booktitle = {Psychology of Learning and Motivation},
+  editor    = {Bower, Gordon H.},
+  volume    = {24},
+  pages     = {109--165},
+  year      = {1989},
+  publisher = {Academic Press},
+  doi       = {10.1016/S0079-7421(08)60536-8}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1016/S1364-6613(99)01294-2. Crossref chỉ ghi chữ cái đầu "R"; tên đủ theo bài báo.
+@article{french1999catastrophic,
+  author  = {French, Robert M.},
+  title   = {Catastrophic Forgetting in Connectionist Networks},
+  journal = {Trends in Cognitive Sciences},
+  volume  = {3},
+  number  = {4},
+  pages   = {128--135},
+  year    = {1999},
+  doi     = {10.1016/S1364-6613(99)01294-2}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1080/09540099550039318.
+@article{robins1995catastrophic,
+  author  = {Robins, Anthony},
+  title   = {Catastrophic Forgetting, Rehearsal and Pseudorehearsal},
+  journal = {Connection Science},
+  volume  = {7},
+  number  = {2},
+  pages   = {123--146},
+  year    = {1995},
+  doi     = {10.1080/09540099550039318}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1145/3147.3165.
+@article{vitter1985random,
+  author  = {Vitter, Jeffrey S.},
+  title   = {Random Sampling with a Reservoir},
+  journal = {ACM Transactions on Mathematical Software},
+  volume  = {11},
+  number  = {1},
+  pages   = {37--57},
+  year    = {1985},
+  doi     = {10.1145/3147.3165}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1073/pnas.1611835114.
+@article{kirkpatrick2017overcoming,
+  author  = {Kirkpatrick, James and Pascanu, Razvan and Rabinowitz, Neil and Veness, Joel and Desjardins, Guillaume and Rusu, Andrei A. and Milan, Kieran and Quan, John and Ramalho, Tiago and Grabska-Barwinska, Agnieszka and Hassabis, Demis and Clopath, Claudia and Kumaran, Dharshan and Hadsell, Raia},
+  title   = {Overcoming Catastrophic Forgetting in Neural Networks},
+  journal = {Proceedings of the National Academy of Sciences},
+  volume  = {114},
+  number  = {13},
+  pages   = {3521--3526},
+  year    = {2017},
+  doi     = {10.1073/pnas.1611835114}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Theo BibTeX chính thức của NeurIPS (NIPS 2017). Kỷ yếu không còn ghi số trang.
+@inproceedings{lopezpaz2017gradient,
+  author    = {Lopez-Paz, David and Ranzato, Marc'Aurelio},
+  title     = {Gradient Episodic Memory for Continual Learning},
+  booktitle = {Advances in Neural Information Processing Systems},
+  editor    = {Guyon, I. and von Luxburg, U. and Bengio, S. and Wallach, H. and Fergus, R. and Vishwanathan, S. and Garnett, R.},
+  volume    = {30},
+  publisher = {Curran Associates, Inc.},
+  year      = {2017},
+  url       = {https://proceedings.neurips.cc/paper_files/paper/2017/file/f87522788a2be2d171666752f97ddebb-Paper.pdf}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Theo BibTeX chính thức của NeurIPS 2019. Kỷ yếu không còn ghi số trang.
+@inproceedings{rolnick2019experience,
+  author    = {Rolnick, David and Ahuja, Arun and Schwarz, Jonathan and Lillicrap, Timothy and Wayne, Gregory},
+  title     = {Experience Replay for Continual Learning},
+  booktitle = {Advances in Neural Information Processing Systems},
+  editor    = {Wallach, H. and Larochelle, H. and Beygelzimer, A. and d'Alch{\'{e}}-Buc, F. and Fox, E. and Garnett, R.},
+  volume    = {32},
+  publisher = {Curran Associates, Inc.},
+  year      = {2019},
+  url       = {https://proceedings.neurips.cc/paper_files/paper/2019/file/fa7cdfad1a5aaf8370ebeda47a1ff1c3-Paper.pdf}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua arXiv API (đăng 2019-02-27).
+@misc{chaudhry2019tiny,
+  author        = {Chaudhry, Arslan and Rohrbach, Marcus and Elhoseiny, Mohamed and Ajanthan, Thalaiyasingam and Dokania, Puneet K. and Torr, Philip H. S. and Ranzato, Marc'Aurelio},
+  title         = {On Tiny Episodic Memories in Continual Learning},
+  howpublished  = {arXiv preprint arXiv:1902.10486},
+  year          = {2019},
+  eprint        = {1902.10486},
+  archiveprefix = {arXiv},
+  primaryclass  = {cs.LG},
+  url           = {https://arxiv.org/abs/1902.10486}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1016/j.neunet.2019.01.012.
+@article{parisi2019continual,
+  author  = {Parisi, German I. and Kemker, Ronald and Part, Jose L. and Kanan, Christopher and Wermter, Stefan},
+  title   = {Continual Lifelong Learning with Neural Networks: A Review},
+  journal = {Neural Networks},
+  volume  = {113},
+  pages   = {54--71},
+  year    = {2019},
+  doi     = {10.1016/j.neunet.2019.01.012}
+}
+
+% ---------------------------------------------------------------------------------------------------
+% 7. Đánh giá và kiểm định (THEORY mục 4, 11, 12)
+% ---------------------------------------------------------------------------------------------------
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.2307/2981683. Trang cuối theo trích dẫn chuẩn; Crossref (bản JSTOR) chỉ ghi trang đầu 278. Tên chính thức dài; thường gọi tắt là "Statistical theory: The prequential approach".
+@article{dawid1984present,
+  author  = {Dawid, A. P.},
+  title   = {Present Position and Potential Developments: Some Personal Views: Statistical Theory: The Prequential Approach},
+  journal = {Journal of the Royal Statistical Society. Series A (General)},
+  volume  = {147},
+  number  = {2},
+  pages   = {278--292},
+  year    = {1984},
+  doi     = {10.2307/2981683}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1007/s10994-012-5320-9.
+@article{gama2013evaluating,
+  author  = {Gama, Jo{\~{a}}o and Sebasti{\~{a}}o, Raquel and Rodrigues, Pedro Pereira},
+  title   = {On Evaluating Stream Learning Algorithms},
+  journal = {Machine Learning},
+  volume  = {90},
+  number  = {3},
+  pages   = {317--346},
+  year    = {2013},
+  doi     = {10.1007/s10994-012-5320-9}
+}
+
+% [đề xuất thêm] 17/11/2026: Kiểm qua Crossref, doi:10.1007/s10994-014-5441-4.
+@article{zliobaite2015evaluation,
+  author  = {{\v{Z}}liobait{\.{e}}, Indr{\.{e}} and Bifet, Albert and Read, Jesse and Pfahringer, Bernhard and Holmes, Geoff},
+  title   = {Evaluation Methods and Decision Theory for Classification of Streaming Data with Temporal Dependence},
+  journal = {Machine Learning},
+  volume  = {98},
+  number  = {3},
+  pages   = {455--482},
+  year    = {2015},
+  doi     = {10.1007/s10994-014-5441-4}
+}
+
+% [đề xuất thêm] 17/11/2026: Kiểm qua Crossref, doi:10.1007/s10618-019-00654-y.
+@article{grzenda2020delayed,
+  author  = {Grzenda, Maciej and Gomes, Heitor Murilo and Bifet, Albert},
+  title   = {Delayed Labelling Evaluation for Data Streams},
+  journal = {Data Mining and Knowledge Discovery},
+  volume  = {34},
+  number  = {5},
+  pages   = {1237--1266},
+  year    = {2020},
+  doi     = {10.1007/s10618-019-00654-y}
+}
+
+% [đề xuất thêm] 17/11/2026: Kiểm qua Crossref, doi:10.1016/S0169-2070(00)00065-0.
+@article{tashman2000out,
+  author  = {Tashman, Leonard J.},
+  title   = {Out-of-Sample Tests of Forecasting Accuracy: An Analysis and Review},
+  journal = {International Journal of Forecasting},
+  volume  = {16},
+  number  = {4},
+  pages   = {437--450},
+  year    = {2000},
+  doi     = {10.1016/S0169-2070(00)00065-0}
+}
+
+% [đề xuất thêm] 17/11/2026: Kiểm qua Crossref, doi:10.1016/j.ins.2011.12.028.
+@article{bergmeir2012use,
+  author  = {Bergmeir, Christoph and Ben{\'{\i}}tez, Jos{\'{e}} M.},
+  title   = {On the Use of Cross-Validation for Time Series Predictor Evaluation},
+  journal = {Information Sciences},
+  volume  = {191},
+  pages   = {192--213},
+  year    = {2012},
+  doi     = {10.1016/j.ins.2011.12.028}
+}
+
+% [đề xuất thêm] 17/11/2026: Kiểm qua Crossref, doi:10.1016/j.csda.2017.11.003.
+@article{bergmeir2018note,
+  author  = {Bergmeir, Christoph and Hyndman, Rob J. and Koo, Bonsoo},
+  title   = {A Note on the Validity of Cross-Validation for Evaluating Autoregressive Time Series Prediction},
+  journal = {Computational Statistics \& Data Analysis},
+  volume  = {120},
+  pages   = {70--83},
+  year    = {2018},
+  doi     = {10.1016/j.csda.2017.11.003}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1080/07350015.1995.10524599.
+@article{diebold1995comparing,
+  author  = {Diebold, Francis X. and Mariano, Roberto S.},
+  title   = {Comparing Predictive Accuracy},
+  journal = {Journal of Business \& Economic Statistics},
+  volume  = {13},
+  number  = {3},
+  pages   = {253--263},
+  year    = {1995},
+  doi     = {10.1080/07350015.1995.10524599}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.2307/1913610. Trang cuối theo trích dẫn chuẩn; Crossref (bản JSTOR) chỉ ghi trang đầu 703.
+@article{newey1987simple,
+  author  = {Newey, Whitney K. and West, Kenneth D.},
+  title   = {A Simple, Positive Semi-Definite, Heteroskedasticity and Autocorrelation Consistent Covariance Matrix},
+  journal = {Econometrica},
+  volume  = {55},
+  number  = {3},
+  pages   = {703--708},
+  year    = {1987},
+  doi     = {10.2307/1913610}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1016/S0169-2070(96)00719-4.
+@article{harvey1997testing,
+  author  = {Harvey, David and Leybourne, Stephen and Newbold, Paul},
+  title   = {Testing the Equality of Prediction Mean Squared Errors},
+  journal = {International Journal of Forecasting},
+  volume  = {13},
+  number  = {2},
+  pages   = {281--291},
+  year    = {1997},
+  doi     = {10.1016/S0169-2070(96)00719-4}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua OpenAlex (tập 6, tr. 65-70, JSTOR 4615733); Crossref không có DOI cho bài này. Số 2 theo trích dẫn chuẩn.
+@article{holm1979simple,
+  author  = {Holm, Sture},
+  title   = {A Simple Sequentially Rejective Multiple Test Procedure},
+  journal = {Scandinavian Journal of Statistics},
+  volume  = {6},
+  number  = {2},
+  pages   = {65--70},
+  year    = {1979},
+  url     = {https://www.jstor.org/stable/4615733}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1007/BF02295996.
+@article{mcnemar1947note,
+  author  = {McNemar, Quinn},
+  title   = {Note on the Sampling Error of the Difference Between Correlated Proportions or Percentages},
+  journal = {Psychometrika},
+  volume  = {12},
+  number  = {2},
+  pages   = {153--157},
+  year    = {1947},
+  doi     = {10.1007/BF02295996}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1080/07350015.1992.10509922.
+@article{pesaran1992simple,
+  author  = {Pesaran, M. Hashem and Timmermann, Allan},
+  title   = {A Simple Nonparametric Test of Predictive Performance},
+  journal = {Journal of Business \& Economic Statistics},
+  volume  = {10},
+  number  = {4},
+  pages   = {461--465},
+  year    = {1992},
+  doi     = {10.1080/07350015.1992.10509922}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1016/j.jeconom.2006.05.023.
+@article{clark2007approximately,
+  author  = {Clark, Todd E. and West, Kenneth D.},
+  title   = {Approximately Normal Tests for Equal Predictive Accuracy in Nested Models},
+  journal = {Journal of Econometrics},
+  volume  = {138},
+  number  = {1},
+  pages   = {291--311},
+  year    = {2007},
+  doi     = {10.1016/j.jeconom.2006.05.023}
+}
+
+% [THEORY.md mục 16] 17/11/2026: Kiểm qua Crossref, doi:10.1002/jae.1177.
+@article{giacomini2010forecast,
+  author  = {Giacomini, Raffaella and Rossi, Barbara},
+  title   = {Forecast Comparisons in Unstable Environments},
+  journal = {Journal of Applied Econometrics},
+  volume  = {25},
+  number  = {4},
+  pages   = {595--620},
+  year    = {2010},
+  doi     = {10.1002/jae.1177}
+}
+
+% [THEORY.md mục 16] (tuỳ chọn) 17/11/2026: Kiểm qua Crossref, doi:10.1111/1468-0262.00152.
+@article{white2000reality,
+  author  = {White, Halbert},
+  title   = {A Reality Check for Data Snooping},
+  journal = {Econometrica},
+  volume  = {68},
+  number  = {5},
+  pages   = {1097--1126},
+  year    = {2000},
+  doi     = {10.1111/1468-0262.00152}
+}
+
+% [THEORY.md mục 16] (tuỳ chọn) 17/11/2026: Kiểm qua Crossref, doi:10.1198/073500105000000063.
+@article{hansen2005test,
+  author  = {Hansen, Peter Reinhard},
+  title   = {A Test for Superior Predictive Ability},
+  journal = {Journal of Business \& Economic Statistics},
+  volume  = {23},
+  number  = {4},
+  pages   = {365--380},
+  year    = {2005},
+  doi     = {10.1198/073500105000000063}
+}
+
+% [THEORY.md mục 16] (tuỳ chọn) 17/11/2026: Kiểm qua Crossref, doi:10.1080/01621459.1994.10476870.
+@article{politis1994stationary,
+  author  = {Politis, Dimitris N. and Romano, Joseph P.},
+  title   = {The Stationary Bootstrap},
+  journal = {Journal of the American Statistical Association},
+  volume  = {89},
+  number  = {428},
+  pages   = {1303--1313},
+  year    = {1994},
+  doi     = {10.1080/01621459.1994.10476870}
+}
+
+% [THEORY.md mục 16] (tuỳ chọn) 17/11/2026: Kiểm qua Crossref, doi:10.1111/j.1468-0262.2006.00718.x.
+@article{giacomini2006tests,
+  author  = {Giacomini, Raffaella and White, Halbert},
+  title   = {Tests of Conditional Predictive Ability},
+  journal = {Econometrica},
+  volume  = {74},
+  number  = {6},
+  pages   = {1545--1578},
+  year    = {2006},
+  doi     = {10.1111/j.1468-0262.2006.00718.x}
+}
+
+% [THEORY.md mục 16] (tuỳ chọn) 17/11/2026: Kiểm qua Crossref, doi:10.3982/ECTA5771. Crossref không ghi tác giả; tác giả theo OpenAlex.
+@article{hansen2011model,
+  author  = {Hansen, Peter Reinhard and Lunde, Asger and Nason, James M.},
+  title   = {The Model Confidence Set},
+  journal = {Econometrica},
+  volume  = {79},
+  number  = {2},
+  pages   = {453--497},
+  year    = {2011},
+  doi     = {10.3982/ECTA5771}
+}
