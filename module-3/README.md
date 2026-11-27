@@ -44,6 +44,10 @@ python -m pytest final/tests -q -p no:faulthandler   # chống rò rỉ, canh gi
   độ biến động, trọng số SGD theo concept, MAE so với trung bình lịch sử, ma trận quên); `--bare` bỏ tiêu đề và ghi
   chú để chèn vào luận văn.
 
+- **Dự báo + giải thích cho web** (XAI + concept chuyển từ module-2 vào `final/xai/`, LLM Claude):
+  `python -m final.experiment.forecast_xai` rồi `python -m final.experiment.api` (cổng 8001). Xem
+  `final/XAI_INTEGRATION.md`.
+
 - **Dự báo hằng ngày cho demo** (SGD + P3, bàn giao cho M1; không thuộc protocol, nhật ký mục 13):
   `python -m final.experiment.forecast` → `final/data/processed/forecast_latest.json` (+ `forecast_log.csv`);
   `--snapshot` để thử trên snapshot. Model được lưu (`forecast_state.pkl.gz`): mỗi lần chạy nạp lại, học các
