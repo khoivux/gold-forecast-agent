@@ -22,40 +22,40 @@ Luồng: `Raw APIs → M1 Feature Store (parquet) → M2 model+SHAP+concepts →
 
 ## Module 1 (trọng tâm)
 
-Branch hiện tại: `feat/module-1`. Chạy mọi lệnh từ `module-1/` bằng `.venv\Scripts\python.exe` (python hệ thống không có pandas) (`pytest.ini`: `testpaths=tests`, `pythonpath=.`). Test: `pytest` (`tests/test_leakage.py`, `tests/test_knowledge_graph.py`).
+Chạy mọi lệnh từ `module-1/` bằng `.venv\Scripts\python.exe` (python hệ thống không có pandas) (`pytest.ini`: `testpaths=tests`, `pythonpath=.`). Test: `pytest` (`tests/test_features.py` đối chiếu snapshot M3, `test_leakage.py`, `test_pipeline_p0/p2.py`, `test_agent.py`).
 
 ### Cấu trúc
-- `data_agent/` — `collector.py` (yfinance, fredapi, GPR, CPI vintage, lịch sự kiện), `cleaner.py`, `quality.py`, `storage.py` (SQLite), `scheduler.py` (APScheduler, cron `30 17 * * 1-5` giờ NY), `labels.py` (nhãn 24h → M3), `config.py` (đường dẫn, hằng số, `FFILL_LIMIT=3`, `GPR_LAG_DAYS=1`, `.env`: `FRED_API_KEY`)
-- `features/` — `builder.py` (`build_feature_matrix`, `rebuild_feature_store`), `gold_features.py`, `macro_features.py`, `sentiment_features.py` (GPR + GDELT Events/EPU tuỳ chọn)
+- `data_agent/` — `collector.py` (yfinance, FRED + dự phòng U.S. Treasury, NY Fed EFFR, SPDR GLD, CFTC, GPR, CPI vintage, lịch sự kiện), `cleaner.py` (căn chỉnh giống M3), `quality.py`, `storage.py` (SQLite), `scheduler.py` (00:30 NY, T3–T7), `labels.py` (nhãn log return → M3), `config.py` (`PANEL_SOURCES` = lag từng chuỗi, `SOURCE_MAX_STALE_DAYS`, `M3_EXPORT_DIR`)
+- `features/` — `formulas.py` (21 công thức chép nguyên từ `module-3/final`, **không sửa**; danh sách ở `config/concepts.yaml`), `builder.py` (`build_feature_matrix`, `rebuild_feature_store`), `export.py` (`features_daily.csv` + `gold_daily.csv` cho M3)
 - `agent/` — `graph.py` (StateGraph: `intent_analyzer` → `gather` (MARKET_DATA/EXPLAIN_PREDICTION/DRIFT) → `synthesizer`), `state.py` (`AgentState`), `tools.py`, `prompts.py` (guardrails)
-- `scripts/` — `backfill.py` (tải lịch sử + dựng Feature Store)
+- `scripts/` — `backfill.py` (tải lịch sử + dựng Feature Store + file M3), `export_for_m3.py`, `ingest_gdelt_events.py` (chỉ lưu thô)
 - `api/main.py` (FastAPI), `frontend/app.py` (Streamlit 2 cột: nến + concept ranking | chat Agent)
-- Dữ liệu: `data/raw/market_quotes_raw.sqlite` (raw_market_quotes, raw_macro, raw_gpr, gdelt_events_daily; bảng `news_evidence`, `kg_nodes`, `kg_edges` cũ còn sót, không dùng), `data/raw/csv/`, `data/processed/features_point_in_time.{parquet,csv}`
+- Dữ liệu: `data/raw/market_quotes_raw.sqlite` (raw_market_quotes, raw_macro gồm cả `effr`/`gld_tonnes`/`cftc_net`, raw_gpr, gdelt_events_daily; bảng `news_evidence`, `kg_nodes`, `kg_edges` cũ còn sót, không dùng), `data/processed/features_point_in_time.{parquet,csv}`, `data/processed/m3/`
 
 ### Agent (`agent/`: đa intent → gather → synthesizer; LLM tuỳ chọn qua `ANTHROPIC_API_KEY` + `guardrails.py` kiểm số/trích dẫn) — tools (`agent/tools.py`, hiện 5)
 `get_latest_market_data`, `get_xai_explanation` (M2 `POST /api/v1/xai/explain`), `get_gold_prediction` (M2), `check_drift_status` (M3 `GET /api/v1/continual/drift-status`), `trigger_retrain_task` (M3 `POST /api/v1/continual/retrain`). (`get_top_news` và Knowledge Graph — `query_knowledge_graph`, `get_kg_visualization` — đã bỏ 2026-11-27.)
 
 ### Nguyên tắc dữ liệu (bắt buộc)
-- **Zero data leakage / point-in-time**: chốt phiên 17:00 New York; publication lag (CPI 45d, Fed funds 30d, GPR 1d, macro lag 1d); **`ffill(limit=3)`, KHÔNG bfill**; `test_leakage.py` phải pass 100%.
+- **Zero data leakage / point-in-time**: mọi chuỗi trừ giá vàng lùi ≥ 1 ngày (CFTC 7), GPR gộp max cuối tuần; **chỉ ffill, KHÔNG bfill**; nguồn quá hạn bị Quality Gate chặn (7 ngày, GPR 14, CFTC 16); `test_leakage.py` và `test_features.py` phải pass 100%.
 - Tần suất **daily** (1 dòng = 1 phiên, horizon ≈ 24h); hourly không khả thi do nguồn macro/GPR chỉ daily.
-- Model dùng feature **dừng** (return/change/oscillator/ratio); cột mức thô `*_level` chỉ làm evidence, không train.
-- Nguồn miễn phí: yfinance (GC=F, DX-Y.NYB, ^VIX, ^GSPC, CL=F, SI=F), FRED, GPR Index (Iacoviello), GDELT 1.0 Events daily (tuỳ chọn). **Không kéo bài báo** (đã bỏ `news_evidence`, FinBERT, lexicon).
+- Bộ feature **đóng băng theo Module 3**: không thêm/bớt/sửa công thức ở M1 khi M3 chưa đổi.
+- Nguồn miễn phí: yfinance (GC=F, SI=F, DX-Y.NYB, CL=F, ^GSPC; VIX/GLD chỉ lưu thô), FRED, U.S. Treasury, NY Fed, GPR Index, SPDR GLD archive, CFTC COT. **Không kéo bài báo.**
 
 ### Feature Store
-- Hiện (sau P2, 2026-10-24): **39 model features** (35 số + 4 lịch sự kiện) + 5 cột evidence `*_level`; 47 cột gồm `date`, `timestamp_utc`, `gold_close`, `target_return_next_24h`; ~5.95k dòng. Danh sách cột train lấy từ `data/processed/features_manifest.json`. Feature từ chỉ số dựng trên báo chí (`gdelt_*`, `epu_zscore`) là optional: bật bằng `USE_NEWS_FEATURES=true`. `vix_level` là model feature dù có hậu tố `_level`.
-- **Quyết định chốt (`module-1/docs/archive/feature_decision_and_concepts_feasibility.md`)**: đã triển khai 35 model features (11 concept); giữ tên cột theo convention M1 (M2 sửa `concepts.yaml`); loại `social_buzz`, `momentum_1h/6h`, `macro_surprise`.
-- **Vấn đề đã biết, chưa sửa (user quyết định hoãn):** `features/export.py` (`export_for_m2`, mặc định `include_evidence=True`) xuất kèm các cột evidence `*_level` (`dxy_level`, `sp500_level`, `oil_level`, `us10y_level`, `gold_sma_50_level`) và cột `date`. Quy ước của M2 (`module-2/CONCEPT.md`) coi mọi cột ngoài `timestamp`/`gold_price`/`target_return` là feature → các mức thô không dừng này sẽ lọt vào training, trái nguyên tắc "không dùng mức giá thô" (`docs/references/M1_tong_hop_tham_khao_cho_module1.md`, mục F). Hướng sửa khi làm: tách evidence ra file riêng, bỏ `date` khỏi cột feature, thêm test export không chứa `*_level`. Trong lúc chưa sửa, M2 nên lấy danh sách cột train từ `features_manifest.json` (`model_features`), không suy từ file export.
-- Lệch quy ước cần xử lý khi export cho M2: M1 xuất `timestamp_utc`/`gold_close`/`target_return_next_24h`, quy ước chung (AGENTS.md, `module-2/CONCEPT.md`) là `timestamp`/`gold_price`/`target_return`.
+- **21 feature của Module 3** (10 concept, chốt 2026-11-27), thay bộ 39 cũ. Cột: `date`, `timestamp`, `gold_price`, 21 feature, `target_return` = ln(P_{t+1}/P_t); từ 18/02/2003. Danh sách cột train: `features_manifest.json` (`model_features`).
+- Bàn giao M3: `data/processed/m3/features_daily.csv` + `gold_daily.csv` (định dạng `module-3/final/data/processed/`). Code đọc dữ liệu sống của M3 (`forecast.py`) nằm trên `feat/module-3`.
+- **Vấn đề đã biết (kế thừa từ M3):** `silver_ret_5` ~ `gold_silver_ratio_chg_5` |r| ≈ 0,87.
+- Ngoài phạm vi, chưa làm: Agent đọc `forecast_latest.json` của M3; M2 chưa chuyển sang 21 feature.
 
 ### Hợp đồng liên module (`module-1/m1_m2_collaboration_spec.md`)
-- M1→M2: parquet Feature Store. (`get_top_news()` đã bỏ 2026-11-27: `evidence` phía M2 lấy từ giá trị feature.)
+- M1→M2: parquet Feature Store (21 feature; M2 cần sửa `concepts.yaml` và train lại).
 - M2→M1: Explanation Object JSON (`contract_version`, `prediction`, `contexts[{name, score, strength, contributing_features, evidence}]`, `uncertainty`, `disclaimer`).
-- M1↔M3: đẩy nhãn thực tế, đọc drift status, trigger retrain async + polling.
+- M1→M3: file `features_daily.csv`/`gold_daily.csv`; đẩy nhãn thực tế (log return), đọc drift status, trigger retrain (M3 đề xuất bỏ hai endpoint sau, chưa chốt).
 
 ### Quy ước chung (AGENTS.md)
 Feature `snake_case` tiếng Anh; CSV/Parquet với cột thời gian + target; **chỉ TimeSeriesSplit, không random k-fold**; concept mapping từ YAML, không hardcode; DB dùng SQLAlchemy ORM (phía M2); API FastAPI. Agent không được bịa số liệu — mọi con số/tin phải lấy từ tool.
 
 ### Tài liệu tham chiếu
-**Mọi thay đổi của M1 phải ghi vào `module-1/docs/CHANGELOG_M1.md`** (gì đổi → vì sao → ảnh hưởng M2/M3). Kế hoạch cải tiến P0–P3 đã hoàn thành (xem changelog). Việc còn lại: bật/so sánh feature GDELT Events, xem 14 phiên GC=F lệch GLD.
+**Mọi thay đổi của M1 phải ghi vào `module-1/docs/CHANGELOG_M1.md`** (gì đổi → vì sao → ảnh hưởng M2/M3). Kế hoạch cải tiến P0–P3 đã hoàn thành (xem changelog). Việc còn lại: chốt với M3 cách đọc file bàn giao và nguồn dự báo cho Agent; xem các phiên GC=F lệch GLD.
 
-`module-1/docs/`: `data_catalog.md` (nguồn, bảng SQLite, 39 feature + công thức, quy tắc chống rò rỉ — hiện trạng), `m1_m2_collaboration_spec.md` (hợp đồng liên module), `CHANGELOG_M1.md`; `archive/` = đặc tả, kế hoạch 8 tuần, hướng dẫn nguồn, biên bản chốt feature cũ (lịch sử, không cập nhật). `module-2/`: `CONCEPT.md` (kiến trúc + changelog M2; **thêm dòng changelog khi M1 đổi thứ ảnh hưởng M2**), `flow_M2_.md`, `m1_m2_full_analysis.md`. `docs/`: đề cương, kiến trúc hệ thống, kế hoạch, ước lượng.
+`module-1/docs/`: `data_catalog.md` (nguồn, bảng SQLite, 21 feature + công thức, quy tắc chống rò rỉ — hiện trạng), `m1_m2_collaboration_spec.md` (hợp đồng liên module), `CHANGELOG_M1.md`; `archive/` = đặc tả, kế hoạch 8 tuần, hướng dẫn nguồn, biên bản chốt feature cũ (lịch sử, không cập nhật). `module-2/`: `CONCEPT.md` (kiến trúc + changelog M2; **thêm dòng changelog khi M1 đổi thứ ảnh hưởng M2**), `flow_M2_.md`, `m1_m2_full_analysis.md`. `docs/`: đề cương, kiến trúc hệ thống, kế hoạch, ước lượng.

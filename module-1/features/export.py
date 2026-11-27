@@ -1,29 +1,29 @@
-"""Lớp export cho Member 2 theo quy ước chung (AGENTS.md): timestamp / gold_price / target_return.
+"""Bàn giao cho Module 3: `features_daily.csv` + `gold_daily.csv` đúng định dạng `module-3/final/data/processed/`.
 
-Nội bộ M1 giữ tên `timestamp_utc`/`gold_close`/`target_return_next_24h`; chỉ đổi tên ở bản export.
+- `features_daily.csv`: index `timestamp` (ngày phiên), 21 feature theo thứ tự concepts.yaml, `target_return`
+  (dòng cuối trống: phiên kế tiếp chưa chốt — M3 dùng làm đầu vào dự báo).
+- `gold_daily.csv`: index `timestamp`, 14 cột mức thô đã căn lịch.
 """
 from __future__ import annotations
+
+import logging
+from pathlib import Path
 
 import pandas as pd
 
 from data_agent import config
-from features.builder import model_feature_columns
+from features import formulas
 
-RENAME = {"timestamp_utc": "timestamp", "gold_close": "gold_price", "target_return_next_24h": "target_return"}
-
-
-def export_for_m2(feats: pd.DataFrame, include_evidence: bool = True) -> pd.DataFrame:
-    """Cột: timestamp, gold_price, target_return, <model features> [, <cột *_level evidence>]."""
-    df = feats.reset_index() if "date" not in feats.columns else feats.copy()
-    model = model_feature_columns(df.columns)
-    evidence = [c for c in df.columns if c.endswith("_level") and c not in model] if include_evidence else []
-    cols = ["date", "timestamp_utc", "gold_close", "target_return_next_24h", *model, *evidence]
-    return df[cols].rename(columns=RENAME)
+logger = logging.getLogger(__name__)
 
 
-def write_export(path=None) -> str:
-    feats = pd.read_parquet(config.FEATURE_STORE_PATH)
-    out = export_for_m2(feats)
-    path = path or config.PROCESSED_DIR / "features_for_m2.parquet"
-    out.to_parquet(path, index=False)
-    return str(path)
+def export_for_m3(feats: pd.DataFrame, panel: pd.DataFrame, out_dir: Path | None = None) -> dict[str, Path]:
+    out_dir = Path(out_dir or config.M3_EXPORT_DIR)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    columns = [*formulas.feature_names(), formulas.TARGET]
+    features = feats[columns].rename_axis("timestamp")
+    paths = {"features": out_dir / "features_daily.csv", "gold": out_dir / "gold_daily.csv"}
+    features.to_csv(paths["features"], float_format="%.10g")
+    panel.rename_axis("timestamp").to_csv(paths["gold"])
+    logger.info("Xuất cho M3: %d phiên → %s", len(features), out_dir)
+    return paths

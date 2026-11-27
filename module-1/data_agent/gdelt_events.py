@@ -1,8 +1,8 @@
 """Nạp lịch sử GDELT 1.0 Events (file zip theo ngày, ~3.5MB) và tổng hợp thành thống kê daily.
 
-Dùng làm feature tin tức OPTIONAL (USE_NEWS_FEATURES) với lịch sử dài - thay cho DOC API chỉ giữ ~3 tháng.
+Chỉ lưu ở lớp thô (bộ 21 feature hiện tại không dùng).
 Mỗi ngày: số sự kiện, tone trung bình (có trọng số mentions), Goldstein trung bình, tỷ trọng xung đột
-(QuadClass 3-4) và tỷ trọng xung đột Nga-Mỹ. File ngày D (UTC) chỉ được dùng từ phiên D+1 (xem cleaner).
+(QuadClass 3-4) và tỷ trọng xung đột Nga-Mỹ.
 """
 from __future__ import annotations
 

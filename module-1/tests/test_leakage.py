@@ -1,4 +1,4 @@
-"""Kiểm thử Zero Leakage. Chạy: pytest -q"""
+"""Kiểm thử Zero Leakage của bước căn chỉnh. Chạy: pytest -q"""
 from __future__ import annotations
 
 import re
@@ -8,53 +8,62 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from features.gold_features import build_gold_features, build_market_features
-from features.sentiment_features import normalize_gpr
+from data_agent import cleaner, config
+from tests.helpers import raw_series
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def _panel(n: int = 200) -> pd.DataFrame:
-    rng = np.random.default_rng(0)
-    idx = pd.bdate_range("2024-01-01", periods=n)
-    gold = 2000 * np.exp(np.cumsum(rng.normal(0, 0.01, n)))
-    return pd.DataFrame({"gold_close": gold, "dxy_close": 100 + rng.normal(0, 1, n).cumsum() * 0.1,
-                         "silver_close": gold / 80}, index=idx)
-
-
 def test_no_bfill_or_negative_shift_in_codebase():
-    """Không có bfill / shift(-k) trong code feature (trừ cột target trong builder)."""
+    """Không có bfill / shift(-k) trong code feature và căn chỉnh (trừ dòng tính nhãn)."""
     for path in list((ROOT / "features").glob("*.py")) + list((ROOT / "data_agent").glob("*.py")):
         for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            if "target_return" in line:
+            if "TARGET" in line:
                 continue
-            assert not re.search(r"\.bfill\(|\.backfill\(|method=['\"](bfill|backfill)", line), f"{path.name}:{i}"
+            assert not re.search(r"\.bfill\(|\.backfill\(|method=['\"](bfill|backfill)|interpolate\(", line), \
+                f"{path.name}:{i}"
             assert not re.search(r"shift\(\s*-", line), f"{path.name}:{i}"
 
 
-def test_future_null_guard():
-    """Đổi dữ liệu tương lai không làm thay đổi feature ở quá khứ."""
-    p = _panel()
-    cut = p.index[150]
-    base = pd.concat([build_gold_features(p), build_market_features(p)], axis=1).loc[:cut]
-    p2 = p.copy()
-    p2.loc[p2.index > cut] *= 1.5
-    alt = pd.concat([build_gold_features(p2), build_market_features(p2)], axis=1).loc[:cut]
-    pd.testing.assert_frame_equal(base, alt)
+@pytest.mark.parametrize("name", [n for n, (t, _, _) in config.PANEL_SOURCES.items() if t != "gpr"])
+def test_every_value_was_published_before_the_session(name):
+    """Giá trị ở phiên t = quan sát mới nhất có ngày <= t − lag (kiểm theo THỜI ĐIỂM, không chỉ theo giá trị)."""
+    raw = raw_series()
+    panel = cleaner.align(raw)
+    lag = config.PANEL_SOURCES[name][2]
+    for t in panel.index[::17]:
+        usable = raw[name].loc[: t - pd.Timedelta(days=lag)]
+        assert panel.loc[t, name] == usable.iloc[-1], (name, t)
 
 
-def test_gpr_normalization_is_causal():
-    s = pd.Series(np.arange(100, dtype=float))
-    full = normalize_gpr(s)
-    s2 = s.copy()
-    s2.iloc[60:] = 1e6
-    pd.testing.assert_series_equal(full.iloc[:60], normalize_gpr(s2).iloc[:60])
+def test_cftc_lagged_seven_days():
+    raw = raw_series()
+    panel = cleaner.align(raw)
+    t = panel.index[50]
+    assert panel.loc[t, "cftc_net"] == raw["cftc_net"].loc[: t - pd.Timedelta(days=7)].iloc[-1]
 
 
-@pytest.mark.skipif(not (ROOT / "data/processed/features_point_in_time.parquet").exists(), reason="chưa backfill")
-def test_feature_store_schema():
-    df = pd.read_parquet(ROOT / "data/processed/features_point_in_time.parquet")
-    for col in ["timestamp_utc", "gold_return_24h", "geopolitical_risk_score", "target_return_next_24h"]:
-        assert col in df.columns
-    assert df["timestamp_utc"].is_monotonic_increasing
-    assert df["target_return_next_24h"].iloc[-1] != df["target_return_next_24h"].iloc[-1]  # NaN: chưa đáo hạn
+def test_gpr_monday_takes_weekend_max_and_never_same_day():
+    idx = pd.date_range("2024-01-01", "2024-01-12", freq="D")
+    gpr = pd.Series(np.arange(len(idx), dtype=float), index=idx)
+    gpr["2024-01-06"] = 500.0   # thứ Bảy
+    calendar = pd.bdate_range("2024-01-02", "2024-01-12")
+    out = cleaner.lag_max(gpr, calendar, 1)
+    assert out["2024-01-08"] == 500.0           # thứ Hai gộp thứ Sáu–Chủ nhật
+    assert out["2024-01-09"] == gpr["2024-01-08"]  # thứ Ba chỉ thấy thứ Hai
+
+
+def test_holiday_sessions_dropped_and_late_start_allowed():
+    raw = raw_series(start="2023-10-02")
+    raw["gld_tonnes"] = raw["gld_tonnes"].loc["2024-01-02":]
+    panel = cleaner.align(raw)
+    assert pd.Timestamp("2023-11-23") not in panel.index
+    assert panel["gld_tonnes"].isna().any() and not panel.drop(columns="gld_tonnes").isna().any().any()
+    assert list(panel.columns) == list(config.PANEL_SOURCES)
+
+
+def test_missing_source_raises():
+    raw = raw_series()
+    raw["effr"] = raw["effr"].iloc[:0]
+    with pytest.raises(ValueError, match="effr"):
+        cleaner.align(raw)
