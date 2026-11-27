@@ -46,8 +46,9 @@ python -m pytest final/tests -q -p no:faulthandler   # chống rò rỉ, canh gi
 
 - **Dự báo hằng ngày cho demo** (SGD + P3, bàn giao cho M1; không thuộc protocol, nhật ký mục 13):
   `python -m final.experiment.forecast` → `final/data/processed/forecast_latest.json` (+ `forecast_log.csv`);
-  `--snapshot` để thử trên snapshot. Cần `.venv` (CapyMOA + Java); `run_daily_update.bat` tự chạy bước này sau
-  khi cập nhật dữ liệu. Các trường JSON và đề xuất endpoint cho M1: mục M3 trong `module-2/CONCEPT.md`.
+  `--snapshot` để thử trên snapshot. Model được lưu (`forecast_state.pkl.gz`): mỗi lần chạy nạp lại, học các
+  phiên mới rồi dự báo; `--rebuild` để học lại từ 2003. Cần `.venv` (CapyMOA + Java); `run_daily_update.bat` tự
+  chạy bước này sau khi cập nhật dữ liệu. Các trường JSON và đề xuất endpoint cho M1: mục M3 trong `module-2/CONCEPT.md`.
 
 - **Dữ liệu cho luận văn:** `final/data/snapshot_2026-11-06/` — chốt đến phiên 06/11/2026, đọc qua
   `final.data_pipeline.snapshot.load_snapshot()` (có kiểm tra SHA-256). Không tải thêm vào snapshot.
