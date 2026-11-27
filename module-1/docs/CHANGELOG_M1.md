@@ -5,6 +5,33 @@
 
 ---
 
+## 2026-11-27 — Module 3 đọc feature từ database của M1
+
+| Hạng mục | Thay đổi | File |
+|---|---|---|
+| Bên đọc | `forecast.py`, `forecast_xai.py` đọc bảng `features_daily` (chỉ đọc) thay cho CSV | `module-3/final/experiment/` |
+| Lịch | `run_daily_update.bat` của M3 không tải dữ liệu nữa; phải chạy sau khi M1 cập nhật (từ 13:00 giờ VN) | `module-3/final/data_pipeline/` |
+
+- **Ảnh hưởng M1:** bảng `features_daily` (cột `date`, `gold_price`, 21 feature, `target_return`, `built_at`) giờ là
+  giao diện với M3; đổi tên cột hay tên bảng phải báo M3. File CSV trong `M3_EXPORT_DIR` vẫn xuất nhưng M3 không đọc.
+
+---
+
+## 2026-11-27 — Lưu feature vào SQLite cạnh dữ liệu thô
+
+| Hạng mục | Thay đổi | File |
+|---|---|---|
+| Bảng mới | `features_daily` (khoá `date`): `timestamp`, `gold_price`, 21 feature, `target_return`, `built_at`; cùng nội dung với parquet | `data_agent/storage.py` (`replace_features`, `read_features`) |
+| Ghi | Mỗi lần publish thay cả bảng trong một giao dịch; Quality Gate fail thì bảng cũ giữ nguyên | `features/builder.py` (`write_feature_store`) |
+| Test | Khớp parquet, thay cả bảng, ghi lỗi giữa chừng không mất bản cũ | `tests/test_pipeline_p2.py` |
+
+- **Vì sao:** một database chứa cả dữ liệu thô và feature; bên đọc không bao giờ thấy bảng ghi dở.
+- **Giữ nguyên:** parquet, CSV, manifest, `versions/` và file bàn giao M3; Agent, API, UI vẫn đọc parquet. Lịch sử phiên bản chỉ có ở `versions/`, bảng SQLite chỉ giữ bản mới nhất.
+- **Kiểm chứng:** nạp bảng từ parquet hiện có vào database thật: 5.970 dòng, ngày và giá trị khớp; các bảng khác không đổi số dòng. 55 test pass.
+- **Ảnh hưởng M2/M3:** không bắt buộc đổi gì; có thể đọc thêm từ bảng `features_daily`.
+
+---
+
 ## 2026-11-27 — Thay 39 feature bằng bộ 21 feature của Module 3
 
 | Hạng mục | Thay đổi | File |

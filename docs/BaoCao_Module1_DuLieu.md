@@ -105,7 +105,7 @@ sequenceDiagram
     B->>DB: Đọc dữ liệu thô
     B->>Q: Kiểm tra chất lượng
     alt Đạt
-        Q->>FS: Ghi bản mới và file bàn giao cho Module 3
+        Q->>FS: Ghi bản mới (Parquet và bảng SQLite cho Module 3)
     else Không đạt
         Q-->>S: Từ chối, giữ bản cũ
     end
@@ -136,7 +136,7 @@ sequenceDiagram
 
 ## 2. Định nghĩa các thuộc tính của dữ liệu
 
-Dữ liệu có ba lớp: **dữ liệu thô** (SQLite) → **bảng mức thô theo phiên** (14 cột) → **Feature Store** (Parquet).
+Dữ liệu có ba lớp: **dữ liệu thô** (SQLite) → **bảng mức thô theo phiên** (14 cột) → **Feature Store** (Parquet, kèm một bảng trong SQLite).
 
 ### 2.1. Thuộc tính của dữ liệu thô
 
@@ -404,9 +404,9 @@ flowchart TD
     P --> D["5. Tính 21 đặc trưng và nhãn"]
     D --> E["6. Bỏ giai đoạn khởi động"]
     E --> G{"7. Quality Gate"}
-    G -- "Đạt" --> W[("8. Feature Store<br/>Parquet, CSV, manifest, phiên bản")]
+    G -- "Đạt" --> W[("8. Feature Store<br/>Parquet, CSV, manifest, phiên bản, bảng SQLite")]
     G -- "Không đạt" --> K["Giữ nguyên bản cũ, ghi log"]
-    W --> M3["Module 3<br/>features_daily.csv, gold_daily.csv"]
+    W --> M3["Module 3<br/>đọc bảng features_daily"]
     W --> M2["Module 2 và Agent / Dashboard"]
 ```
 
@@ -502,25 +502,30 @@ flowchart LR
         T1a["raw_market_quotes, raw_macro, raw_gpr"]
         T1b["ingest_log, unmatured_predictions"]
     end
-    subgraph T2["Tầng 2 - Feature Store (file)"]
+    subgraph T2["Tầng 2 - Feature Store"]
         T2a["features_point_in_time.parquet / csv"]
         T2b["features_manifest.json"]
         T2c["versions/ - 10 bản gần nhất"]
+        T2d["bảng SQLite features_daily"]
     end
-    subgraph T3["Bàn giao Module 3"]
-        T3a["features_daily.csv"]
-        T3b["gold_daily.csv"]
+    subgraph T3["Module 3"]
+        T3a["đọc bảng features_daily (chỉ đọc)"]
+        T3b["CSV đối chiếu"]
     end
     T1 -->|"căn chỉnh, tạo đặc trưng, Quality Gate"| T2
     T2 --> T3
 ```
 
-| Tiêu chí | SQLite | Parquet | CSV bàn giao |
+| Tiêu chí | SQLite | Parquet | CSV đối chiếu |
 |---|---|---|---|
-| Vai trò | Giữ dữ liệu nhận được, dựng lại không cần tải lại | Ma trận cho huấn luyện và phục vụ | Giao diện với Module 3 |
-| Lý do chọn | Không cần máy chủ, ghi đè idempotent | Lưu theo cột, giữ kiểu dữ liệu, gọn | Đúng định dạng Module 3 đọc |
+| Vai trò | Giữ dữ liệu thô; bảng đặc trưng là giao diện với Module 3 | Ma trận cho huấn luyện và phục vụ | Xem và đối chiếu |
+| Lý do chọn | Không cần máy chủ, ghi đè idempotent | Lưu theo cột, giữ kiểu dữ liệu, gọn | Mở được bằng công cụ thông thường |
 | Truy vết | `ingested_at`, `ingest_log` | Mã băm, mã commit, kết quả kiểm tra | Sinh cùng lượt dựng |
-| Dung lượng | khoảng 15 MB | khoảng 1,0 MB (CSV cùng nội dung 2,9 MB) | — |
+| Dung lượng | khoảng 17 MB | khoảng 1,0 MB (CSV cùng nội dung 2,9 MB) | — |
+
+Cơ sở dữ liệu SQLite chứa cả dữ liệu thô và bảng đặc trưng `features_daily` (mỗi phiên một dòng, khoá là ngày). Bảng
+này được thay toàn bộ trong một giao dịch sau khi dữ liệu qua kiểm soát chất lượng, nên bên đọc chỉ thấy bản cũ hoặc
+bản mới hoàn chỉnh. Các phiên bản trước được lưu ở thư mục `versions/` dưới dạng Parquet.
 
 ---
 

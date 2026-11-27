@@ -20,9 +20,12 @@ Hai cách cho cùng một kết quả: học tăng dần từng ngày trên snap
 
 Chạy từ ``module-3/``, bằng môi trường có CapyMOA + Java (``.venv``)::
 
-    python -m final.experiment.forecast              # dữ liệu sống final/data/processed/ (sau update_daily)
+    python -m final.experiment.forecast              # dữ liệu sống: bảng features_daily trong database module-1
     python -m final.experiment.forecast --rebuild    # bỏ trạng thái đã lưu, dựng lại từ 2003
     python -m final.experiment.forecast --snapshot   # snapshot của luận văn, để thử khi chưa có dữ liệu sống
+
+Dữ liệu sống đọc từ SQLite của module-1 (``data.live_db`` trong ``data.yaml``, hoặc biến ``M1_DB_PATH``); chỉ
+đọc, nên chạy sau khi module-1 cập nhật xong. Thí nghiệm vẫn đọc snapshot.
 
 Đầu ra trong ``final/data/processed/`` (không vào git):
 
@@ -51,11 +54,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from final.data_pipeline.download_raw import load_config as load_data_config
 from final.data_pipeline.snapshot import load_snapshot
 from final.experiment.config import FINAL, load_detectors, load_experiment, load_tuned
 from final.experiment.continual import ContinualConfig, ContinualLearner, DetectorConfig
-from final.experiment.data import Dataset, Design, Prepared, Scaler, prepare
+from final.experiment.data import Dataset, Design, Prepared, Scaler, prepare, read_live
 from final.experiment.metrics import point_metrics
 from final.experiment.models import Model, model_params
 from final.experiment.runner import PIPELINES, RunResult, run
@@ -68,7 +70,7 @@ RECENT = 60            # số phiên đã có nhãn gần nhất để tính MAE
 RECENT_EVENTS = 5      # số lần drift gần nhất ghi vào JSON
 OUT_DIR = FINAL / "data" / "processed"
 STATE_FILE = OUT_DIR / "forecast_state.pkl.gz"
-STATE_VERSION = 1
+STATE_VERSION = 2      # 2: dữ liệu sống đọc từ database module-1, trạng thái cũ phải dựng lại
 SCHEMA_VERSION = 1
 LOG_COLUMNS = ["as_of", "generated_at", "p1", "p2", "p3", "sigma20", "gold_price", "drift_detected",
                "last_drift", "feature_warning", "actual"]
@@ -417,10 +419,9 @@ def main() -> None:
         gold, _, _ = load_snapshot(config["data"]["snapshot"])
         source = f"snapshot {config['data']['snapshot']}"
     else:
-        dataset = Dataset.load_live(config)
-        gold = pd.read_csv(FINAL / load_data_config()["data"]["processed_file"], parse_dates=["timestamp"],
-                           index_col="timestamp")
-        source = "dữ liệu sống (final/data/processed)"
+        gold = read_live()                       # một lần đọc: feature và giá cùng một bản dữ liệu
+        dataset = Dataset.from_frame(gold, config, "dữ liệu sống")
+        source = f"module-1 features_daily (dựng lúc {gold.attrs['built_at']})"
     if args.snapshot:                            # snapshot: chạy một lần, không đụng trạng thái của dữ liệu sống
         fc, update = run_forecast(dataset, config, load_tuned(), load_detectors()), None
     else:

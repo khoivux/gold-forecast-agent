@@ -26,8 +26,6 @@ import json
 import math
 from pathlib import Path
 
-import pandas as pd
-
 from final.experiment.config import FINAL, load_detectors, load_experiment, load_tuned
 from final.xai.concepts import load_concepts
 from final.xai.explanation import build_explanation
@@ -76,9 +74,8 @@ def combine(base: dict, explanation: dict, words: dict) -> dict:
 
 def compute_payload(snapshot: bool = False, use_llm: bool = True) -> tuple[dict, object]:
     """Chạy dự báo + XAI + LLM; trả (nội dung JSON, dataset). Cần CapyMOA (bộ phát hiện drift của P3)."""
-    from final.data_pipeline.download_raw import load_config as load_data_config
     from final.data_pipeline.snapshot import load_snapshot
-    from final.experiment.data import Dataset
+    from final.experiment.data import Dataset, read_live
     from final.experiment.forecast import _json_safe, payload, run_forecast
 
     config = load_experiment()
@@ -87,10 +84,9 @@ def compute_payload(snapshot: bool = False, use_llm: bool = True) -> tuple[dict,
         gold, _, _ = load_snapshot(config["data"]["snapshot"])
         source = f"snapshot {config['data']['snapshot']}"
     else:
-        dataset = Dataset.load_live(config)
-        gold = pd.read_csv(FINAL / load_data_config()["data"]["processed_file"],
-                           parse_dates=["timestamp"], index_col="timestamp")
-        source = "dữ liệu sống (final/data/processed)"
+        gold = read_live()
+        dataset = Dataset.from_frame(gold, config, "dữ liệu sống")
+        source = f"module-1 features_daily (dựng lúc {gold.attrs['built_at']})"
     fc = run_forecast(dataset, config, load_tuned(), load_detectors())
     price = gold["gold_price"].get(fc.as_of)
     gold_price = None if price is None or (isinstance(price, float) and math.isnan(price)) else float(price)
