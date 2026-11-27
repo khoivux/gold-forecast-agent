@@ -1,4 +1,4 @@
-"""Tầng lưu trữ Raw (SQLite): bảng giá thị trường, vĩ mô, GPR, GDELT Events, dự đoán chưa đáo hạn."""
+"""Tầng lưu trữ (SQLite): dữ liệu thô (giá, vĩ mô, GPR, GDELT Events), bảng feature, dự đoán chưa đáo hạn."""
 from __future__ import annotations
 
 import sqlite3
@@ -113,3 +113,40 @@ def read_sql(query: str, params: tuple = ()) -> pd.DataFrame:
     init_db()
     with get_conn() as conn:
         return pd.read_sql_query(query, conn, params=params)
+
+
+# Bảng feature: cùng nội dung với parquet Feature Store. Cột lấy theo DataFrame (bộ feature nằm ở concepts.yaml).
+FEATURE_TABLE = "features_daily"
+
+
+def replace_features(df: pd.DataFrame) -> int:
+    """Thay toàn bộ bảng feature trong MỘT giao dịch: bên đọc thấy bản cũ hoặc bản mới, không thấy bản dở dang.
+
+    `df` có cột `date`, `timestamp` và các cột số; NaN (nhãn phiên cuối) ghi thành NULL. Mỗi lần dựng lại
+    toàn bộ lịch sử nên thay cả bảng, không upsert (nguồn sửa số cũ thì bảng đổi theo).
+    """
+    values = [c for c in df.columns if c not in ("date", "timestamp")]
+    columns = ["date", "timestamp", *values, "built_at"]
+    schema = ", ".join(['"date" TEXT PRIMARY KEY', '"timestamp" TEXT NOT NULL', *[f'"{c}" REAL' for c in values],
+                        '"built_at" TEXT NOT NULL'])
+    out = df[["date", "timestamp", *values]].copy()
+    out["date"] = pd.to_datetime(out["date"]).dt.strftime("%Y-%m-%d")
+    out["timestamp"] = out["timestamp"].map(lambda t: t.isoformat())
+    out["built_at"] = datetime.now(timezone.utc).isoformat()
+    rows = [tuple(None if pd.isna(v) else v for v in r) for r in out.itertuples(index=False)]
+    names = ", ".join(f'"{c}"' for c in columns)
+    init_db()
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")  # sqlite3 không tự mở giao dịch trước lệnh DDL
+        conn.execute(f"DROP TABLE IF EXISTS {FEATURE_TABLE}")
+        conn.execute(f"CREATE TABLE {FEATURE_TABLE} ({schema})")
+        conn.executemany(f"INSERT INTO {FEATURE_TABLE} ({names}) VALUES ({', '.join('?' * len(columns))})", rows)
+    return len(rows)
+
+
+def read_features() -> pd.DataFrame:
+    """Đọc bảng feature: index `date`, cột `timestamp` (UTC), `gold_price`, feature, `target_return`, `built_at`."""
+    df = read_sql(f"SELECT * FROM {FEATURE_TABLE} ORDER BY date")
+    df["date"] = pd.to_datetime(df["date"])
+    df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
+    return df.set_index("date")

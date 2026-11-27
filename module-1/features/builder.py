@@ -1,4 +1,5 @@
-"""Point-in-Time Feature Store Builder → data/processed/features_point_in_time.parquet (+ bản bàn giao M3)."""
+"""Point-in-Time Feature Store Builder → parquet trong data/processed/ + bảng SQLite `features_daily`
+(+ bản bàn giao M3)."""
 from __future__ import annotations
 
 import logging
@@ -8,6 +9,7 @@ import pandas as pd
 from data_agent import config
 from data_agent.cleaner import build_clean_panel, load_gld_close, load_raw_series
 from data_agent.quality import QualityGateError, check_features, check_staleness, cross_check_gold
+from data_agent.storage import replace_features
 from features import formulas
 from features.export import export_for_m3
 
@@ -84,6 +86,7 @@ def write_feature_store(feats: pd.DataFrame, quality=None) -> str:
     out.to_parquet(config.FEATURE_STORE_PATH, index=False)
     write_manifest(out, quality)
     out.to_csv(config.FEATURE_STORE_PATH.with_suffix(".csv"), index=False)  # bản đọc nhanh, cùng nội dung
+    replace_features(out)  # cùng nội dung trong SQLite, cạnh dữ liệu thô
     logger.info("Feature Store: %d dòng × %d cột → %s", *out.shape, config.FEATURE_STORE_PATH)
     return str(config.FEATURE_STORE_PATH)
 

@@ -39,7 +39,7 @@ thay cho OpenAI.
 
 ```
 python -m final.experiment.forecast_xai --snapshot   # thử trên snapshot luận văn
-python -m final.experiment.forecast_xai              # dữ liệu sống (run_daily_update.bat tự chạy bước này)
+python -m final.experiment.forecast_xai              # dữ liệu sống từ database module-1 (run_daily_update.bat tự chạy bước này)
 python -m final.experiment.api                       # http://127.0.0.1:8001/docs
 ```
 

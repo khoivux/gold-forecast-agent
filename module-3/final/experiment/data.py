@@ -11,13 +11,50 @@ Quy ước (protocol mục 3.2, 3.4, D4, D5, D8, D12):
 
 from __future__ import annotations
 
+import os
+import sqlite3
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from final.data_pipeline.download_raw import FINAL, load_config as load_data_config
 from final.data_pipeline.snapshot import load_snapshot
-from final.features.build_features import OUTPUT_FILE as LIVE_FEATURES, TARGET, feature_names
+from final.features.build_features import TARGET, feature_names
+
+
+def read_live(path: Path | str | None = None) -> pd.DataFrame:
+    """Dữ liệu "sống": bảng feature trong SQLite của module-1, mở ở chế độ chỉ đọc.
+
+    Trả về index ``timestamp`` (ngày phiên), cột ``gold_price``, 21 feature, ``target_return`` (NaN ở phiên cuối);
+    ``attrs["built_at"]`` là lúc M1 ghi bảng. Đường dẫn: tham số ``path``, rồi biến ``M1_DB_PATH``, rồi
+    ``data.live_db`` trong ``data.yaml``.
+    """
+    cfg = load_data_config()["data"]
+    path = Path(path or os.environ.get("M1_DB_PATH") or FINAL / cfg["live_db"]).resolve()
+    table = cfg["live_table"]
+    if not path.exists():
+        raise FileNotFoundError(f"không thấy database của module-1: {path} (chạy python -m scripts.backfill trong "
+                                "module-1, hoặc đặt M1_DB_PATH)")
+    connection = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+    try:
+        found = connection.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,))
+        if found.fetchone() is None:
+            raise ValueError(f"{path} chưa có bảng {table}: cần module-1 dựng Feature Store")
+        rows = pd.read_sql_query(f'SELECT * FROM "{table}" ORDER BY date', connection)
+    finally:
+        connection.close()
+    columns = ["gold_price", *feature_names(), TARGET]
+    missing = [c for c in ["date", "built_at", *columns] if c not in rows.columns]
+    if missing:
+        raise ValueError(f"bảng {table} thiếu cột {missing}")
+    if rows.empty:
+        raise ValueError(f"bảng {table} trống")
+    frame = rows[columns].astype(float)
+    frame.index = pd.DatetimeIndex(pd.to_datetime(rows["date"]), name="timestamp")
+    frame.attrs["built_at"] = str(rows["built_at"].max())
+    return frame
 
 
 @dataclass(frozen=True)
@@ -66,15 +103,6 @@ class Dataset:
         """Đọc snapshot (có kiểm tra SHA-256) và lấy 21 feature theo thứ tự trong ``concepts.yaml``."""
         _, frame, _ = load_snapshot(config["data"]["snapshot"])
         return cls.from_frame(frame, config, "snapshot")
-
-    @classmethod
-    def load_live(cls, config: dict) -> "Dataset":
-        """Đọc dữ liệu "sống" ``final/data/processed/features_daily.csv`` (đổi mỗi sáng, không có SHA-256).
-
-        Chỉ dùng cho dự báo hằng ngày (``final.experiment.forecast``); thí nghiệm luôn đọc snapshot.
-        """
-        frame = pd.read_csv(LIVE_FEATURES, parse_dates=["timestamp"], index_col="timestamp")
-        return cls.from_frame(frame, config, "dữ liệu sống")
 
     @classmethod
     def from_frame(cls, frame: pd.DataFrame, config: dict, source: str) -> "Dataset":

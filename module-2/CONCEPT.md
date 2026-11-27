@@ -106,14 +106,15 @@ phiên kế tiếp. Không dùng feature, nhãn hay model của M2.
 
 #### Bàn giao cho M1, M2
 
-M3 không chạy API. Mỗi sáng 07:00, Task Scheduler gọi `module-3/final/data_pipeline/run_daily_update.bat`: cập
-nhật dữ liệu rồi chạy `python -m final.experiment.forecast` (file .bat tự dùng `.venv` của module-3 nếu có). Kết
-quả ghi vào `module-3/final/data/processed/` (không vào git):
+Dữ liệu sống là bảng `features_daily` trong database của module-1 (M3 chỉ đọc). Sau khi M1 cập nhật (00:30 New
+York), `module-3/final/data_pipeline/run_daily_update.bat` chạy `forecast` và `forecast_xai` (file .bat tự dùng
+`.venv` của module-3 nếu có). Kết quả ghi vào `module-3/final/data/processed/` (không vào git):
 
 | File | Nội dung |
 |---|---|
 | `forecast_latest.json` | Dự báo phiên kế tiếp của SGD + P3 (kèm P1, P2), trạng thái drift, MAE / DA 60 phiên gần nhất; ghi đè mỗi lần chạy |
 | `forecast_log.csv` | Mỗi phiên một dòng; cột `actual` tự điền khi đã có nhãn thật |
+| `forecast_state.pkl.gz` | Model đã lưu (P1, P2, P3 kèm bộ nhớ replay và bộ phát hiện drift): lần sau nạp lại, học các phiên mới rồi dự báo; `--rebuild` để học lại từ 2003 |
 
 Máy chưa có dữ liệu sống: `python -m final.experiment.forecast --snapshot` ghi `forecast_snapshot.json` từ
 snapshot.
@@ -327,7 +328,7 @@ M2 (Models + XAI) ────────────────────�
   │                                                  │
   ▼                                                  │
 M3 (Online + Continual, độc lập) ───────────────────┘
-  │ Input: dữ liệu riêng theo ngày (module-3/final/data_pipeline)
+  │ Input: bảng features_daily trong SQLite của M1 (chỉ đọc)
   │ Output: module-3/final/data/processed/forecast_latest.json
   │         (dự báo SGD + P3, trạng thái drift) → M1 đọc / trả ở drift-status
 ```
@@ -395,6 +396,10 @@ M3 (Online + Continual, độc lập) ──────────────
 | 2026-11-12 | M3 | Thêm `module-3/final/THEORY.md`: lý thuyết nền tảng của module-3 — bài toán, dữ liệu, 4 model (SGD-Huber, PA, ARF, SGBR), học online và trí nhớ mờ dần, concept drift, bộ phát hiện và giới hạn phát hiện drift, continual learning (replay, đo quên), thước đo, kiểm định (DM–Newey–West, Holm, McNemar, Pesaran–Timmermann, Clark–West, SPA), thiết kế thí nghiệm, thuật ngữ, tài liệu tham khảo |
 | 2026-11-12 | M3 | Thêm `module-3/final/experiment/forecast.py` (+ `Dataset.load_live`, 5 test `final/tests/test_forecast.py`): dự báo hằng ngày SGD + P3 trên dữ liệu sống → `final/data/processed/forecast_latest.json` + `forecast_log.csv` cho M1, dựng lại đúng lượt chạy thiết kế B; `run_daily_update.bat` chạy thêm bước này (bằng `.venv`). Viết lại mục M3 ở trên: bỏ phần thí nghiệm cũ, thêm kết quả chính và bàn giao cho M1, M2 (tích hợp do M1, M2 làm) |
 | 2026-11-12 | M3 | Thêm `module-3/final/experiment/figures.py` (+ 7 test `final/tests/test_figures.py`): 5 hình PNG cho chương kết quả trong `module-3/final/results/figures/`, vẽ chỉ từ file kết quả đã có — chênh sai số tuyệt đối cộng dồn P2 − P1, P3 − P2 (A, SGD); mốc drift P3 trên giá vàng và độ biến động 20 phiên; trọng số SGD theo 10 concept của `concepts.yaml`; MAE so với trung bình lịch sử (4 model × 5 pipeline × 5 thiết kế); ma trận quên 8 × 8; phần ngoài protocol ghi "bổ sung sau kết quả, chỉ để đối chiếu" |
+| 2026-11-17 | M3 | Thêm `module-3/final/references.bib` (69 mục BibTeX, đối chiếu với Crossref, OpenAlex, arXiv và trang chính thức); cập nhật `module-3/final/THEORY.md`: mục 16 theo APA 7 (thêm trang, DOI, tên đủ, 17 tài liệu mới) và thêm trích dẫn trong thân bài cho các đoạn trước đó chưa có nguồn |
+| 2026-11-27 | M3 | `module-3/final/experiment/forecast.py`: lưu model và học tăng dần — trạng thái P1/P2/P3 (cả bộ nhớ replay, bộ phát hiện drift) lưu vào `final/data/processed/forecast_state.pkl.gz`; lần sau nạp lại, học nhãn mới rồi dự báo; tự dựng lại khi chưa có trạng thái, đổi cấu hình hoặc dữ liệu cũ đổi (`--rebuild` để ép). Test mới: học tăng dần trùng hệt lượt chạy liền mạch thiết kế B. JSON thêm `model.update` |
 | 2026-11-27 | M1 | M1 bỏ `news_evidence` và `get_top_news()` (không kéo tin tức nữa); feature `russia_us_conflict_intensity`, `news_sentiment_mean`, `news_volume` không còn tồn tại. M2 cần gỡ `news_volume`/`conflict_intensity` khỏi `config/concepts.yaml` và lấy `evidence` của Context Object từ giá trị feature. Chi tiết: `module-1/docs/CHANGELOG_M1.md` |
+| 2026-11-27 | M1 | M1 thay 39 feature bằng bộ 21 feature của M3 (`module-1/config/concepts.yaml`); nhãn `target_return` đổi sang log return phiên kế tiếp; cột Feature Store: `date`, `timestamp`, `gold_price`, 21 feature, `target_return`; bỏ cột `*_level`. M2 cần sửa `config/concepts.yaml`, không gọi `create_target_variable` trên dữ liệu này (đang dịch 24 dòng) và train lại. M1 xuất thêm file cho M3 ở `module-1/data/processed/m3/` |
 | 2026-11-27 | M2→M3 | Bỏ model riêng của M2; phần XAI + concept mapping chuyển vào `module-3/final/xai/` (concepts, attribution SHAP tuyến tính, context engine, evidence, Explanation Object v1.0, LLM Claude + kiểm tra số liệu) và áp lên SGD + P3. API cho web: `module-3/final/experiment/api.py` (`/api/v1/xai/explain`, `/api/v1/continual/drift-status`, `/retrain`); M1 trỏ `M2_XAI_URL` và `M3_CONTINUAL_URL` về service này. Chi tiết: `module-3/final/XAI_INTEGRATION.md` |
+| 2026-11-27 | M1→M3 | Dữ liệu sống của M3 đọc từ bảng `features_daily` trong database M1 (`final.experiment.data.read_live`, cấu hình `data.live_db` hoặc `M1_DB_PATH`), thay cho CSV do `update_daily` dựng; `run_daily_update.bat` không tải dữ liệu, cần hẹn chạy sau khi M1 cập nhật; `STATE_VERSION` 2 |
 | | | *(Thêm dòng mới khi có thay đổi)* |

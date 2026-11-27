@@ -541,8 +541,16 @@ dựng lại phần học online (chuẩn hoá đóng băng, chia σ20, trễ nh
 
 - Dựng lại đúng lượt chạy thiết kế B (chuẩn hoá và P1 chốt trên 2003–2023; P2/P3 pretrain 2003–2008 rồi học
   online liên tục, không có phiên đề thi) trên dữ liệu sống, rồi dự báo phiên cuối (chưa có nhãn) cho phiên kế
-  tiếp. Mỗi lần chạy học lại từ đầu (khoảng 16 giây), không lưu model giữa các ngày.
-- Kiểm tra (`final/tests/test_forecast.py`, 5 test): cắt snapshot ở phiên 30/06/2025 và xoá nhãn của nó thì dự báo
+  tiếp.
+- **Học tăng dần (bổ sung 27/11/2026).** Sau mỗi lần chạy, toàn bộ trạng thái được lưu vào
+  `final/data/processed/forecast_state.pkl.gz`: model P1, P2, P3, bộ nhớ replay, bộ phát hiện drift (cả phần Java
+  của MOA), bộ sinh số ngẫu nhiên, bộ chuẩn hoá, các dự báo đã đưa ra. Hôm sau nạp lại, học nhãn vừa biết của
+  phiên trước rồi dự báo phiên mới: ngày thường là 1 phiên (P3 học 1 mẫu mới, ôn 2 mẫu cũ). Dựng lại từ 2003
+  khi chưa có trạng thái, khi đổi cấu hình hay phiên bản thư viện, khi các phiên cũ trong dữ liệu đổi, hoặc khi
+  gọi `--rebuild`. Test: dựng ở 30/06/2025, rồi học tăng dần 1, 1, 1 phiên và học bù 4 phiên — dự báo P1, P2, P3
+  và các mốc drift trùng hệt lượt B liền mạch đã lưu; chạy lại cùng ngày không học thêm. Trên dữ liệu sống:
+  dựng lần đầu 4.500 phiên; lần nạp lại mất khoảng 2 giây so với khoảng 16 giây khi dựng lại.
+- Kiểm tra (`final/tests/test_forecast.py`, 6 test): cắt snapshot ở phiên 30/06/2025 và xoá nhãn của nó thì dự báo
   P1, P2, P3 trùng hệt lượt B đã lưu ở phiên đó; đường dự báo từ 2024 và 3 lần drift trước đó cũng trùng. Đây là
   kiểm tra kỹ thuật (chạy lại tất định rồi so, như `run --extract-models`), không dùng để ra quyết định nào.
 - Đầu ra `final/data/processed/forecast_latest.json` (+ `forecast_log.csv`), không vào git; `run_daily_update.bat`
@@ -550,3 +558,12 @@ dựng lại phần học online (chuẩn hoá đóng băng, chia σ20, trễ nh
   `module-2/CONCEPT.md`.
 - Lần chạy đầu trên dữ liệu sống (as_of 10/11/2026): P3 dự báo log return +0,00175 (P2 +0,00103); drift gần nhất
   03/06/2025 (relation + volatility), P3 không còn ở giai đoạn thích nghi sau drift.
+
+## 14. Dữ liệu sống đọc từ database module-1 (27/11/2026, không thuộc protocol)
+
+- `forecast.py` và `forecast_xai.py` đọc bảng `features_daily` trong SQLite của module-1 (chỉ đọc, hàm
+  `final.experiment.data.read_live`) thay cho `final/data/processed/features_daily.csv` và `gold_daily.csv`.
+  `run_daily_update.bat` không tải dữ liệu nữa. Thí nghiệm và snapshot không đổi.
+- `STATE_VERSION` lên 2: trạng thái model lưu theo dữ liệu cũ tự dựng lại ở lần chạy đầu.
+- Giới hạn: học tăng dần chỉ so danh sách ngày của các phiên cũ; nguồn sửa giá trị (ví dụ GPR) mà ngày không đổi thì
+  model đã học không được dựng lại (dùng `--rebuild` nếu cần).
