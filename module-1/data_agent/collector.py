@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timezone
 from functools import wraps
 from typing import Callable
 
@@ -199,75 +199,18 @@ def fetch_event_calendar(start_year: int = config.CALENDAR_START_YEAR) -> pd.Dat
     return df
 
 
-# ===================== 4. Tin tức (GDELT) =====================
-NEWS_TOPICS: dict[str, list[str]] = {
-    "gold_market": ["gold futures", "bullion", "gold market"],
-    "monetary_policy": ["federal reserve", "interest rates", "treasury yields"],
-    "geopolitics": ["sanctions", "missile", "military escalation", "invasion"],
-}
-
-
-def assign_session_date(seendate: pd.Series) -> pd.Series:
-    """Gán bài báo vào phiên giao dịch NY mà nó có thể ảnh hưởng (point-in-time).
-
-    Bài đăng trước giờ chốt phiên (17:00 NY) thuộc phiên cùng ngày; sau giờ chốt thuộc phiên kế tiếp.
-    Cuối tuần được đẩy sang ngày làm việc kế tiếp. `seendate` dạng GDELT `YYYYMMDDTHHMMSSZ` (UTC).
-    """
-    ts = pd.to_datetime(seendate, format="%Y%m%dT%H%M%SZ", utc=True, errors="coerce")
-    local = ts.dt.tz_convert(config.SESSION_TZ)
-    day = local.dt.tz_localize(None).dt.normalize()
-    day = day + pd.to_timedelta((local.dt.hour >= config.SESSION_CLOSE_HOUR).astype(int), unit="D")
-    weekend_shift = day.dt.dayofweek.map({5: 2, 6: 1}).fillna(0)
-    day = day + pd.to_timedelta(weekend_shift, unit="D")
-    return day.dt.strftime("%Y-%m-%d")
-
-
-def fetch_gdelt_news(day: date, max_records: int = 75) -> pd.DataFrame:
-    """Lấy tin tiếng Anh trong cửa sổ phiên [t-1 17:00 NY, t 17:00 NY] ~ xấp xỉ theo ngày UTC."""
-    from gdeltdoc import Filters, GdeltDoc
-
-    gd = GdeltDoc()
-    start = (day - timedelta(days=1)).strftime("%Y-%m-%d")
-    end = day.strftime("%Y-%m-%d")
-    frames = []
-    for topic, kw in NEWS_TOPICS.items():
-        try:
-            f = Filters(keyword=kw, start_date=start, end_date=end,
-                        num_records=max_records, language="English")
-            arts = gd.article_search(f)
-            if arts is None or arts.empty:
-                continue
-            arts = arts.assign(topic=topic)
-            frames.append(arts)
-        except Exception as e:  # noqa: BLE001
-            logger.warning("GDELT lỗi topic=%s: %r", topic, e)
-        time.sleep(10)  # GDELT rate-limit ~1 req/5s, để dư an toàn
-    if not frames:
-        return pd.DataFrame(columns=["date", "headline", "topic", "source", "url"])
-    df = pd.concat(frames, ignore_index=True)
-    df = df.rename(columns={"title": "headline", "domain": "source"})
-    if "seendate" in df.columns:
-        df["date"] = assign_session_date(df["seendate"])
-        df = df[df["date"].notna() & (df["date"] <= end)]  # không nhận tin thuộc phiên tương lai
-    else:
-        df["date"] = end
-    df = df.drop_duplicates(subset=["url"]).drop_duplicates(subset=["headline"])
-    return df[["date", "headline", "topic", "source", "url"]]
-
-
 # ===================== Orchestration =====================
-def collect_all(start: str = config.DATA_START_DATE, with_news_days: int = 0) -> dict[str, int]:
+def collect_all(start: str = config.DATA_START_DATE) -> dict[str, int]:
     """Chạy toàn bộ collectors và ghi vào SQLite. Lỗi một nguồn không chặn các nguồn còn lại.
 
     Trả về số dòng mỗi bảng; nguồn lỗi có số dòng 0 và được liệt kê trong `stats["_errors"]` (list[str])
     khi gọi qua `collect_all_with_errors`.
     """
-    stats, _ = collect_all_with_errors(start, with_news_days)
+    stats, _ = collect_all_with_errors(start)
     return stats
 
 
-def collect_all_with_errors(start: str = config.DATA_START_DATE,
-                            with_news_days: int = 0) -> tuple[dict[str, int], dict[str, str]]:
+def collect_all_with_errors(start: str = config.DATA_START_DATE) -> tuple[dict[str, int], dict[str, str]]:
     stats: dict[str, int] = {}
     errors: dict[str, str] = {}
 
@@ -286,16 +229,6 @@ def collect_all_with_errors(start: str = config.DATA_START_DATE,
     run("raw_gpr", lambda: upsert_df(fetch_gpr_daily(), "raw_gpr"))
     run("raw_macro_vintage", lambda: upsert_df(fetch_cpi_vintage(), "raw_macro_vintage"))
     run("event_calendar", lambda: upsert_df(fetch_event_calendar(), "event_calendar"))
-    if with_news_days > 0:
-        from features.evidence_store import save_news_evidence
-
-        def news() -> int:
-            total = 0
-            today = datetime.now(timezone.utc).date()
-            for i in range(with_news_days):
-                total += save_news_evidence(fetch_gdelt_news(today - timedelta(days=i)))
-            return total
-        run("news_evidence", news)
     if errors:
         logger.warning("Các nguồn lỗi: %s", errors)
     return stats, errors

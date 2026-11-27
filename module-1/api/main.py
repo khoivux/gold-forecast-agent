@@ -40,11 +40,6 @@ def market_history(limit: int = Query(250, ge=1, le=5000)) -> list[dict]:
     return df.where(df.notna(), None).to_dict(orient="records")
 
 
-@app.get("/api/v1/evidence/top-news")
-def top_news(date: str | None = None, topic: str = "all", limit: int = Query(3, ge=1, le=20)) -> list[dict]:
-    return tools.get_top_news(date, topic, limit)
-
-
 @app.post("/api/v1/chat", response_model=ChatResponse)
 def chat(req: ChatRequest) -> ChatResponse:
     return ChatResponse(answer=ask(req.query))

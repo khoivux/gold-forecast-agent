@@ -1,4 +1,4 @@
-"""Guardrail chống ảo giác: mọi con số và tiêu đề trong câu trả lời LLM phải có trong dữ liệu tool."""
+"""Guardrail chống ảo giác: mọi con số và trích dẫn trong câu trả lời LLM phải có trong dữ liệu tool."""
 from __future__ import annotations
 
 import re
@@ -7,8 +7,7 @@ from typing import Any
 DISCLAIMER = "Thông tin mang tính giải thích, không phải lời khuyên đầu tư."
 _NUM = re.compile(r"(?<![\w.])[-+]?\d+(?:[.,]\d+)?")
 _QUOTED = re.compile(r"[\"“«]([^\"”»]{12,})[\"”»]")
-_EVIDENCE_KEYS = ("market_snapshot", "prediction_result", "explanation_object", "evidence_news",
-                  "kg_evidence", "drift_metadata")
+_EVIDENCE_KEYS = ("market_snapshot", "prediction_result", "explanation_object", "drift_metadata")
 
 
 def _walk(obj: Any):
@@ -58,7 +57,7 @@ def ungrounded_numbers(text: str, evidence: dict, rel_tol: float = 0.02) -> list
 
 
 def ungrounded_quotes(text: str, evidence: dict) -> list[str]:
-    """Trích dẫn tiêu đề (trong ngoặc kép) phải là headline thật trong evidence."""
+    """Mọi trích dẫn (trong ngoặc kép) phải là chuỗi có thật trong evidence (hệ thống không có bài báo)."""
     heads = [h.lower() for h in _walk(evidence) if isinstance(h, str)]
     return [q for q in _QUOTED.findall(text) if not any(q.lower() in h or h in q.lower() for h in heads)]
 

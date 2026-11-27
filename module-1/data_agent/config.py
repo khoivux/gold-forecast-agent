@@ -23,7 +23,6 @@ for _d in (RAW_DIR, EXTERNAL_DIR, PROCESSED_DIR, LOG_DIR):
 
 # ---- API keys & service URLs ----
 FRED_API_KEY = os.getenv("FRED_API_KEY", "").strip()
-NEWSAPI_KEY = os.getenv("NEWSAPI_KEY", "").strip()
 M2_XAI_URL = os.getenv("M2_XAI_URL", "").strip()
 M3_CONTINUAL_URL = os.getenv("M3_CONTINUAL_URL", "").strip()
 # LLM diễn đạt câu trả lời Agent (tùy chọn). Không có key => dùng template; có key vẫn phải qua guardrail số liệu.
@@ -69,8 +68,8 @@ SERIES_MAX_STALE_DAYS: dict[str, int] = {
     "financial_stress_index": 21,  # chuỗi tuần
 }
 
-# Feature dựa trên tin tức (sentiment/volume/conflict lexicon, EPU) là OPTIONAL. Mặc định tắt vì
-# news_evidence chưa có lịch sử đủ dài; bật bằng USE_NEWS_FEATURES=true trong .env.
+# Feature từ chỉ số dựng sẵn trên báo chí (GDELT Events daily, EPU) là OPTIONAL, mặc định tắt;
+# bật bằng USE_NEWS_FEATURES=true trong .env. (Không còn tự kéo/chấm điểm bài báo - đã bỏ news_evidence.)
 USE_NEWS_FEATURES = os.getenv("USE_NEWS_FEATURES", "false").strip().lower() in ("1", "true", "yes")
 DEFAULT_MAX_STALE_DAYS = 7  # chuỗi daily (cuối tuần + nghỉ lễ)
 

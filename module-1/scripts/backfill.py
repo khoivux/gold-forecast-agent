@@ -1,8 +1,7 @@
 """Backfill lịch sử: tải toàn bộ dữ liệu từ DATA_START_DATE và dựng Feature Store.
 
 Chạy từ thư mục module-1:
-    python -m scripts.backfill               # thị trường + FRED + GPR
-    python -m scripts.backfill --news-days 7 # kèm tin tức GDELT 7 ngày gần nhất
+    python -m scripts.backfill               # thị trường + FRED + GPR + CPI vintage + lịch sự kiện
 """
 from __future__ import annotations
 
@@ -31,10 +30,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default=config.DATA_START_DATE)
-    ap.add_argument("--news-days", type=int, default=0)
     args = ap.parse_args()
 
-    stats, errors = collect_all_with_errors(args.start, with_news_days=args.news_days)
+    stats, errors = collect_all_with_errors(args.start)
     if errors:
         print("⚠️ Nguồn lỗi:", json.dumps(errors, ensure_ascii=False))
     print("📥 Số dòng đã ghi:", json.dumps(stats, ensure_ascii=False))

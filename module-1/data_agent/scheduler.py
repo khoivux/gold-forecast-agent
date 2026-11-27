@@ -14,11 +14,10 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from data_agent import config
-from data_agent.collector import collect_all_with_errors, fetch_gdelt_news
+from data_agent.collector import collect_all_with_errors
 from data_agent.labels import process_matured_predictions
 from data_agent.quality import QualityGateError, check_panel
 from features.builder import rebuild_feature_store
-from features.evidence_store import save_news_evidence
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
                     handlers=[logging.StreamHandler(), logging.FileHandler(config.LOG_DIR / "data_agent.log", encoding="utf-8")])
@@ -33,11 +32,6 @@ async def session_eod_pipeline() -> None:
         _, errors = collect_all_with_errors(start)
         if errors:
             logger.warning("Một số nguồn lỗi, dùng dữ liệu cũ (Quality Gate sẽ quyết định): %s", errors)
-        try:
-            save_news_evidence(fetch_gdelt_news(now.date()))
-        except Exception as e:  # noqa: BLE001
-            logger.warning("Tin tức lỗi, bỏ qua: %s", e)
-
         feats = rebuild_feature_store()  # raise QualityGateError => giữ Feature Store cũ
         rep = check_panel(feats)
         logger.info("Quality gate: %s %s", "PASS" if rep.passed else "FAIL", rep.issues)

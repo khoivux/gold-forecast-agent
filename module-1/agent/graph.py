@@ -19,7 +19,6 @@ logger = logging.getLogger(__name__)
 _KEYWORDS = {
     "DRIFT": ("drift", "trôi", "mô hình", "model", "retrain", "huấn luyện lại"),
     "EXPLAIN_PREDICTION": ("tại sao", "vì sao", "giải thích", "dự đoán", "dự báo", "why", "explain", "predict"),
-    "NEWS": ("tin", "news", "địa chính trị", "bài báo", "headline"),
 }
 
 
@@ -37,24 +36,9 @@ def market_node(state: AgentState) -> AgentState:
 
 
 def xai_node(state: AgentState) -> AgentState:
-    snap = tools.get_latest_market_data()
-    exp = tools.get_xai_explanation(tools._latest_features_row())
-    top_concept = "geopolitics"
-    if exp and exp.get("contexts"):
-        top_concept = exp["contexts"][0].get("name", "geopolitics")  # tên concept của M2, KG tự ánh xạ
     return {
-        "market_snapshot": snap,
-        "explanation_object": exp,
-        "evidence_news": tools.get_top_news(limit=3),
-        "kg_evidence": tools.query_knowledge_graph(date=snap.get("date"), concept=top_concept),
-    }
-
-
-def news_node(state: AgentState) -> AgentState:
-    snap = tools.get_latest_market_data()
-    return {
-        "evidence_news": tools.get_top_news(limit=5),
-        "kg_evidence": tools.query_knowledge_graph(date=snap.get("date")),
+        "market_snapshot": tools.get_latest_market_data(),
+        "explanation_object": tools.get_xai_explanation(tools._latest_features_row()),
     }
 
 
@@ -62,7 +46,7 @@ def drift_node(state: AgentState) -> AgentState:
     return {"drift_metadata": tools.check_drift_status()}
 
 
-_NODES = {"MARKET_DATA": market_node, "EXPLAIN_PREDICTION": xai_node, "NEWS": news_node, "DRIFT": drift_node}
+_NODES = {"MARKET_DATA": market_node, "EXPLAIN_PREDICTION": xai_node, "DRIFT": drift_node}
 
 
 def gather(state: AgentState) -> AgentState:
@@ -95,15 +79,6 @@ def template_response(state: AgentState) -> str:
         parts.append(f"🔮 Mô hình dự báo {p['direction']} ({p['expected_return']:+.2%}) cho {p['horizon']}.")
         for c in exp.get("contexts", []):
             parts.append(f"  • {c['name']} ({c['strength']}): {'; '.join(c.get('evidence', []))}")
-    kg = state.get("kg_evidence") or {}
-    if ev_list := kg.get("evidence_events"):
-        parts.append("🧠 Chuỗi suy luận Đồ thị Tri thức (Knowledge Graph):")
-        for ev in ev_list[:3]:
-            ent_str = f" [Thực thể: {', '.join(ev['entities'])}]" if ev.get("entities") else ""
-            parts.append(f"  • {ev['headline']}{ent_str}")
-    elif news := state.get("evidence_news"):
-        parts.append("📰 Bằng chứng tin tức:")
-        parts += [f"  • {n['headline']} — {n.get('source')}" for n in news]
     if d := state.get("drift_metadata"):
         if d.get("is_mock"):
             parts.append("⚠️ Trạng thái drift là DỮ LIỆU MÔ PHỎNG (Module 3 chưa kết nối).")
