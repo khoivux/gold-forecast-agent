@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import sqlite3
 import zipfile
 
 import numpy as np
@@ -12,7 +13,7 @@ import pytest
 from data_agent import cleaner, collector, config
 from data_agent.collector import parse_fomc_dates
 from data_agent.gdelt_events import summarize_events
-from data_agent.storage import log_ingest, read_sql, upsert_df
+from data_agent.storage import log_ingest, read_features, read_sql, replace_features, upsert_df
 from features import builder, formulas
 from features.export import export_for_m3
 from tests.helpers import raw_series
@@ -129,6 +130,32 @@ def test_manifest_and_versioned_parquet(monkeypatch, tmp_path):
     stored = pd.read_parquet(tmp_path / "fs.parquet")
     assert list(stored.columns) == ["date", "timestamp", "gold_price", *formulas.feature_names(), "target_return"]
     assert len(list((tmp_path / "versions").glob("*.parquet"))) == 1
+
+
+def test_feature_table_matches_parquet_and_is_replaced(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "FEATURE_STORE_PATH", tmp_path / "fs.parquet")
+    monkeypatch.setattr(config, "PROCESSED_DIR", tmp_path)
+    feats = builder.build_feature_matrix(cleaner.align(raw_series()))
+    builder.write_feature_store(feats)
+    stored = read_features()
+    expected = pd.read_parquet(tmp_path / "fs.parquet")
+    assert list(stored.columns) == ["timestamp", "gold_price", *formulas.feature_names(), "target_return", "built_at"]
+    assert list(stored.index) == list(expected["date"]) and list(stored["timestamp"]) == list(expected["timestamp"])
+    numeric = ["gold_price", *formulas.feature_names(), "target_return"]
+    np.testing.assert_array_equal(stored[numeric].to_numpy(float), expected[numeric].to_numpy(float))
+    assert np.isnan(stored["target_return"].iloc[-1])
+
+    builder.write_feature_store(feats.iloc[:-5])  # thay cả bảng, không còn dòng của lần trước
+    assert len(read_features()) == len(feats) - 5
+
+
+def test_feature_table_keeps_old_rows_when_write_fails(monkeypatch, tmp_path):
+    feats = builder.build_feature_matrix(cleaner.align(raw_series())).reset_index()
+    replace_features(feats)
+    broken = pd.concat([feats, feats.tail(1)])  # trùng khoá `date` => lỗi giữa chừng
+    with pytest.raises(sqlite3.IntegrityError):
+        replace_features(broken)
+    assert len(read_features()) == len(feats)
 
 
 def test_export_for_m3_format(tmp_path):

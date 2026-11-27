@@ -18,7 +18,7 @@ flowchart LR
     subgraph PROCESSING["2. Xử Lý & Lưu Trữ"]
         RAW[(SQLite Raw)]
         CLEAN["Căn chỉnh point-in-time<br/>(lùi độ trễ, NO bfill)"]
-        FS[(Feature Store<br/>Parquet)]
+        FS[(Feature Store<br/>Parquet + SQLite)]
     end
 
     subgraph SERVING["3. Phục Vụ & Điều Phối"]
@@ -39,7 +39,7 @@ flowchart LR
 
 Module 1 đóng vai trò **"xương sống hạ tầng và bộ mặt giao tiếp"** của toàn bộ hệ thống qua 3 trụ cột:
 1. **Hạ tầng Dữ liệu (Data Engineering):** Thu thập đa nguồn, đồng bộ múi giờ, xử lý mất dữ liệu chuẩn xác, đảm bảo 100% **Zero Data Leakage**.
-2. **Feature Store:** Xuất bản ma trận đặc trưng chuẩn hóa dạng cột (`.parquet`) cho Member 2, file dữ liệu cho Member 3 và lưu dữ liệu thô (`.sqlite`). (Evidence Store bài báo và Knowledge Graph đã bỏ 2026-11-27.)
+2. **Feature Store:** Xuất bản ma trận đặc trưng chuẩn hóa dạng cột (`.parquet`) cho Member 2, file dữ liệu cho Member 3; SQLite lưu cả dữ liệu thô và bảng feature `features_daily`. (Evidence Store bài báo và Knowledge Graph đã bỏ 2026-11-27.)
 3. **Agent Orchestration & Frontend:** Điều phối hội thoại thông minh bằng LangGraph kết nối các service của M1, M2, M3 và hiển thị trực quan trên Web Streamlit.
 
 ---

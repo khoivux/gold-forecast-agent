@@ -19,6 +19,7 @@ Bảng mức thô theo phiên (14 cột, giống gold_daily.csv của M3)
    │  features/formulas.py → features/builder.py → data_agent/quality.py  (Quality Gate: fail ⇒ giữ bản cũ)
    ▼
 Feature Store  data/processed/features_point_in_time.{parquet,csv} + features_manifest.json + versions/
+   │            + bảng SQLite features_daily (cùng database với dữ liệu thô)
    │  features/export.py
    ▼
 Module 3: data/processed/m3/{features_daily.csv, gold_daily.csv}      M1 Agent / API / Streamlit đọc parquet
@@ -69,6 +70,9 @@ Bảng phụ: `ingest_log` (mỗi lần nạp: nguồn, số dòng, lỗi), `unm
 (18/02/2003). Cột: `date`, `timestamp` (17:00 New York → UTC), `gold_price`, **21 feature**, `target_return`.
 
 **Nhãn:** `target_return` = ln(P_{t+1} / P_t); dòng cuối trống vì phiên kế tiếp chưa chốt.
+
+**Bảng SQLite `features_daily`** (khoá `date`): cùng cột với parquet, thêm `built_at`. Mỗi lần publish thay cả bảng
+trong một giao dịch nên chỉ giữ bản mới nhất (bản cũ xem `versions/`). Đọc bằng `storage.read_features()`.
 
 ### 3.1. 21 feature
 
