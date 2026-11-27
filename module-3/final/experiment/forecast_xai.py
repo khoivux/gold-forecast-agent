@@ -1,7 +1,7 @@
-﻿"""Dự báo hằng ngày CÓ GIẢI THÍCH: ``forecast.py`` (SGD + P3) + XAI (``final/xai``) + lời giải thích của LLM.
+"""Dự báo hằng ngày CÓ GIẢI THÍCH: ``forecast.py`` (SGD + P3) + XAI (``final/xai``) + lời giải thích của LLM.
 
-Không sửa ``forecast.py`` (giữ nguyên kết quả đã đối chiếu với thí nghiệm). File này dựng lại đúng lượt dự báo đó
-rồi thêm:
+Không sửa ``forecast.py`` (giữ nguyên kết quả đã đối chiếu với thí nghiệm). File này dùng lại đúng lượt dự báo đó
+(dữ liệu sống: học tăng dần từ trạng thái đã lưu) rồi thêm:
 
     "explanation":       Explanation Object (hợp đồng v1.0 với M1, ``final/xai/explanation.py``)
     "natural_language":  đoạn giải thích của Claude (hoặc template khi không có key / câu trả lời có số lạ)
@@ -72,11 +72,16 @@ def combine(base: dict, explanation: dict, words: dict) -> dict:
     }
 
 
-def compute_payload(snapshot: bool = False, use_llm: bool = True) -> tuple[dict, object]:
-    """Chạy dự báo + XAI + LLM; trả (nội dung JSON, dataset). Cần CapyMOA (bộ phát hiện drift của P3)."""
+def compute_payload(snapshot: bool = False, use_llm: bool = True, rebuild: bool = False) -> tuple[dict, object]:
+    """Chạy dự báo + XAI + LLM; trả (nội dung JSON, dataset). Cần CapyMOA (bộ phát hiện drift của P3).
+
+    Dữ liệu sống: học tăng dần từ trạng thái đã lưu (``forecast.forecast_live``, dùng chung file trạng thái với
+    ``forecast.py``), nên mỗi lần chạy chỉ học các phiên mới: đúng vòng đời online + continual. Snapshot: chạy một
+    lượt đầy đủ, không đụng trạng thái.
+    """
     from final.data_pipeline.snapshot import load_snapshot
     from final.experiment.data import Dataset, read_live
-    from final.experiment.forecast import _json_safe, payload, run_forecast
+    from final.experiment.forecast import _json_safe, forecast_live, payload, run_forecast
 
     config = load_experiment()
     if snapshot:
@@ -87,10 +92,13 @@ def compute_payload(snapshot: bool = False, use_llm: bool = True) -> tuple[dict,
         gold = read_live()
         dataset = Dataset.from_frame(gold, config, "dữ liệu sống")
         source = f"module-1 features_daily (dựng lúc {gold.attrs['built_at']})"
-    fc = run_forecast(dataset, config, load_tuned(), load_detectors())
+    if snapshot:
+        fc, update = run_forecast(dataset, config, load_tuned(), load_detectors()), None
+    else:
+        fc, update = forecast_live(dataset, config, load_tuned(), load_detectors(), rebuild=rebuild)
     price = gold["gold_price"].get(fc.as_of)
     gold_price = None if price is None or (isinstance(price, float) and math.isnan(price)) else float(price)
-    base = payload(fc, source, gold_price)
+    base = payload(fc, source, gold_price, update)
     explanation = explanation_for(fc, dataset, base, concepts=load_concepts())
     words = explain_in_words(explanation, use_llm=use_llm)
     return _json_safe(combine(base, explanation, words)), dataset
@@ -108,10 +116,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--snapshot", action="store_true", help="chạy trên snapshot của luận văn")
     parser.add_argument("--no-llm", action="store_true", help="không gọi Claude, chỉ dùng template")
+    parser.add_argument("--rebuild", action="store_true", help="bỏ trạng thái đã lưu, học lại từ 2003")
     parser.add_argument("--out", type=Path, default=OUT_DIR)
     args = parser.parse_args()
 
-    body, dataset = compute_payload(snapshot=args.snapshot, use_llm=not args.no_llm)
+    body, dataset = compute_payload(snapshot=args.snapshot, use_llm=not args.no_llm, rebuild=args.rebuild)
     target = write_payload(body, output_path(args.snapshot, args.out))
     if not args.snapshot:
         from final.experiment.forecast import log_record, update_log
@@ -125,4 +134,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    # gọi qua module đã import đúng tên để trạng thái pickle là final.experiment.forecast.LiveState (xem forecast.py)
+    from final.experiment.forecast_xai import main as run_main
+
+    run_main()

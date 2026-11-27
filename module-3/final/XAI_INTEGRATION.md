@@ -1,4 +1,4 @@
-﻿# Module-3: dự báo + XAI + LLM cho web (M1)
+# Module-3: dự báo + XAI + LLM cho web (M1)
 
 Module-2 bỏ phần model riêng (XGBoost/LightGBM + TreeSHAP). Phần XAI và concept mapping của module-2 được chuyển
 vào `final/xai/` và áp lên mô hình demo của module-3 (SGD + P3, online + continual). Module-3 trả cho web đúng
@@ -16,6 +16,28 @@ web (M1) ──HTTP──► final/experiment/api.py
                      ▼
                dự báo + Explanation Object + natural_language → web
 ```
+
+## Chạy cả dự án (localhost)
+
+Từ thư mục gốc repo, một lệnh chạy trọn vòng đời rồi mở web:
+
+```
+python run_project.py
+```
+
+1. Dữ liệu module-1: lần đầu tải lịch sử từ 2003 (`scripts.backfill`, vài phút), các lần sau chỉ cập nhật phiên mới
+   (`data_agent.scheduler --once`); Feature Store 21 feature ghi vào bảng `features_daily`.
+2. Module-3: `forecast_xai` học online + continual TĂNG DẦN từ trạng thái đã lưu (`forecast_state.pkl.gz`, dùng chung
+   với `forecast.py`), dự báo phiên kế tiếp, XAI, lời giải thích (Claude nếu có `ANTHROPIC_API_KEY`, không thì bản
+   mặc định dựng từ XAI + concept).
+3. Web `http://127.0.0.1:8001/`: một trang nền đen; bên trái biểu đồ nến GC=F (kéo xem các ngày, phóng to, nút 3T–Tất
+   cả) có đường dự báo phiên kế tiếp và khoảng 95%; bên phải dự đoán, đoạn giải thích, các concept (bấm để xem
+   evidence) và trạng thái drift. File: `final/web/index.html`, dữ liệu nến `final/web/candles.py`
+   (`GET /api/v1/candles`), mọi thứ còn lại `GET /api/v1/dashboard`.
+
+Tuỳ chọn: `--skip-data`, `--no-serve` (chạy theo lịch), `--serve-only`, `--rebuild`, `--no-llm`, `--port`.
+Mỗi module chạy bằng `.venv` riêng của nó (module-1: `requirements.txt`; module-3: như `README.md`, thêm `fastapi`,
+`uvicorn`, `httpx`, `anthropic`). Trên Windows có Smart App Control, pandas 3.x bị chặn nạp DLL: dùng `pandas==2.3.3`.
 
 ## File
 
@@ -70,7 +92,7 @@ Các đường cũ `/forecast`, `/explanation`, `/concept-weights`, `/drift-stat
 
 ## Giới hạn
 
-- Dữ liệu của mô hình là 21 feature của module-3 (`final/data_pipeline`), không phải Feature Store của module-1:
-  bộ feature đã chốt cho luận văn (L10).
+- Dữ liệu sống đọc từ bảng `features_daily` của module-1 (21 feature, công thức chép nguyên từ module-3); snapshot
+  luận văn vẫn dùng `final/data/snapshot_2026-11-06`.
 - Với trọng số hiện tại, nhiều feature có trọng số nhỏ trái dấu lý thuyết, nên `explanation_drift` thường bật; vì
   vậy không đẩy nó vào `signals.D4` (giữ `n/a`).

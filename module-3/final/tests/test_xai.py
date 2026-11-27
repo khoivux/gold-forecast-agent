@@ -210,3 +210,45 @@ def test_api_without_cache_or_compute_returns_503(tmp_path):
     client = TestClient(create_app(ForecastService(tmp_path / "missing.json")))
     assert client.get("/api/v1/xai/explain").status_code == 503
     assert client.post("/api/v1/continual/retrain").status_code == 501
+
+
+# ───────────────────────────────────────── web ──
+
+def test_candles_from_m1_ohlc_and_close_fallback(tmp_path):
+    import sqlite3
+
+    from final.web.candles import from_close, read_ohlc
+
+    db = tmp_path / "m1.sqlite"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE raw_market_quotes (date TEXT, asset TEXT, open REAL, high REAL, low REAL, close REAL, "
+                "volume REAL)")
+    con.executemany("INSERT INTO raw_market_quotes VALUES (?,?,?,?,?,?,?)", [
+        ("2026-11-05", "gold", 4000, 4050, 3990, 4040, 1), ("2026-11-06", "gold", 0, 0, 0, 4070, 1),
+        ("2026-11-06", "silver", 50, 51, 49, 50, 1)])
+    con.commit()
+    con.close()
+    rows = read_ohlc(db)
+    assert [r["time"] for r in rows] == ["2026-11-05", "2026-11-06"]
+    assert rows[0] == {"time": "2026-11-05", "open": 4000, "high": 4050, "low": 3990, "close": 4040}
+    assert rows[1]["open"] == rows[1]["low"] == rows[1]["high"] == 4070          # OHLC hỏng → lấp bằng close
+    assert read_ohlc(tmp_path / "missing.sqlite") is None
+
+    bars = from_close(["2026-11-05", "2026-11-06"], [100.0, 98.0])
+    assert bars[1] == {"time": "2026-11-06", "open": 100.0, "high": 100.0, "low": 98.0, "close": 98.0}
+
+
+def test_web_page_and_dashboard(tmp_path):
+    from fastapi.testclient import TestClient
+    from final.experiment.api import ForecastService, create_app
+
+    service = ForecastService(tmp_path / "f.json", compute=_body, use_llm=False)
+    fake = {"candles": [{"time": "2026-11-06", "open": 1, "high": 2, "low": 0.5, "close": 1.5}], "source": "test",
+            "close_only": False}
+    client = TestClient(create_app(service, candles=lambda: fake))
+    page = client.get("/")
+    assert page.status_code == 200 and "lightweight-charts" in page.text and "/api/v1/dashboard" in page.text
+    assert client.get("/api/v1/candles").json() == fake
+    d = client.get("/api/v1/dashboard").json()
+    assert {"prediction", "contexts", "natural_language", "drift", "disclaimer"} <= set(d)
+    assert d["prediction"]["implied_price"] is not None
