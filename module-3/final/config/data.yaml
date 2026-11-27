@@ -1,0 +1,114 @@
+# Cau hinh du lieu cho module-3/final -- 14 chuoi tho cua feature_shortlist.md (muc 1).
+# Chay:  python -m final.data_pipeline.download_raw      (tu thu muc module-3)
+#        python -m final.data_pipeline.build_processed
+# Moi duong dan (raw_dir, processed_file) tinh tu thu muc module-3/final.
+
+data:
+  # Phien dau tien cua dataset. Du lieu tho tai tu som hon mot chut (raw_buffer_start)
+  # de phien 02/01/2003 da co gia tri "ngay hom truoc" sau khi lui 1 ngay.
+  start: "2003-01-01"
+  raw_buffer_start: "2002-12-01"
+  raw_dir: "data/raw"
+  processed_file: "data/processed/gold_daily.csv"
+  # Ban du lieu CHOT cho thi nghiem luan van (final/data/snapshot_<ngay>/), doc qua
+  # final.data_pipeline.snapshot.load_snapshot(). Du lieu trong processed/ van cap nhat
+  # hang ngay cho du bao thuc te; snapshot thi khong doi. Chot ngay 09/11/2026.
+  snapshot: "2026-11-06"
+
+  # Du lieu "song" cho du bao hang ngay: bang feature trong SQLite cua module-1 (M1 thay ca bang sau khi
+  # du lieu qua kiem soat chat luong). M3 chi doc. Duong dan tinh tu module-3/final; bien moi truong
+  # M1_DB_PATH de tro sang noi khac.
+  live_db: "../../module-1/data/raw/market_quotes_raw.sqlite"
+  live_table: "features_daily"
+
+  # Phien san KHONG chot gia nhung Yahoo van ghi mot dong (lay tu vong 27 cua module-3).
+  drop_sessions:
+    - "2006-09-04"   # Labor Day, gia vang lap y nguyen
+    - "2007-01-02"   # quoc tang Tong thong Ford, san dong cua
+    - "2023-11-23"   # Le Ta on
+    - "2025-07-04"   # Quoc khanh My
+
+  # GPR co so lieu ca thu Bay, Chu nhat. Phien thu Hai (va phien sau ngay le) gop moi ngay
+  # tu sau phien truoc den hom truoc: max | mean | last (last = cach cu, chi lay Chu nhat).
+  gpr_agg: "max"
+
+  # kind: yahoo | fred | gpr | nyfed_effr | gld | cftc
+  # late_start: true = chuoi bat dau sau 2003 (GLD ra mat 18/11/2004); truoc ngay do de trong,
+  # khong lam mat dong cua cac chuoi khac. Buoc tinh feature tu xu ly (vd dat 0).
+  # publication_lag_days: o phien t chi dung gia tri ghi ngay <= t - lag (lich).
+  # fallback (chi cho fred): treasury = Bo Tai chinh My, noi goc cong bo ma FRED chep lai.
+  sources:
+    gold:
+      name: "COMEX gold futures continuous close"
+      kind: yahoo
+      ticker: "GC=F"
+      publication_lag_days: 0
+    silver:
+      name: "COMEX silver futures"
+      kind: yahoo
+      ticker: "SI=F"
+      publication_lag_days: 1
+    real_yield:
+      name: "US 10Y TIPS real yield"
+      kind: fred
+      series_id: "DFII10"
+      fallback: {kind: treasury, curve: real, column: "10 YR"}
+      publication_lag_days: 1
+    nominal_2y:
+      name: "US 2Y Treasury yield"
+      kind: fred
+      series_id: "DGS2"
+      fallback: {kind: treasury, curve: nominal, column: "2 Yr"}
+      publication_lag_days: 1
+    effr:
+      name: "Effective federal funds rate (NY Fed)"
+      kind: nyfed_effr
+      publication_lag_days: 1   # EFFR ngay d cong bo 9:00 ET ngay d+1
+    dxy:
+      name: "US Dollar Index (ICE)"
+      kind: yahoo
+      ticker: "DX-Y.NYB"
+      publication_lag_days: 1
+    breakeven:
+      name: "10Y breakeven inflation"
+      kind: fred
+      series_id: "T10YIE"
+      # FRED tinh T10YIE = DGS10 - DFII10, nen du phong tinh lai dung nhu vay.
+      fallback: {kind: treasury, curve: breakeven}
+      publication_lag_days: 1
+    oil:
+      name: "WTI crude oil futures"
+      kind: yahoo
+      ticker: "CL=F"
+      publication_lag_days: 1   # giu nguyen gia am ngay 20/04/2020; feature tu xu ly
+    sp500:
+      name: "S&P 500"
+      kind: yahoo
+      ticker: "^GSPC"
+      publication_lag_days: 1
+    gpr:
+      name: "Geopolitical Risk index, daily (Caldara-Iacoviello 2022)"
+      kind: gpr
+      column: "GPRD"
+      publication_lag_days: 1
+    gpr_threat:
+      name: "GPR daily -- threats"
+      kind: gpr
+      column: "GPRD_THREAT"
+      publication_lag_days: 1
+    gpr_act:
+      name: "GPR daily -- acts"
+      kind: gpr
+      column: "GPRD_ACT"
+      publication_lag_days: 1
+    gld_tonnes:
+      name: "SPDR Gold Trust (GLD) -- tan vang nam giu"
+      kind: gld
+      publication_lag_days: 1   # cong bo sau gio dong cua My
+      late_start: true          # tu 18/11/2004
+    cftc_net:
+      name: "CFTC COT vang COMEX -- (dau co long - short) / open interest"
+      kind: cftc
+      # Vi the chot thu Ba, cong bo thu Sau 15:30 ET (sau gio chot vang); nghi le day sang
+      # thu Hai -> dung tu thu Ba tuan sau (7 ngay) moi luon an toan.
+      publication_lag_days: 7

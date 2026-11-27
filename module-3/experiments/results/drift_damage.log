@@ -1,0 +1,22 @@
+Ngoai mau 2011-01-31 -> 2026-09-30, 189 thang
+
+  bo du bao   R2oos vs B0  thiet hai MSE    CW p    MAE vs B0
+  STATIC          -27.28%        +6.159  0.9896   p=0.0005 te hon
+  EXPANDING        -7.08%        +1.599  0.9529   p=0.0177 te hon
+  FADING           -2.11%        +0.475  0.2055   p=0.7485 tot hon
+
+  Phan bu mua thu ma moi bo du bao TIN (du bao thang 9/11 tru B0), %/thang:
+    2011: STATIC +3.57  EXPANDING +3.06  FADING +2.57
+    2014: STATIC +4.22  EXPANDING +1.87  FADING -1.53
+    2017: STATIC +4.37  EXPANDING +0.73  FADING -3.31
+    2020: STATIC +4.30  EXPANDING +0.13  FADING -3.02
+    2023: STATIC +4.40  EXPANDING -0.18  FADING -2.35
+    2026: STATIC +4.20  EXPANDING -0.07  FADING +1.04
+
+================================================================================
+  PHAN QUYET THEO TIEU CHI DA DANG KY
+================================================================================
+  FADING vs STATIC, loss binh phuong: chenh -5.683, p mot phia = 0.0011
+  -> DAT: hoc online HAN CHE thiet hai khi quy luat gay
+
+Wrote -> results/drift_damage.csv

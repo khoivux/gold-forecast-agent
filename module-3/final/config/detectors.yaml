@@ -1,0 +1,14 @@
+# Sinh bởi python -m final.experiment.calibrate_detectors — KHÔNG sửa tay.
+# mean: ngưỡng Page-Hinkley nhỏ nhất có báo động lạc <= 5% trên dòng giả lập Student-t(4) dài 4487
+# phiên (bảng: final/results/calibration/mean_detector.csv). error / volatility: giữ tham số code cũ, kiểm lại ở
+# final/results/calibration/kept_detectors.csv.
+error:
+  adwin_delta: 0.05
+  ph_delta: 0.005
+  ph_threshold: 25
+mean:
+  ph_delta: 0.05
+  ph_threshold: 40.0
+  clip: 5.0
+volatility:
+  adwin_delta: 0.05

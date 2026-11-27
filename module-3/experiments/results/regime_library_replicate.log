@@ -1,0 +1,88 @@
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.56776
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+  dong          RelMAE NR 0.9267 | LIB 0.9267 | LIB-S 0.9267
+    LIB  : 0 goi lai / 2 drift   vs NR p=nan thua
+    LIB-S: 0 goi lai / 36 kiem tra   vs NR p=nan thua
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.28197
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+  S&P 500       RelMAE NR 0.8636 | LIB 0.8636 | LIB-S 0.8636
+    LIB  : 0 goi lai / 4 drift   vs NR p=nan thua
+    LIB-S: 0 goi lai / 78 kiem tra   vs NR p=nan thua
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.48401
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+  khi tu nhien  RelMAE NR 0.9669 | LIB 0.9669 | LIB-S 0.9669
+    LIB  : 0 goi lai / 7 drift   vs NR p=nan thua
+    LIB-S: 0 goi lai / 68 kiem tra   vs NR p=nan thua
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.50441
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+  ngo           RelMAE NR 0.9410 | LIB 0.9410 | LIB-S 0.9410
+    LIB  : 0 goi lai / 4 drift   vs NR p=nan thua
+    LIB-S: 0 goi lai / 83 kiem tra   vs NR p=nan thua
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.36172
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+  lua mi        RelMAE NR 0.9417 | LIB 0.9417 | LIB-S 0.9412
+    LIB  : 0 goi lai / 2 drift   vs NR p=nan thua
+    LIB-S: 2 goi lai / 69 kiem tra   vs NR p=0.3587 thang
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.42019
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+  dau tuong     RelMAE NR 0.9295 | LIB 0.9421 | LIB-S 0.9295
+    LIB  : 2 goi lai / 5 drift   vs NR p=0.0013 thua   goi lai: 2013-06-20, 2018-04-24
+    LIB-S: 0 goi lai / 87 kiem tra   vs NR p=nan thua
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.45632
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+  ca phe        RelMAE NR 0.9331 | LIB 0.9331 | LIB-S 0.9331
+    LIB  : 0 goi lai / 1 drift   vs NR p=nan thua
+    LIB-S: 0 goi lai / 50 kiem tra   vs NR p=nan thua
+
+==========================================================================================
+  PHAN QUYET THEO TIEU CHI DA DANG KY
+==========================================================================================
+  PRIMARY (LIB y het vong 6): kich hoat tren 1/7 tai san (dau tuong)
+  -> KHONG KICH HOAT -- khong the nhan rong.
+
+  SECONDARY (LIB-S): thang NR p<0.05 0/7 (can >= 3);  khong te hon NR 7/7 (can >= 5)
+  -> THAT BAI
+
+Wrote -> results/regime_library_replicate.csv

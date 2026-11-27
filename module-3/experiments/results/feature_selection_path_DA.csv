@@ -1,0 +1,22 @@
+so feature,bo,feature con lai,MAE %,MSE %^2,RMSE %,DA %
+21,,"ret_lag_1, ret_lag_2, ret_lag_3, ret_lag_4, ret_lag_5, mom_5, mom_20, dist_ma_20, dist_ma_50, vol_5, vol_20, vol_60, vol_ratio_5_20, dxy_ret_1, dxy_ret_5, real_yield_diff_1, real_yield_diff_5, vix_level, vix_diff_5, gold_minus_dxy_5, ma_20_slope",0.99461473430322,1.9610571462699602,1.4003775013438198,50.3
+20,real_yield_diff_1,"ret_lag_1, ret_lag_2, ret_lag_3, ret_lag_4, ret_lag_5, mom_5, mom_20, dist_ma_20, dist_ma_50, vol_5, vol_20, vol_60, vol_ratio_5_20, dxy_ret_1, dxy_ret_5, real_yield_diff_5, vix_level, vix_diff_5, gold_minus_dxy_5, ma_20_slope",0.998133619544369,1.9722912025899175,1.4043828547051966,52.300000000000004
+19,ret_lag_3,"ret_lag_1, ret_lag_2, ret_lag_4, ret_lag_5, mom_5, mom_20, dist_ma_20, dist_ma_50, vol_5, vol_20, vol_60, vol_ratio_5_20, dxy_ret_1, dxy_ret_5, real_yield_diff_5, vix_level, vix_diff_5, gold_minus_dxy_5, ma_20_slope",0.9973790101126232,1.9697666393544113,1.4034837510118923,52.5
+18,dxy_ret_1,"ret_lag_1, ret_lag_2, ret_lag_4, ret_lag_5, mom_5, mom_20, dist_ma_20, dist_ma_50, vol_5, vol_20, vol_60, vol_ratio_5_20, dxy_ret_5, real_yield_diff_5, vix_level, vix_diff_5, gold_minus_dxy_5, ma_20_slope",0.9983449363583089,1.9718971017605103,1.4042425366582905,52.5
+17,ret_lag_1,"ret_lag_2, ret_lag_4, ret_lag_5, mom_5, mom_20, dist_ma_20, dist_ma_50, vol_5, vol_20, vol_60, vol_ratio_5_20, dxy_ret_5, real_yield_diff_5, vix_level, vix_diff_5, gold_minus_dxy_5, ma_20_slope",0.996232606041466,1.9684260043896054,1.4030060599974632,52.5
+16,mom_20,"ret_lag_2, ret_lag_4, ret_lag_5, mom_5, dist_ma_20, dist_ma_50, vol_5, vol_20, vol_60, vol_ratio_5_20, dxy_ret_5, real_yield_diff_5, vix_level, vix_diff_5, gold_minus_dxy_5, ma_20_slope",0.9958564385568781,1.967627277162377,1.4027213825854288,53.0
+15,vix_diff_5,"ret_lag_2, ret_lag_4, ret_lag_5, mom_5, dist_ma_20, dist_ma_50, vol_5, vol_20, vol_60, vol_ratio_5_20, dxy_ret_5, real_yield_diff_5, vix_level, gold_minus_dxy_5, ma_20_slope",0.9954427366922423,1.9648966576000706,1.4017477153896385,53.400000000000006
+14,ret_lag_4,"ret_lag_2, ret_lag_5, mom_5, dist_ma_20, dist_ma_50, vol_5, vol_20, vol_60, vol_ratio_5_20, dxy_ret_5, real_yield_diff_5, vix_level, gold_minus_dxy_5, ma_20_slope",0.9947394037798433,1.964166515277129,1.4014872512003558,53.2
+13,dist_ma_20,"ret_lag_2, ret_lag_5, mom_5, dist_ma_50, vol_5, vol_20, vol_60, vol_ratio_5_20, dxy_ret_5, real_yield_diff_5, vix_level, gold_minus_dxy_5, ma_20_slope",0.9942393715485115,1.9640056976718832,1.401429876116491,53.0
+12,ma_20_slope,"ret_lag_2, ret_lag_5, mom_5, dist_ma_50, vol_5, vol_20, vol_60, vol_ratio_5_20, dxy_ret_5, real_yield_diff_5, vix_level, gold_minus_dxy_5",0.9940778478159549,1.9634412590663162,1.4012284821064396,53.1
+11,vol_20,"ret_lag_2, ret_lag_5, mom_5, dist_ma_50, vol_5, vol_60, vol_ratio_5_20, dxy_ret_5, real_yield_diff_5, vix_level, gold_minus_dxy_5",0.9935395316994963,1.9592755978774115,1.3997412610469877,53.2
+10,real_yield_diff_5,"ret_lag_2, ret_lag_5, mom_5, dist_ma_50, vol_5, vol_60, vol_ratio_5_20, dxy_ret_5, vix_level, gold_minus_dxy_5",0.9937168082891183,1.9571529171054365,1.3989828151572972,52.900000000000006
+9,ret_lag_5,"ret_lag_2, mom_5, dist_ma_50, vol_5, vol_60, vol_ratio_5_20, dxy_ret_5, vix_level, gold_minus_dxy_5",0.9940785650651216,1.9592217360493858,1.399722020991806,52.7
+8,dist_ma_50,"ret_lag_2, mom_5, vol_5, vol_60, vol_ratio_5_20, dxy_ret_5, vix_level, gold_minus_dxy_5",0.9937582970367852,1.9576994811492676,1.39917814489409,52.1
+7,vol_ratio_5_20,"ret_lag_2, mom_5, vol_5, vol_60, dxy_ret_5, vix_level, gold_minus_dxy_5",0.9934257696777727,1.952545404058178,1.397335108003151,52.0
+6,vix_level,"ret_lag_2, mom_5, vol_5, vol_60, dxy_ret_5, gold_minus_dxy_5",0.9917960631905895,1.949588889207711,1.396276795340992,52.400000000000006
+5,mom_5,"ret_lag_2, vol_5, vol_60, dxy_ret_5, gold_minus_dxy_5",0.9909055401296822,1.9491756511728864,1.3961288089474004,52.7
+4,vol_60,"ret_lag_2, vol_5, dxy_ret_5, gold_minus_dxy_5",0.9902651808362717,1.9452116456570518,1.394708444678332,52.6
+3,gold_minus_dxy_5,"ret_lag_2, vol_5, dxy_ret_5",0.9893308540190229,1.940505760399089,1.39302037328931,52.6
+2,vol_5,"ret_lag_2, dxy_ret_5",0.989767757626992,1.9379558642923433,1.3921048323644105,53.1
+1,dxy_ret_5,ret_lag_2,0.9881757814283672,1.9314687873362595,1.3897729265373748,52.7

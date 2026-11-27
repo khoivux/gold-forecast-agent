@@ -1,0 +1,61 @@
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.29724
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+  vang       tuong quan sai so M2 va B2-exp = 0.977   trong so TB cho M2 (CLS-w) = 0.496
+    M2       RelMAE 0.9284
+    B2-exp   RelMAE 0.9216  vs M2 p=0.2952 thang
+    CLS-avg  RelMAE 0.9202  vs M2 p=0.0122 thang
+    CLS-w    RelMAE 0.9202  vs M2 p=0.0111 thang
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.48650
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+  bac        tuong quan sai so M2 va B2-exp = 0.977   trong so TB cho M2 (CLS-w) = 0.494
+    M2       RelMAE 0.9249
+    B2-exp   RelMAE 0.9143  vs M2 p=0.0970 thang
+    CLS-avg  RelMAE 0.9141  vs M2 p=0.0008 thang
+    CLS-w    RelMAE 0.9141  vs M2 p=0.0008 thang
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.75321
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+  bach kim   tuong quan sai so M2 va B2-exp = 0.973   trong so TB cho M2 (CLS-w) = 0.503
+    M2       RelMAE 0.9478
+    B2-exp   RelMAE 0.9654  vs M2 p=0.0255 thua
+    CLS-avg  RelMAE 0.9480  vs M2 p=0.9612 thua
+    CLS-w    RelMAE 0.9482  vs M2 p=0.9133 thua
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.80139
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+
+  palladium  tuong quan sai so M2 va B2-exp = 0.975   trong so TB cho M2 (CLS-w) = 0.501
+    M2       RelMAE 0.9357
+    B2-exp   RelMAE 0.9398  vs M2 p=0.5377 thua
+    CLS-avg  RelMAE 0.9310  vs M2 p=0.1689 thang
+    CLS-w    RelMAE 0.9310  vs M2 p=0.1598 thang
+
+====================================================================================
+  PHAN QUYET THEO TIEU CHI DA DANG KY
+====================================================================================
+  PRIMARY CLS-avg: vang p=0.0122 thang;  MAE thap hon M2 tren 3/4 tai san  -> DAT
+  SECONDARY CLS-w: vang p=0.0111 thang;  MAE thap hon M2 tren 3/4 tai san  -> DAT
+
+Wrote -> results/complementary.csv, results/complementary_pred_*.csv
+exit 0

@@ -1,0 +1,27 @@
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.29724
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+         arm family  rel_mae  p_vs_M2  better_than_M2  samples_touched  update_ms_max  stored_samples  cost_x_M2  p_fwer_vs_M2
+ B2[exp/252]  batch   0.9216   0.2952            True          77544.0       234.9531          5910.0    17.3515        0.6430
+  B2[exp/21]  batch   0.9217   0.2671            True         838689.0       279.3017          5910.0   187.6682        0.6265
+  B2[exp/63]  batch   0.9220   0.2964            True         283097.0       225.7174          5910.0    63.3468        0.6430
+B2[2016/252]  batch   0.9268   0.8509            True          43648.0       115.7591          2016.0     9.7668        0.8250
+          M2 online   0.9284      NaN           False           4469.0         1.7982             0.0     1.0000           NaN
+ B2[2016/21]  batch   0.9297   0.8791           False         474080.0       232.8387          2016.0   106.0819        0.8575
+ B2[2016/63]  batch   0.9315   0.7137           False         161098.0       192.8369          2016.0    36.0479        0.8875
+         M1a online   0.9332   0.1708           False           5910.0         1.0775             0.0     1.3224           NaN
+  B2[504/21]  batch   1.2137   0.0000           False         137167.0       411.2865           504.0    30.6930        1.0000
+ B2[504/252]  batch   1.4135   0.0000           False          13772.0       344.9227           504.0     3.0817        1.0000
+  B2[504/63]  batch   1.4232   0.0000           False          47628.0       387.3704           504.0    10.6574        1.0000
+
+====================================================================================
+  PHAN QUYET THEO TIEU CHI DA DANG KY
+====================================================================================
+  Khong cau hinh retrain dinh ky nao chinh xac hon M2 co y nghia (p_fwer < 0.05).
+  -> ONLINE NAM TREN BIEN DO CHINH XAC, voi mot phan nho chi phi.
+
+Wrote -> results/cost_frontier.csv, results\figures\G3_cost_frontier_volatility.png

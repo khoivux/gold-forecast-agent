@@ -1,0 +1,90 @@
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.29724
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+  volatility seed 1: M1a 0.9332  M3 0.9367  POOL 0.9425
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.29724
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+  volatility seed 2: M1a 0.9332  M3 0.9367  POOL 0.9430
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.29724
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+  volatility seed 3: M1a 0.9332  M3 0.9367  POOL 0.9442
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.29724
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+  volatility seed 4: M1a 0.9332  M3 0.9367  POOL 0.9417
+  shrinkage calibration on for M1a/M1b/M2
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1436 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 1.29724
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+  volatility seed 5: M1a 0.9332  M3 0.9611  POOL 0.9403
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1480 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 0.03847
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+  return     seed 1: M1a 0.9977  M3 0.9977  POOL 0.9978
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1480 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 0.03847
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+  return     seed 2: M1a 0.9977  M3 0.9977  POOL 0.9982
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1480 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 0.03847
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+  return     seed 3: M1a 0.9977  M3 1.0011  POOL 0.9989
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1480 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 0.03847
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+  return     seed 4: M1a 0.9977  M3 0.9977  POOL 0.9983
+  pretraining M2 on 2003-01-01 .. 2008-12-31
+    1480 samples, weights seeded: True
+  M3 continual: recent 500 + replay 200, delta 0.02, epsilon 0.05, shadow 20
+  pool: 3 experts ['zero', 'passive_aggressive', 'arf_reg'], eta=3.0
+  drift error scale (3 x std of raw target on pretrain): 0.03847
+  drift detection on for ['B2', 'M1a', 'M1b', 'M2', 'M3', 'POOL']
+  return     seed 5: M1a 0.9977  M3 0.9977  POOL 0.9977
+
+====================================================================================
+  PHAN QUYET THEO TIEU CHI DA DANG KY
+====================================================================================
+
+  volatility:  M1a (tat dinh) = 0.9332
+    M3    TB 0.9416  sd 0.0109  [0.9367, 0.9611]   thang M1a 0/5 seed  -> BEN: khong cai thien M1a
+    POOL  TB 0.9424  sd 0.0014  [0.9403, 0.9442]   thang M1a 0/5 seed  -> BEN: khong cai thien M1a
+
+  return:  M1a (tat dinh) = 0.9977
+    M3    TB 0.9984  sd 0.0015  [0.9977, 1.0011]   thang M1a 0/5 seed  -> BEN: khong cai thien M1a
+    POOL  TB 0.9982  sd 0.0005  [0.9977, 0.9989]   thang M1a 0/5 seed  -> BEN: khong cai thien M1a
+
+Wrote -> results/seed_robustness.csv
+exit 0

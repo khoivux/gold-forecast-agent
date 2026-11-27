@@ -1,0 +1,6 @@
+  vang       cu eta0.001|p0.95|a0.995 0.9284   moi eta0.001|p0.98|a0.99 0.9233   p=0.0165 moi tot hon
+  bac        cu eta0.001|p0.95|a0.995 0.9249   moi eta0.001|p0.98|a0.99 0.9182   p=0.0736 moi tot hon
+  bach kim   cu eta0.001|p0.95|a0.995 0.9478   moi eta0.001|p0.98|a0.99 0.9481   p=0.8761 moi te hon
+  palladium  cu eta0.001|p0.95|a0.995 0.9357   moi eta0.001|p0.98|a0.99 0.9380   p=0.1798 moi te hon
+  Cau hinh moi tot hon tren 2/4 tai san (co y nghia p<0.05: 1)
+Wrote -> results/tune_transfer.csv

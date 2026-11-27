@@ -1,0 +1,21 @@
+event,hit,delay_sessions,model,false_alarms,detected,events_before_online
+2011-09-06,True,29.0,sgd,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2013-04-12,False,,sgd,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2020-03-09,True,37.0,sgd,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2022-03-16,False,,sgd,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2024-03-01,False,,sgd,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2011-09-06,True,29.0,pa,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2013-04-12,False,,pa,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2020-03-09,True,37.0,pa,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2022-03-16,False,,pa,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2024-03-01,False,,pa,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2011-09-06,True,29.0,arf,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2013-04-12,False,,arf,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2020-03-09,True,37.0,arf,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2022-03-16,False,,arf,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2024-03-01,False,,arf,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2011-09-06,True,29.0,sgbr,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2013-04-12,False,,sgbr,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2020-03-09,True,37.0,sgbr,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2022-03-16,False,,sgbr,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15
+2024-03-01,False,,sgbr,1,"2011-10-17 relation+volatility, 2020-04-30 relation+volatility, 2025-06-03 relation+volatility",2008-09-15

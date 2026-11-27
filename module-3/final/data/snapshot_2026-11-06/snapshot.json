@@ -1,0 +1,136 @@
+{
+  "tag": "2026-11-06",
+  "created": "2026-11-09T15:17:37",
+  "first_session": "2003-02-18",
+  "last_session": "2026-11-06",
+  "rows": 5957,
+  "features": [
+    "ret_1",
+    "mom_2",
+    "mom_5",
+    "vol_20",
+    "silver_ret_5",
+    "gold_silver_ratio_chg_5",
+    "real_yield_diff_1",
+    "real_yield_diff_5",
+    "y2_diff_5",
+    "fed_expect_spread",
+    "fed_expect_spread_diff_5",
+    "dxy_ret_1",
+    "dxy_ret_5",
+    "breakeven_diff_5",
+    "oil_ret_5",
+    "sp500_ret_5",
+    "gpr_ratio_30",
+    "gpr_threat_minus_act",
+    "gld_flow_5",
+    "cftc_net",
+    "cftc_net_chg_4w"
+  ],
+  "target": "target_return",
+  "sha256": {
+    "gold_daily.csv": "c05dc438a3e20f23c05ca328dc6e068846854c40134639006521a6a6aafa7b38",
+    "features_daily.csv": "26a2517e7cffbe19b6d13dea8c52fcdece170446017237e8618bdff5d3ca75bf"
+  },
+  "raw_sources": {
+    "gold": {
+      "source": "Yahoo GC=F",
+      "rows": 6013,
+      "first": "2002-12-02",
+      "last": "2026-11-06",
+      "downloaded": "2026-11-09T15:08:43"
+    },
+    "silver": {
+      "source": "Yahoo SI=F",
+      "rows": 6013,
+      "first": "2002-12-02",
+      "last": "2026-11-06",
+      "downloaded": "2026-11-09T15:08:43"
+    },
+    "real_yield": {
+      "source": "U.S. Treasury real curve (thay FRED DFII10)",
+      "rows": 5967,
+      "first": "2003-01-02",
+      "last": "2026-11-06",
+      "downloaded": "2026-11-09T15:09:44"
+    },
+    "nominal_2y": {
+      "source": "U.S. Treasury nominal curve (thay FRED DGS2)",
+      "rows": 5988,
+      "first": "2002-12-02",
+      "last": "2026-11-06",
+      "downloaded": "2026-11-09T15:10:46"
+    },
+    "effr": {
+      "source": "NY Fed markets API (EFFR)",
+      "rows": 6015,
+      "first": "2002-12-02",
+      "last": "2026-11-05",
+      "downloaded": "2026-11-09T15:10:46"
+    },
+    "dxy": {
+      "source": "Yahoo DX-Y.NYB",
+      "rows": 6037,
+      "first": "2002-12-02",
+      "last": "2026-11-06",
+      "downloaded": "2026-11-09T15:10:46"
+    },
+    "breakeven": {
+      "source": "U.S. Treasury breakeven curve (thay FRED T10YIE)",
+      "rows": 5967,
+      "first": "2003-01-02",
+      "last": "2026-11-06",
+      "downloaded": "2026-11-09T15:11:48"
+    },
+    "oil": {
+      "source": "Yahoo CL=F",
+      "rows": 6016,
+      "first": "2002-12-02",
+      "last": "2026-11-06",
+      "downloaded": "2026-11-09T15:11:48"
+    },
+    "sp500": {
+      "source": "Yahoo ^GSPC",
+      "rows": 6022,
+      "first": "2002-12-02",
+      "last": "2026-11-06",
+      "downloaded": "2026-11-09T15:11:49"
+    },
+    "gpr": {
+      "source": "Caldara-Iacoviello GPRD",
+      "rows": 8738,
+      "first": "2002-12-01",
+      "last": "2026-11-02",
+      "downloaded": "2026-11-09T15:11:50"
+    },
+    "gpr_threat": {
+      "source": "Caldara-Iacoviello GPRD_THREAT",
+      "rows": 8738,
+      "first": "2002-12-01",
+      "last": "2026-11-02",
+      "downloaded": "2026-11-09T15:11:50"
+    },
+    "gpr_act": {
+      "source": "Caldara-Iacoviello GPRD_ACT",
+      "rows": 8738,
+      "first": "2002-12-01",
+      "last": "2026-11-02",
+      "downloaded": "2026-11-09T15:11:50"
+    },
+    "gld_tonnes": {
+      "source": "SPDR Gold Shares GLD archive",
+      "rows": 5526,
+      "first": "2004-11-18",
+      "last": "2026-11-06",
+      "downloaded": "2026-11-09T15:11:51"
+    },
+    "cftc_net": {
+      "source": "CFTC COT legacy futures-only (088691)",
+      "rows": 1249,
+      "first": "2002-12-03",
+      "last": "2026-11-03",
+      "downloaded": "2026-11-09T15:11:52"
+    }
+  },
+  "sha256_note": "SHA-256 tinh tren noi dung da quy xuong dong ve LF (khong phu thuoc core.autocrlf)"
+}

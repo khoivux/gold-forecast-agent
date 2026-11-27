@@ -1,0 +1,4 @@
+# Lint tối thiểu: lỗi cú pháp và lỗi thật (pyflakes). Style không chặn CI.
+extend-exclude = [".venv", "data", "logs"]
+[lint]
+select = ["E9", "F"]

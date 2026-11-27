@@ -1,0 +1,199 @@
+﻿# ==============================================================================
+# Python & Bytecode
+# ==============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# ==============================================================================
+# Virtual Environments
+# ==============================================================================
+.venv/
+venv/
+ENV/
+env/
+env.bak/
+venv.bak/
+
+# ==============================================================================
+# Environment Variables & Secrets (CRITICAL)
+# ==============================================================================
+.env
+.env.*
+!.env.example
+!.env.template
+*.pem
+*.key
+secrets/
+.streamlit/secrets.toml
+
+
+# Database & Tabular / Columnar Formats
+*.sqlite
+*.sqlite3
+*.db
+*.parquet
+*.feather
+*.h5
+*.hdf5
+*.arrow
+*.csv
+*.tsv
+*.xlsx
+*.xls
+
+# ==============================================================================
+# Model Artifacts & Checkpoints
+# ==============================================================================
+models/checkpoints/
+*.xgb
+*.lgb
+*.model
+*.pkl
+*.pickle
+*.joblib
+*.pt
+*.pth
+*.onnx
+*.bin
+
+# ==============================================================================
+# MLOps & Experiment Tracking (MLflow, Evidently, TensorBoard)
+# ==============================================================================
+mlruns/
+mlartifacts/
+.mlflow/
+reports/evidently/
+lightning_logs/
+runs/
+wandb/
+
+# ==============================================================================
+# Testing, Coverage & Quality Tools
+# ==============================================================================
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
+
+# ==============================================================================
+# Jupyter Notebooks & Caches
+# ==============================================================================
+.ipynb_checkpoints
+*/.ipynb_checkpoints/*
+*-checkpoint.ipynb
+
+# ==============================================================================
+# Logs & Temporary Files
+# ==============================================================================
+*.log
+logs/
+*.tmp
+*.temp
+*.swp
+*~
+
+# ==============================================================================
+# IDEs & System Files
+# ==============================================================================
+# VS Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.code-workspace
+
+# PyCharm / IntelliJ
+.idea/
+
+# OS specific
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+[Dd]esktop.ini
+
+# ==============================================================================
+# AI Assistant & IDE Agents
+# ==============================================================================
+.agent/
+.agents/
+
+# ==============================================================================
+# Environment Variables & API Keys
+# ==============================================================================
+.env
+.env.local
+.env.*.local
+*.env
+
+docs/Member2.md
+docs/Member2_implementation_guide.md
+docs/member2_plan.md
+
+# File khoa tam cua Word
+~$*
+
+
+# PDF bai bao tai qua quyen IEEE cua truong -- khong dang len GitHub
+docs/Report - KhanhDQ/Tài liệu tham khảo/*.pdf
+
+# ==============================================================================
+# Module 1: dữ liệu sinh ra, cache, tệp cục bộ
+# ==============================================================================
+# Feature Store / bản phiên bản / archive (*.parquet, *.csv đã bị chặn ở trên) và manifest sinh tự động
+module-1/data/processed/versions/
+module-1/data/processed/archive/
+module-1/data/processed/features_manifest.json
+# File tải về từ nguồn ngoài (GPR .xls đã bị chặn ở trên; thêm gói nén GDELT)
+*.zip
+*.gz
+*.tar
+*.7z
+# Sao lưu / output nền
+*.bak
+nohup.out
+
+# ==============================================================================
+# Claude Code / graphify
+# ==============================================================================
+# Bỏ qua toàn bộ thư mục Claude Code (settings, skills, worktrees) và graphify (graph, wiki, cache)
+.claude/
+graphify-out/
+.github/
+
+
+# Kiro IDE
+.kiro/
