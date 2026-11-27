@@ -22,6 +22,8 @@
 | Đối chiếu: P3 không replay (bổ sung sau kết quả, mục 10) | Xong 12/11/2026, 20/20 lượt (P1, P2 trùng lượt chính) | code `1e8b678` |
 | Bảng 5 pipeline × 5 thiết kế; hai biến thể P3 trên B và các mốc chia (bổ sung, mục 11) | Xong 12/11/2026, 32/32 lượt (P1, P2 trùng lượt chính) | code `54a9757` |
 | Xếp hạng gộp; chốt mô hình tốt nhất và mô hình cho demo (mục 12) | Xong 12/11/2026 | code `920f85e` |
+| Dự báo hằng ngày M-SGD + P3 cho demo, bàn giao cho M1 (không thuộc protocol, mục 13) | Xong 12/11/2026; trên snapshot trùng hệt lượt B đã lưu | `final/experiment/forecast.py` |
+| Hình cho chương kết quả: 5 hình vẽ lại từ file kết quả đã có (bổ sung sau kết quả, chỉ để đối chiếu) | Xong 12/11/2026, 7 test | `final/experiment/figures.py` |
 
 ## 1. Dòng thời gian
 
@@ -530,3 +532,21 @@ thể P3 không replay và P3-D8. **Chỉ để đối chiếu**, như mục 9�
     là biến thể làm sau khi đã có kết quả.
   - **Demo dùng M-SGD + P3.** Đề tài là online + continual learning nên demo cần đủ lớp continual (phát hiện drift,
     replay, phản ứng khi drift). Đây không phải tổ hợp tốt nhất.
+
+## 13. Dự báo hằng ngày cho demo và bàn giao (12/11/2026, không thuộc protocol)
+
+Phần nghiên cứu đã xong; tích hợp vào hệ thống giao cho M1, M2. Để M1 có dự báo của M-SGD + P3 mà không phải tự
+dựng lại phần học online (chuẩn hoá đóng băng, chia σ20, trễ nhãn, replay, bộ phát hiện drift), M3 thêm
+`final/experiment/forecast.py`:
+
+- Dựng lại đúng lượt chạy thiết kế B (chuẩn hoá và P1 chốt trên 2003–2023; P2/P3 pretrain 2003–2008 rồi học
+  online liên tục, không có phiên đề thi) trên dữ liệu sống, rồi dự báo phiên cuối (chưa có nhãn) cho phiên kế
+  tiếp. Mỗi lần chạy học lại từ đầu (khoảng 16 giây), không lưu model giữa các ngày.
+- Kiểm tra (`final/tests/test_forecast.py`, 5 test): cắt snapshot ở phiên 30/06/2025 và xoá nhãn của nó thì dự báo
+  P1, P2, P3 trùng hệt lượt B đã lưu ở phiên đó; đường dự báo từ 2024 và 3 lần drift trước đó cũng trùng. Đây là
+  kiểm tra kỹ thuật (chạy lại tất định rồi so, như `run --extract-models`), không dùng để ra quyết định nào.
+- Đầu ra `final/data/processed/forecast_latest.json` (+ `forecast_log.csv`), không vào git; `run_daily_update.bat`
+  chạy bước này ngay sau khi cập nhật dữ liệu. Các trường JSON và đề xuất endpoint cho M1: mục M3 trong
+  `module-2/CONCEPT.md`.
+- Lần chạy đầu trên dữ liệu sống (as_of 10/11/2026): P3 dự báo log return +0,00175 (P2 +0,00103); drift gần nhất
+  03/06/2025 (relation + volatility), P3 không còn ở giai đoạn thích nghi sau drift.

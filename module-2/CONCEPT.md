@@ -38,17 +38,12 @@ module-3/                    ← [M3] Online + Continual Learning (độc lập,
 │   ├── data_pipeline/           tải thô, căn lịch, cập nhật hằng ngày, snapshot
 │   ├── features/                build_features.py (21 feature log return)
 │   ├── experiment/              thử nghiệm 3 pipeline × 4 model (protocol: experiment_protocol.md)
-│   ├── results/                 ngưỡng drift (giả lập), tune 2003–2008, kết quả chạy
+│   │                            forecast.py: dự báo hằng ngày SGD + P3 → JSON cho M1 (bàn giao)
+│   ├── results/                 ngưỡng drift (giả lập), tune 2003–2008, kết quả chạy, hình (figures/)
 │   ├── tests/                   chống rò rỉ, canh giữ feature, kiểm tra trước khi chạy thử nghiệm
-│   └── data/                    feature_shortlist.md, snapshot_2026-11-06/ (dữ liệu chốt)
-└── experiments/               ← CODE CŨ (vòng 1–38), giữ để tham khảo; chạy từ module-3/experiments/
-    ├── config/online_config.yaml  ← mọi hằng số: mốc chia, 8 chế độ thị trường, α, ngưỡng
-    ├── build_dataset.py           ← tải + căn dữ liệu (yfinance + FRED)
-    ├── data_io/ features/ core/ learners/ continual/ metrics/ plots/
-    ├── experiments/               ← 68 script thí nghiệm (run_experiment.py, ...)
-    ├── tests/                     ← test_leakage.py, test_learners.py
-    ├── results/                   ← bảng CSV + hình PNG
-    └── README.md, EXPERIMENTS.md, feature.md
+│   ├── data/                    feature_shortlist.md, snapshot_2026-11-06/ (dữ liệu chốt)
+│   └── experiment_protocol.md, experiment_log.md (nhật ký + kết quả), THEORY.md (lý thuyết)
+└── experiments/               ← code cũ (vòng 1–38), chỉ lưu tham khảo: không dùng, không chạy lại
 ```
 
 ---
@@ -79,72 +74,73 @@ Dữ liệu thị trường → Feature Engineering → ML Model → Prediction
 ### Member 2 (M2) — ML Models & XAI ✅
 > Chi tiết xem mục [Công việc M2](#-member-2-m2--đã-hoàn-thành) bên dưới.
 
-### Member 3 (M3) — Online + Continual Learning 🔄
-> Code tại [`module-3/`](../module-3/README.md). Đặc tả: `docs/Report - KhanhDQ/README.md`.
-> Cập nhật 2026-10-20. Nhánh `feat/module-3`.
+### Member 3 (M3) — Online + Continual Learning ✅
+> Code tại [`module-3/`](../module-3/README.md), chạy từ thư mục `module-3/` bằng `.venv` (CapyMOA + Java).
+> Cập nhật 2026-11-12, nhánh `feat/module-3`. **Phần nghiên cứu đã xong; tích hợp vào hệ thống do M1, M2 làm**
+> (xem "Bàn giao cho M1, M2" bên dưới).
 
-**Tần suất: THEO NGÀY.** Nhóm đã chốt daily (xem `m1_m2_feature_resolution.md`
-trên nhánh `fix/module1-module2-compatibility`) — `AGENTS.md` còn ghi hourly là
-tàn dư, cần sửa.
+**Độc lập với M1, M2:** dữ liệu riêng theo ngày (14 chuỗi miễn phí, từ 2003; bản chốt cho luận văn là snapshot
+06/11/2026), 21 feature thuộc 10 concept (`module-3/final/config/concepts.yaml`), dự báo log return của vàng cho
+phiên kế tiếp. Không dùng feature, nhãn hay model của M2.
 
 **Đã xong:**
-- [x] Dữ liệu 2003-01-03 → 2026-10-15, 5.975 phiên, **14 chuỗi**: vàng `GC=F`,
-      DXY, VIX, lãi suất thực DFII10, dầu, S&P 500, bạc, DGS10, breakeven,
-      **GPR daily** (×3: tổng/đe doạ/hành động), DGS2, CPI. Căn lịch vàng,
-      forward fill, publication lag từng chuỗi — **cấm interpolate**
-- [x] Prequential + hàng đợi trễ `h` — dự đoán trước, học sau, một lượt
-- [x] Cấu hình: **B0** trung bình lịch sử, **B1** persistence, B2 retrain quý,
-      M1a/M1b online, M2 pretrain+online, **M3 continual**, POOL
-- [x] Drift detection hai tầng — **đang bật**: ADWIN + Page-Hinkley trên `|e|`,
-      cảnh báo tỷ số sai số mờ (Gama), KS trên feature (Bonferroni)
-- [x] Continual learning (M3): replay buffer phân đoạn + tập thi tách hẳn +
-      shadow 20 phiên + cửa kiểm hai điều kiện (thắng mới ≥2% VÀ quên cũ ≤5%)
-- [x] Ma trận chế độ 8×8 + BWT / forgetting / FWT, CI bootstrap ghép đôi
-- [x] Task hướng riêng (phân loại, xác suất) — Brier skill, AUC, Pesaran–
-      Timmermann, phân rã Murphy, hiệu chuẩn Platt online
-- [x] Dự báo mật độ ghép hướng + độ lớn — CRPS, Kupiec, Christoffersen
-- [x] Metrics: + Romano–Wolf stepdown, Clark–West, trung vị Kaplan–Meier cho
-      phục hồi, nhóm C neo theo 3 bộ mốc
-- [x] 13 test chống rò rỉ — **tất cả pass**
+- [x] Dữ liệu và 21 feature; snapshot `2026-11-06` có kiểm tra SHA-256; dữ liệu sống cập nhật mỗi sáng
+- [x] Protocol đăng ký trước (`final/experiment_protocol.md`): 3 pipeline (P1 offline đóng băng, P2 online,
+      P3 online + continual = P2 + replay + phản ứng khi drift) × 4 model (SGD-Huber, PassiveAggressive, ARF,
+      SGBR); đánh giá tuần tự: dự báo trước, học sau, nhãn trễ 1 phiên
+- [x] Ngưỡng bộ phát hiện drift chọn trên giả lập; siêu tham số tune trên 2003–2008; đoạn test 2009+ chạy một
+      lần: thiết kế A (2009–2026), B (2024–2026), các mốc chia S2012 / S2016 / S2020, 5 seed
+- [x] Đối chiếu bổ sung sau kết quả: P3 biết trước 8 chế độ (P3-D8), P3 không replay
+- [x] Bảng 4 thước đo × 4 model × 5 pipeline × 5 thiết kế, kiểm định (Diebold–Mariano với Newey–West, Holm,
+      McNemar, Pesaran–Timmermann), xếp hạng gộp: `final/results/metrics_all_pipelines.md`
+- [x] Lý thuyết nền tảng `final/THEORY.md`; nhật ký và kết quả từng bước `final/experiment_log.md`
+- [x] Lệnh dự báo hằng ngày cho demo `final/experiment/forecast.py` (SGD + P3 → JSON cho M1)
+- [x] Test: chống rò rỉ, kiểm tra trước khi chạy, lệnh dự báo trùng hệt lượt chạy thiết kế B đã lưu
 
-**Kết quả chính (đọc kỹ cột baseline):**
+**Kết quả chính:**
+- Model tốt nhất: **SGD**, đứng đầu ở cả 5 thiết kế.
+- Tổ hợp tốt nhất: **SGD + P2**. **Demo dùng SGD + P3** vì đề tài là online + continual, không phải vì tốt nhất.
+- Không tổ hợp nào hơn rõ trung bình lịch sử: lợi suất vàng theo ngày gần như không dự báo được với 21 feature này.
+- Replay làm kết quả kém đi (P3 bỏ replay thì ngang P2); biết trước 8 chế độ cũng không giúp. Các lần bộ phát
+  hiện báo drift chủ yếu trùng những đợt biến động tăng.
 
-| Nhiệm vụ | Kết quả | Kết luận |
-|---|---|---|
-| Biến động h=5 | M2 RelMAE **0,9284** vs B1 (p<0,0001, 8/8 chế độ, thắng GARCH); **0,9578** [0,9345; 0,9820] vs **B0**, p=0,0002; R² +6,7%. Sau tinh chỉnh đồng thời (vòng 19): **0,9233** vs B1, **0,9525** vs B0. **HAR** fit mỗi ngày: 0,931 vs B1 — M2 ngang HAR (p=0,30, vòng 20). **Vòng 27 thêm GVZ: 0,9105 vs B1, 0,9391 vs B0, R² 10,4%. Vòng 28 chốt HAR+GVZ online: 0,8978 vs B1, 0,9260 vs B0, R² 15,0%** | **Dương, vững** — nhưng ~40% phần hơn B1 là độ chệch của nhãn, và toàn bộ kỹ năng là hiệu ứng HAR |
-| Return vs B1 (dự báo 0) | 12/24 cấu hình thắng có ý nghĩa | Bị lừa bởi drift ↓ |
-| Return vs **B0** (trung bình lịch sử) | **0/24** thắng có ý nghĩa | **Mọi "kỹ năng" return là drift** |
-| Online vs retrain **cửa sổ trượt** (B2-504) | B2 RelMAE 1,4232, quên gấp 12,5 lần | **Online thắng áp đảo** |
-| Online vs retrain **toàn bộ lịch sử** (B2-exp) | 0,9284 vs 0,9220, p=0,296 — hòa | **Hòa độ chính xác; online rẻ hơn 63 lần, không lưu dữ liệu** |
-| Continual (M3) vs online thuần (M1a) | Forgetting chênh −0,0028, p=0,684 | Không giảm quên đo được |
-| Kho model theo chế độ (gọi lại khi drift) | Giúp 2 lần (vàng, bạc), **hại** ở lần nhân rộng duy nhất (đậu tương p=0,0013) | Không nhân rộng được |
+#### Bàn giao cho M1, M2
 
-| Online vs model **train một lần** năm 2008 (đóng băng) | Biến động: hòa (p=0,89). Return: online thắng p≈0,02 | **Online hạn chế thiệt hại khi quan hệ trôi** |
-| Quy luật mùa thu của vàng (Baur 2013) | Đảo ngược ngoài mẫu; online chặn thiệt hại −2% vs đóng băng −27% | Concept drift ngoài đời thực |
+M3 không chạy API. Mỗi sáng 07:00, Task Scheduler gọi `module-3/final/data_pipeline/run_daily_update.bat`: cập
+nhật dữ liệu rồi chạy `python -m final.experiment.forecast` (file .bat tự dùng `.venv` của module-3 nếu có). Kết
+quả ghi vào `module-3/final/data/processed/` (không vào git):
 
-| XAI mô hình biến động theo concept | Volatility Persistence dẫn đầu cả 8 chế độ; giải thích đổi do dữ liệu (tương quan 0,975) | Lưu ý: gộp SHAP **có dấu** trong concept, không `Σ\|SHAP\|` |
+| File | Nội dung |
+|---|---|
+| `forecast_latest.json` | Dự báo phiên kế tiếp của SGD + P3 (kèm P1, P2), trạng thái drift, MAE / DA 60 phiên gần nhất; ghi đè mỗi lần chạy |
+| `forecast_log.csv` | Mỗi phiên một dòng; cột `actual` tự điền khi đã có nhãn thật |
 
-**Cơ chế quên (vòng 9b):** quên do **vứt dữ liệu cũ bằng cửa sổ cứng**, không do
-fit theo lô — B2 mở rộng gần như không quên (Forgetting 0,0045), online bước hằng
-số quên vừa phải (0,0686) vì trí nhớ suy giảm theo hàm mũ.
+Máy chưa có dữ liệu sống: `python -m final.experiment.forecast --snapshot` ghi `forecast_snapshot.json` từ
+snapshot.
 
-**H2 phát biểu lại:** online đạt độ chính xác ngang retrain theo lô trên toàn bộ
-lịch sử với 1/63 chi phí và không lưu dữ liệu; thắng áp đảo retrain cửa sổ trượt.
-Chi tiết từng vòng: `module-3/experiments/EXPERIMENTS.md`.
+Các trường chính của `forecast_latest.json`:
+- `as_of`: phiên cuối có dữ liệu; dự báo là cho phiên ngay sau.
+- `champion_model` (`"sgd_p3"`) và `drift_detected` (bool): đúng hai trường Agent của M1 đang đọc
+  (`module-1/agent/graph.py`).
+- `forecast`: `log_return`, `direction`, `gold_price`, `implied_price` của P3; `forecasts`: P1, P2, P3.
+- `drift`: `last_event` (ngày, loại `relation` / `mean` / `volatility`, cách bao nhiêu phiên), `adapting`
+  (= `drift_detected`: P3 còn trong 50 lần học tăng cường sau drift), `feature_warning` (kiểm định KS).
+- `signals`: D1–D4 theo cách gọi của M1. D1 = KS trên feature (chỉ cảnh báo), D2 = ADWIN + Page-Hinkley trên
+  |sai số|; D3, D4 = `"n/a"` (M3 không làm).
+- `recent_performance`: MAE và DA của P1, P2, P3 và trung bình lịch sử trên 60 phiên gần nhất.
 
-B1 (dự báo lợi suất 0) **quá yếu** cho tài sản có xu hướng: vàng tăng
-$1.200 → $4.190 trong 2017–2026. Benchmark đúng theo literature (Welch &
-Goyal 2008, Campbell & Thompson 2008) là trung bình lịch sử B0.
+Ba endpoint M1 đang gọi (đang trả mock vì chưa có `M3_CONTINUAL_URL`):
 
-Tín hiệu thăm dò (CHƯA là phát hiện): trên loss bình phương, kim loại quý
-có R²oos vs B0 +0,3–0,6% ở h=5, tập trung ở giai đoạn biến động cao, bền khi
-cắt ngày cực đoan — nhưng **trượt 2 lần xác nhận đăng ký trước** (vòng 4, 5) và
-power tính trước chỉ ~26–51%. Nằm ở trần phát hiện của lượng dữ liệu hiện có.
+| Endpoint | Đề xuất cho M1 |
+|---|---|
+| `GET /api/v1/continual/drift-status` | Trả nội dung `forecast_latest.json` |
+| `POST /api/v1/continual/labels` | Bỏ: M3 tự có nhãn từ dữ liệu ngày, không dùng dự báo của M2 |
+| `POST /api/v1/continual/retrain` | Bỏ, hoặc trả "không áp dụng": P3 tự học sau mỗi phiên, không có champion/candidate hay MLflow |
 
-**Còn lại:**
-- [ ] Kho model theo chế độ cho concept tái diễn (kích hoạt lại model chế độ cũ)
-- [ ] 5 seed cho POOL và M3
-- [ ] Interface với M2: nhận SHAP/metrics, trả signal promote + REST `drift-status`
+M2 không cần gì từ M3. Các phần trong spec cũ M3 không làm: D3 (CUSUM tương quan), D4 (Jensen–Shannon trên SHAP),
+MLflow registry, retrain theo champion/candidate. Nếu cần giải thích dự báo của SGD + P3: model tuyến tính, dự báo
+= σ20 × (Σ trọng số × feature đã chuẩn hoá + hệ số chặn); trọng số theo từng phiên của thiết kế B ở
+`module-3/final/results/B/sgd/seed1/weights_p3.csv`, gộp theo concept bằng `module-3/final/config/concepts.yaml`.
 
 ---
 
@@ -330,7 +326,10 @@ M2 (Models + XAI) ────────────────────�
   │  - Explanation Object (JSON)                     │
   │                                                  │
   ▼                                                  │
-M3 (nếu có) ────────────────────────────────────────┘
+M3 (Online + Continual, độc lập) ───────────────────┘
+  │ Input: dữ liệu riêng theo ngày (module-3/final/data_pipeline)
+  │ Output: module-3/final/data/processed/forecast_latest.json
+  │         (dự báo SGD + P3, trạng thái drift) → M1 đọc / trả ở drift-status
 ```
 
 ---
@@ -386,6 +385,16 @@ M3 (nếu có) ─────────────────────�
 | 2026-10-26 | M3 | Vòng 34: `module-3/experiments/module2_vs_current.py` — dựng lại bộ đặc trưng module-1 và chạy 6 mô hình module-2 với đúng tham số; cả 6 kém trung bình lịch sử và kém M2 của module-3 (2,3–21,7% MAE). Chẩn đoán: feature dạng mức, quá phức tạp, học nhiễu |
 | 2026-10-26 | M3 | Vòng 35: `module-3/experiments/module2_folds.py` — mọi cấu hình module-3 chạy trên 22 feature module-1 (bộ tạo feature đọc cột có sẵn) và 6 mô hình module-2, đánh giá theo từng mốc chia của TimeSeriesSplit |
 | 2026-11-03 | M3 | Thêm `module-3/feature.md`: chốt 8 feature của mô hình log return (công thức, nguồn, độ trễ, luồng sinh, thống kê, VIF, ablation, giới hạn) |
+| 2026-11-09 | M3 | Thêm `module-3/final/`: pipeline dữ liệu 14 chuỗi miễn phí (Yahoo, Treasury, NY Fed EFFR, GPR, GLD holdings, CFTC), cập nhật hằng ngày; 21 feature log return, mapping trong `module-3/final/config/concepts.yaml` (10 concept); chốt dữ liệu đến phiên 06/11/2026 (`snapshot_2026-11-06`, SHA-256) và chốt 21 feature (L10). Ghi chép: `module-3/final/data/feature_shortlist.md` |
+| 2026-11-09 | M3 | Gom toàn bộ code cũ của module-3 (vòng 1–38) vào `module-3/experiments/` để tham khảo; đường dẫn cũ `module-3/<x>` nay là `module-3/experiments/<x>` (các dòng changelog trước giữ nguyên đường dẫn lúc đó) |
+| 2026-11-10 | M3 | Thêm `module-3/final/experiment_protocol.md`: đăng ký trước thử nghiệm 3 pipeline (offline / online / online + continual) × 4 model CapyMOA–sklearn (SGDRegressor-Huber, PassiveAggressive, ARF-Reg, SGBR), mỗi model một thuật toán từ pretrain đến online; test 2009–2026 (A) và 2024–2026 (B); MAE chính, DA/MSE/RMSE phụ |
+| 2026-11-11 | M3 | Thêm `module-3/final/experiment/`: code thử nghiệm 3 pipeline × 4 model (data, models, continual, runner, metrics; calibrate_detectors, tune, run, evaluate), `config/experiment.yaml`, 26 test kiểm tra trước khi chạy (`final/tests/test_experiment.py`); ngưỡng drift chọn trên giả lập, siêu tham số tune trên 2003–2008 |
+| 2026-11-12 | M3 | Thêm `module-3/final/experiment/variants.py` (+ `RegimeDrift` trong `continual.py`, cờ `regime_drift` của `runner.run`, 4 test): đối chiếu bổ sung sau kết quả — các biến thể của P3 trên thiết kế A, 4 model × 5 seed: P3-D8 (biết trước 8 chế độ D8, thay cho bộ phát hiện drift) và P3 không replay (k = 0); P1/P2 kiểm tra trùng hệt lượt chính; kết quả ở `module-3/final/results/variants/A/`, nhật ký mục 9–10 |
+| 2026-11-12 | M3 | Thêm `module-3/final/experiment/tables.py` → `module-3/final/results/metrics_all_pipelines.md` (+ CSV): 4 thước đo × 4 model × 5 pipeline (P1, P2, P3, P3 không replay, P3-D8) × 5 thiết kế (A, B, S2012, S2016, S2020), kèm dự báo 0 và trung bình lịch sử; chạy thêm hai biến thể P3 trên B và các mốc chia (32 lượt); nhật ký mục 11 |
+| 2026-11-12 | M3 | `module-3/final/results/metrics_all_pipelines.md`: thêm kết luận và bảng xếp hạng gộp 20 tổ hợp model × pipeline (+ `metrics_all_pipelines_ranking.csv`); chốt mô hình tốt nhất M-SGD, tổ hợp tốt nhất M-SGD + P2, demo dùng M-SGD + P3 (đề tài online + continual); nhật ký mục 12 |
+| 2026-11-12 | M3 | Thêm `module-3/final/THEORY.md`: lý thuyết nền tảng của module-3 — bài toán, dữ liệu, 4 model (SGD-Huber, PA, ARF, SGBR), học online và trí nhớ mờ dần, concept drift, bộ phát hiện và giới hạn phát hiện drift, continual learning (replay, đo quên), thước đo, kiểm định (DM–Newey–West, Holm, McNemar, Pesaran–Timmermann, Clark–West, SPA), thiết kế thí nghiệm, thuật ngữ, tài liệu tham khảo |
+| 2026-11-12 | M3 | Thêm `module-3/final/experiment/forecast.py` (+ `Dataset.load_live`, 5 test `final/tests/test_forecast.py`): dự báo hằng ngày SGD + P3 trên dữ liệu sống → `final/data/processed/forecast_latest.json` + `forecast_log.csv` cho M1, dựng lại đúng lượt chạy thiết kế B; `run_daily_update.bat` chạy thêm bước này (bằng `.venv`). Viết lại mục M3 ở trên: bỏ phần thí nghiệm cũ, thêm kết quả chính và bàn giao cho M1, M2 (tích hợp do M1, M2 làm) |
+| 2026-11-12 | M3 | Thêm `module-3/final/experiment/figures.py` (+ 7 test `final/tests/test_figures.py`): 5 hình PNG cho chương kết quả trong `module-3/final/results/figures/`, vẽ chỉ từ file kết quả đã có — chênh sai số tuyệt đối cộng dồn P2 − P1, P3 − P2 (A, SGD); mốc drift P3 trên giá vàng và độ biến động 20 phiên; trọng số SGD theo 10 concept của `concepts.yaml`; MAE so với trung bình lịch sử (4 model × 5 pipeline × 5 thiết kế); ma trận quên 8 × 8; phần ngoài protocol ghi "bổ sung sau kết quả, chỉ để đối chiếu" |
 | 2026-11-27 | M1 | M1 bỏ `news_evidence` và `get_top_news()` (không kéo tin tức nữa); feature `russia_us_conflict_intensity`, `news_sentiment_mean`, `news_volume` không còn tồn tại. M2 cần gỡ `news_volume`/`conflict_intensity` khỏi `config/concepts.yaml` và lấy `evidence` của Context Object từ giá trị feature. Chi tiết: `module-1/docs/CHANGELOG_M1.md` |
-| 2026-11-27 | M1 | M1 thay 39 feature bằng bộ 21 feature của M3 (`module-1/config/concepts.yaml`); nhãn `target_return` đổi sang log return phiên kế tiếp; cột Feature Store: `date`, `timestamp`, `gold_price`, 21 feature, `target_return`; bỏ cột `*_level`. M2 cần sửa `config/concepts.yaml`, không gọi `create_target_variable` trên dữ liệu này (đang dịch 24 dòng) và train lại. M1 xuất thêm file cho M3 ở `module-1/data/processed/m3/` |
+| 2026-11-27 | M2→M3 | Bỏ model riêng của M2; phần XAI + concept mapping chuyển vào `module-3/final/xai/` (concepts, attribution SHAP tuyến tính, context engine, evidence, Explanation Object v1.0, LLM Claude + kiểm tra số liệu) và áp lên SGD + P3. API cho web: `module-3/final/experiment/api.py` (`/api/v1/xai/explain`, `/api/v1/continual/drift-status`, `/retrain`); M1 trỏ `M2_XAI_URL` và `M3_CONTINUAL_URL` về service này. Chi tiết: `module-3/final/XAI_INTEGRATION.md` |
 | | | *(Thêm dòng mới khi có thay đổi)* |
