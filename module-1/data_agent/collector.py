@@ -1,9 +1,13 @@
-"""Collectors cho 4 nhóm nguồn: yfinance, FRED, GPR Index, GDELT."""
+"""Collectors: yfinance, FRED (dự phòng U.S. Treasury), ALFRED, GPR, NY Fed EFFR, SPDR GLD, CFTC, lịch sự kiện."""
 from __future__ import annotations
 
+import io
 import logging
+import socket
 import time
-from datetime import date, datetime, timedelta, timezone
+import zipfile
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 from typing import Callable
 
@@ -43,6 +47,8 @@ def fetch_market_quotes(start: str = config.DATA_START_DATE, end: str | None = N
     tickers = list(config.MARKET_TICKERS)
     raw = yf.download(tickers, start=start, end=end, interval="1d",
                       group_by="ticker", auto_adjust=False, progress=False, threads=False)
+    # Bỏ nến của ngày hiện tại ở New York: đó là giá đang giao dịch, chưa phải giá chốt
+    today = pd.Timestamp.now(tz=config.SESSION_TZ).strftime("%Y-%m-%d")
     frames = []
     for tk, asset in config.MARKET_TICKERS.items():
         if tk not in raw.columns.get_level_values(0):
@@ -53,29 +59,154 @@ def fetch_market_quotes(start: str = config.DATA_START_DATE, end: str | None = N
                                   "Low": "low", "Close": "close", "Volume": "volume"})
         sub["date"] = pd.to_datetime(sub["date"]).dt.strftime("%Y-%m-%d")
         sub["asset"] = asset
+        sub = sub[sub["date"] < today]
         frames.append(sub[["date", "asset", "open", "high", "low", "close", "volume"]])
     df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
     logger.info("yfinance: %d dòng (%d mã)", len(df), len(frames))
     return df
 
 
-# ===================== 2. Vĩ mô (FRED) =====================
-@retry()
-def fetch_fred_series(start: str = config.DATA_START_DATE) -> pd.DataFrame:
-    if not config.FRED_API_KEY or config.FRED_API_KEY.startswith("your_"):
-        logger.warning("Chưa có FRED_API_KEY trong .env – bỏ qua FRED")
-        return pd.DataFrame(columns=["date", "series", "value"])
-    from fredapi import Fred
+# ===================== 2. Vĩ mô (FRED, dự phòng U.S. Treasury) =====================
+def _http_get(url: str, user_agent: str = "Mozilla/5.0", timeout: int = 60) -> bytes:
+    resp = requests.get(url, timeout=timeout, headers={"User-Agent": user_agent})
+    resp.raise_for_status()
+    return resp.content
 
-    fred = Fred(api_key=config.FRED_API_KEY)
+
+def _long(dates, values, series: str) -> pd.DataFrame:
+    """Chuẩn hoá một chuỗi về dạng bảng raw_macro (date, series, value), bỏ ô trống."""
+    df = pd.DataFrame({"date": pd.to_datetime(list(dates)), "series": series,
+                       "value": pd.to_numeric(pd.Series(list(values)), errors="coerce").to_numpy()})
+    df = df.dropna(subset=["date", "value"]).drop_duplicates(subset=["date"], keep="last").sort_values("date")
+    df["date"] = df["date"].dt.strftime("%Y-%m-%d")
+    return df.reset_index(drop=True)
+
+
+def _buffered(start: str) -> pd.Timestamp:
+    return pd.Timestamp(start) - timedelta(days=config.BUFFER_DAYS)
+
+
+@retry()
+def _treasury_curve(curve: str, start: str) -> pd.DataFrame:
+    """Đường cong lợi suất ngày của Bộ Tài chính Mỹ (nơi gốc mà FRED chép lại), ghép theo năm."""
     frames = []
+    for year in range(pd.Timestamp(start).year, datetime.now(timezone.utc).year + 1):
+        raw = _http_get(config.TREASURY_URL.format(year=year, kind=config.TREASURY_KIND[curve]))
+        if not raw.strip():
+            continue
+        frame = pd.read_csv(io.BytesIO(raw))
+        frame.index = pd.to_datetime(frame.pop("Date"), format="%m/%d/%Y")
+        frames.append(frame)
+    out = pd.concat(frames).sort_index()
+    return out[~out.index.duplicated(keep="last")]
+
+
+def fetch_treasury(series_id: str, name: str, start: str) -> pd.DataFrame:
+    """Thay DGS2 / DFII10 / T10YIE (= danh nghĩa 10Y − thực 10Y, đúng cách FRED tính)."""
+    curve, column = config.TREASURY_FALLBACK[series_id]
+    if curve == "breakeven":
+        values = (_treasury_curve("nominal", start)["10 Yr"] - _treasury_curve("real", start)["10 YR"]).round(2)
+    else:
+        values = _treasury_curve(curve, start)[column]
+    values = values[values.index >= pd.Timestamp(start)]
+    return _long(values.index, values.to_numpy(), name)
+
+
+FRED_TIMEOUT = 30          # fredapi không đặt timeout: không có dòng này, mạng chặn FRED sẽ treo vô hạn
+FRED_GIVE_UP_AFTER = 2     # số chuỗi lỗi liên tiếp thì thôi gọi FRED trong lượt này
+
+
+@contextmanager
+def _socket_timeout(seconds: float):
+    previous = socket.getdefaulttimeout()
+    socket.setdefaulttimeout(seconds)
+    try:
+        yield
+    finally:
+        socket.setdefaulttimeout(previous)
+
+
+@retry(max_attempts=2)
+def _fred_one(fred, series_id: str, name: str, start: str) -> pd.DataFrame:
+    with _socket_timeout(FRED_TIMEOUT):
+        s = fred.get_series(series_id, observation_start=start).dropna()
+    return _long(s.index, s.to_numpy(), name)
+
+
+def fetch_fred_series(start: str = config.DATA_START_DATE, failed: list[str] | None = None) -> pd.DataFrame:
+    """Từng chuỗi độc lập; chuỗi cần cho feature được lấy từ Treasury nếu FRED lỗi hoặc thiếu key.
+
+    Chuỗi không lấy được ghi vào `failed` (không chặn các chuỗi khác).
+    """
+    fred = None
+    if config.FRED_API_KEY and not config.FRED_API_KEY.startswith("your_"):
+        from fredapi import Fred
+
+        fred = Fred(api_key=config.FRED_API_KEY)
+    else:
+        logger.warning("Chưa có FRED_API_KEY trong .env – chỉ lấy được các chuỗi có dự phòng Treasury")
+    frames, in_a_row = [], 0
     for sid, (name, _lag) in config.FRED_SERIES.items():
-        s = fred.get_series(sid, observation_start=start).dropna()
-        frames.append(pd.DataFrame({"date": s.index.strftime("%Y-%m-%d"), "series": name, "value": s.values}))
-        time.sleep(0.5)
+        error: object = "thiếu FRED_API_KEY" if fred is None else "FRED không phản hồi"
+        if fred is not None and in_a_row < FRED_GIVE_UP_AFTER:
+            try:
+                frames.append(_fred_one(fred, sid, name, start))
+                in_a_row = 0
+                time.sleep(0.5)
+                continue
+            except Exception as e:  # noqa: BLE001
+                error, in_a_row = e, in_a_row + 1
+        if sid in config.TREASURY_FALLBACK:
+            logger.warning("FRED %s lỗi (%s) – dùng U.S. Treasury", sid, error)
+            try:
+                frames.append(fetch_treasury(sid, name, start))
+                continue
+            except Exception as e:  # noqa: BLE001
+                error = e
+        logger.error("Không lấy được %s: %s", sid, error)
+        if failed is not None:
+            failed.append(sid)
+    if not frames:
+        return pd.DataFrame(columns=["date", "series", "value"])
     df = pd.concat(frames, ignore_index=True)
-    logger.info("FRED: %d quan sát", len(df))
+    logger.info("FRED/Treasury: %d quan sát", len(df))
     return df
+
+
+# ===================== 2b. EFFR (NY Fed), tấn vàng GLD (SPDR), vị thế đầu cơ (CFTC) =====================
+@retry()
+def fetch_nyfed_effr(start: str = config.DATA_START_DATE) -> pd.DataFrame:
+    """Lãi suất Fed hiệu dụng theo ngày, lấy từ nơi công bố."""
+    url = config.NYFED_EFFR_URL.format(start=_buffered(start).date().isoformat(),
+                                       end=datetime.now(timezone.utc).date().isoformat())
+    table = pd.read_csv(io.BytesIO(_http_get(url)))
+    table = table[table["Rate Type"].astype(str).str.strip() == "EFFR"]
+    return _long(pd.to_datetime(table["Effective Date"], format="%m/%d/%Y"), table["Rate (%)"], "effr")
+
+
+@retry()
+def fetch_gld_tonnes() -> pd.DataFrame:
+    """Số tấn vàng quỹ GLD nắm giữ (toàn bộ lịch sử từ 18/11/2004). Bỏ dòng HOLIDAY và giá trị <= 0."""
+    sheet = pd.read_excel(io.BytesIO(_http_get(config.GLD_ARCHIVE_URL)), sheet_name="US GLD Historical Archive")
+    df = _long(pd.to_datetime(sheet["Date"], format="%d-%b-%Y", errors="coerce"), sheet["Tonnes of Gold"],
+               "gld_tonnes")
+    return df[df["value"] > 0]
+
+
+@retry()
+def fetch_cftc_net(start: str = config.DATA_START_DATE) -> pd.DataFrame:
+    """(đầu cơ long − short) / open interest của vàng COMEX; theo tuần, ngày = thứ Ba chốt vị thế."""
+    frames = []
+    for year in range(_buffered(start).year, datetime.now(timezone.utc).year + 1):
+        raw = _http_get(config.CFTC_URL.format(year=year), user_agent=config.CFTC_USER_AGENT)
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            table = pd.read_csv(archive.open(archive.namelist()[0]), low_memory=False,
+                                dtype={"CFTC Contract Market Code": str})  # giữ số 0 đầu của mã
+        frames.append(table[table["CFTC Contract Market Code"].astype(str).str.strip() == config.CFTC_GOLD_CODE])
+    cot = pd.concat(frames)
+    net = (cot["Noncommercial Positions-Long (All)"] - cot["Noncommercial Positions-Short (All)"]) \
+        / cot["Open Interest (All)"]
+    return _long(pd.to_datetime(cot["As of Date in Form YYYY-MM-DD"]), net, "cftc_net")
 
 
 # ===================== 3. GPR Index =====================
@@ -110,7 +241,8 @@ def fetch_cpi_vintage(series_id: str = "CPIAUCSL", name: str = "cpi") -> pd.Data
         return pd.DataFrame(columns=["series", "date", "realtime_start", "value"])
     from fredapi import Fred
 
-    allr = Fred(api_key=config.FRED_API_KEY).get_series_all_releases(series_id)
+    with _socket_timeout(FRED_TIMEOUT):
+        allr = Fred(api_key=config.FRED_API_KEY).get_series_all_releases(series_id)
     first = allr.dropna(subset=["value"]).sort_values("realtime_start").groupby("date", as_index=False).first()
     out = pd.DataFrame({
         "series": name,
@@ -199,103 +331,44 @@ def fetch_event_calendar(start_year: int = config.CALENDAR_START_YEAR) -> pd.Dat
     return df
 
 
-# ===================== 4. Tin tức (GDELT) =====================
-NEWS_TOPICS: dict[str, list[str]] = {
-    "gold_market": ["gold futures", "bullion", "gold market"],
-    "monetary_policy": ["federal reserve", "interest rates", "treasury yields"],
-    "geopolitics": ["sanctions", "missile", "military escalation", "invasion"],
-}
-
-
-def assign_session_date(seendate: pd.Series) -> pd.Series:
-    """Gán bài báo vào phiên giao dịch NY mà nó có thể ảnh hưởng (point-in-time).
-
-    Bài đăng trước giờ chốt phiên (17:00 NY) thuộc phiên cùng ngày; sau giờ chốt thuộc phiên kế tiếp.
-    Cuối tuần được đẩy sang ngày làm việc kế tiếp. `seendate` dạng GDELT `YYYYMMDDTHHMMSSZ` (UTC).
-    """
-    ts = pd.to_datetime(seendate, format="%Y%m%dT%H%M%SZ", utc=True, errors="coerce")
-    local = ts.dt.tz_convert(config.SESSION_TZ)
-    day = local.dt.tz_localize(None).dt.normalize()
-    day = day + pd.to_timedelta((local.dt.hour >= config.SESSION_CLOSE_HOUR).astype(int), unit="D")
-    weekend_shift = day.dt.dayofweek.map({5: 2, 6: 1}).fillna(0)
-    day = day + pd.to_timedelta(weekend_shift, unit="D")
-    return day.dt.strftime("%Y-%m-%d")
-
-
-def fetch_gdelt_news(day: date, max_records: int = 75) -> pd.DataFrame:
-    """Lấy tin tiếng Anh trong cửa sổ phiên [t-1 17:00 NY, t 17:00 NY] ~ xấp xỉ theo ngày UTC."""
-    from gdeltdoc import Filters, GdeltDoc
-
-    gd = GdeltDoc()
-    start = (day - timedelta(days=1)).strftime("%Y-%m-%d")
-    end = day.strftime("%Y-%m-%d")
-    frames = []
-    for topic, kw in NEWS_TOPICS.items():
-        try:
-            f = Filters(keyword=kw, start_date=start, end_date=end,
-                        num_records=max_records, language="English")
-            arts = gd.article_search(f)
-            if arts is None or arts.empty:
-                continue
-            arts = arts.assign(topic=topic)
-            frames.append(arts)
-        except Exception as e:  # noqa: BLE001
-            logger.warning("GDELT lỗi topic=%s: %r", topic, e)
-        time.sleep(10)  # GDELT rate-limit ~1 req/5s, để dư an toàn
-    if not frames:
-        return pd.DataFrame(columns=["date", "headline", "topic", "source", "url"])
-    df = pd.concat(frames, ignore_index=True)
-    df = df.rename(columns={"title": "headline", "domain": "source"})
-    if "seendate" in df.columns:
-        df["date"] = assign_session_date(df["seendate"])
-        df = df[df["date"].notna() & (df["date"] <= end)]  # không nhận tin thuộc phiên tương lai
-    else:
-        df["date"] = end
-    df = df.drop_duplicates(subset=["url"]).drop_duplicates(subset=["headline"])
-    return df[["date", "headline", "topic", "source", "url"]]
-
-
 # ===================== Orchestration =====================
-def collect_all(start: str = config.DATA_START_DATE, with_news_days: int = 0) -> dict[str, int]:
+def collect_all(start: str = config.DATA_START_DATE) -> dict[str, int]:
     """Chạy toàn bộ collectors và ghi vào SQLite. Lỗi một nguồn không chặn các nguồn còn lại.
 
     Trả về số dòng mỗi bảng; nguồn lỗi có số dòng 0 và được liệt kê trong `stats["_errors"]` (list[str])
     khi gọi qua `collect_all_with_errors`.
     """
-    stats, _ = collect_all_with_errors(start, with_news_days)
+    stats, _ = collect_all_with_errors(start)
     return stats
 
 
-def collect_all_with_errors(start: str = config.DATA_START_DATE,
-                            with_news_days: int = 0) -> tuple[dict[str, int], dict[str, str]]:
+def collect_all_with_errors(start: str = config.DATA_START_DATE) -> tuple[dict[str, int], dict[str, str]]:
     stats: dict[str, int] = {}
     errors: dict[str, str] = {}
 
-    def run(table: str, fn: Callable[[], int]) -> None:
+    def run(source: str, fn: Callable[[], int], table: str | None = None) -> None:
+        table = table or source
         try:
-            stats[table] = fn()
-            log_ingest(table, table, stats[table], True)
+            stats[source] = fn()
+            log_ingest(source, table, stats[source], True)
         except Exception as e:  # noqa: BLE001
-            logger.error("Nguồn %s thất bại: %s", table, e)
-            stats[table] = 0
-            errors[table] = repr(e)
-            log_ingest(table, table, 0, False, repr(e))
+            logger.error("Nguồn %s thất bại: %s", source, e)
+            stats[source] = 0
+            errors[source] = repr(e)
+            log_ingest(source, table, 0, False, repr(e))
 
+    fred_failed: list[str] = []
     run("raw_market_quotes", lambda: upsert_df(fetch_market_quotes(start), "raw_market_quotes"))
-    run("raw_macro", lambda: upsert_df(fetch_fred_series(start), "raw_macro"))
+    run("raw_macro", lambda: upsert_df(fetch_fred_series(start, fred_failed), "raw_macro"))
+    if fred_failed:
+        errors["raw_macro"] = f"không lấy được: {', '.join(fred_failed)}"
+        log_ingest("raw_macro", "raw_macro", 0, False, errors["raw_macro"])
+    run("effr", lambda: upsert_df(fetch_nyfed_effr(start), "raw_macro"), "raw_macro")
+    run("gld_tonnes", lambda: upsert_df(fetch_gld_tonnes(), "raw_macro"), "raw_macro")
+    run("cftc_net", lambda: upsert_df(fetch_cftc_net(start), "raw_macro"), "raw_macro")
     run("raw_gpr", lambda: upsert_df(fetch_gpr_daily(), "raw_gpr"))
     run("raw_macro_vintage", lambda: upsert_df(fetch_cpi_vintage(), "raw_macro_vintage"))
     run("event_calendar", lambda: upsert_df(fetch_event_calendar(), "event_calendar"))
-    if with_news_days > 0:
-        from features.evidence_store import save_news_evidence
-
-        def news() -> int:
-            total = 0
-            today = datetime.now(timezone.utc).date()
-            for i in range(with_news_days):
-                total += save_news_evidence(fetch_gdelt_news(today - timedelta(days=i)))
-            return total
-        run("news_evidence", news)
     if errors:
         logger.warning("Các nguồn lỗi: %s", errors)
     return stats, errors

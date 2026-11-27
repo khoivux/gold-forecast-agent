@@ -1,4 +1,4 @@
-"""6 tools của Agent. Khi chưa cấu hình URL của M2/M3 => trả về mock theo đúng contract."""
+"""5 tools của Agent. Khi chưa cấu hình URL của M2/M3 => trả về mock theo đúng contract."""
 from __future__ import annotations
 
 from typing import Any
@@ -7,7 +7,6 @@ import httpx
 import pandas as pd
 
 from data_agent import config
-from features.evidence_store import get_top_news as _get_top_news
 
 
 def _load_features() -> pd.DataFrame:
@@ -21,7 +20,7 @@ def _latest_features_row() -> dict[str, Any]:
     df = _load_features()
     if df.empty:
         return {}
-    row = df.iloc[-1].drop(labels=["date", "timestamp_utc", "target_return_next_24h"], errors="ignore")
+    row = df.iloc[-1].drop(labels=["date", "timestamp", "gold_price", "target_return"], errors="ignore")
     return {k: (None if pd.isna(v) else float(v)) for k, v in row.items()}
 
 
@@ -30,17 +29,9 @@ def get_latest_market_data() -> dict[str, Any]:
     if df.empty:
         return {"error": "Feature Store chưa có dữ liệu"}
     last = df.iloc[-1]
-    keys = ["gold_close", "gold_return_24h", "dxy_return_24h", "vix_change_24h",
-            "us10y_yield_change_24h", "geopolitical_risk_score", "gold_rsi_14"]
+    keys = ["gold_price", "ret_1", "mom_5", "dxy_ret_5", "real_yield_diff_5", "sp500_ret_5", "gpr_ratio_30"]
     return {"date": str(pd.Timestamp(last["date"]).date()),
             **{k: (None if pd.isna(last.get(k)) else round(float(last[k]), 5)) for k in keys if k in last}}
-
-
-def get_top_news(date: str | None = None, topic: str = "all", limit: int = 3) -> list[dict[str, Any]]:
-    if date is None:
-        snap = get_latest_market_data()
-        date = snap.get("date")
-    return _get_top_news(date, topic, limit) if date else []
 
 
 def get_xai_explanation(features_row: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -53,10 +44,10 @@ def get_xai_explanation(features_row: dict[str, Any] | None = None) -> dict[str,
         "prediction": {"horizon": "24h", "expected_return": 0.0045, "direction": "bullish",
                        "confidence_interval_95": [-0.002, 0.011], "model_version": "mock"},
         "contexts": [
-            {"name": "USD Weakness", "score": 0.0021, "strength": "moderate",
-             "evidence": ["DXY giảm trong phiên gần nhất"]},
-            {"name": "Safe-Haven Demand", "score": 0.0015, "strength": "moderate",
-             "evidence": ["Chỉ số GPR ở mức cao"]},
+            {"name": "USD Strength", "score": 0.0021, "strength": "moderate",
+             "evidence": ["DXY giảm trong tuần"]},
+            {"name": "Geopolitical Risk", "score": 0.0015, "strength": "moderate",
+             "evidence": ["Rủi ro địa chính trị cao hơn mức nền"]},
         ],
         "uncertainty": 0.4,
         "disclaimer": "Giải thích thể hiện cách mô hình sử dụng tín hiệu thị trường, không phải lời khuyên đầu tư.",
@@ -82,26 +73,3 @@ def trigger_retrain_task() -> dict[str, Any]:
         r.raise_for_status()
         return r.json()
     return {"is_mock": True, "status": "accepted (mock)"}
-
-
-def query_knowledge_graph(date: str | None = None, concept: str | None = None) -> dict[str, Any]:
-    """Truy vấn đồ thị tri thức để tìm liên kết nhân quả (Date -> Event -> Entity -> Concept)."""
-    if date is None:
-        snap = get_latest_market_data()
-        date = snap.get("date")
-    if not date:
-        return {"error": "Chưa có thông tin ngày giao dịch"}
-    from knowledge_graph.query import KGQueryEngine
-    return KGQueryEngine().explain_concept_for_date(date, concept or "geopolitics")
-
-
-def get_kg_visualization(date: str | None = None) -> dict[str, Any]:
-    """Xuất cấu trúc đồ thị dạng Nodes/Links để hiển thị trực quan."""
-    if date is None:
-        snap = get_latest_market_data()
-        date = snap.get("date")
-    if not date:
-        return {"nodes": [], "links": []}
-    from knowledge_graph.query import KGQueryEngine
-    return KGQueryEngine().get_visualization_data(date)
-

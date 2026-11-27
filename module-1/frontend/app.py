@@ -32,24 +32,21 @@ df = pd.read_parquet(config.FEATURE_STORE_PATH)
 snap = tools.get_latest_market_data()
 
 c = st.columns(4)
-c[0].metric("Vàng (USD/oz)", f"{snap.get('gold_close', 0):,.1f}", f"{(snap.get('gold_return_24h') or 0):+.2%}")
-c[1].metric("DXY 24h", f"{(snap.get('dxy_return_24h') or 0):+.2%}")
-c[2].metric("VIX 24h", f"{(snap.get('vix_change_24h') or 0):+.2%}")
-c[3].metric("GPR (0–1)", f"{(snap.get('geopolitical_risk_score') or 0):.2f}")
+c[0].metric("Vàng (USD/oz)", f"{snap.get('gold_price', 0):,.1f}", f"{(snap.get('ret_1') or 0):+.2%}")
+c[1].metric("DXY 1 tuần", f"{(snap.get('dxy_ret_5') or 0):+.2%}")
+c[2].metric("Lãi suất thực 1 tuần", f"{(snap.get('real_yield_diff_5') or 0):+.2f} điểm %")
+c[3].metric("GPR / mức nền", f"{(snap.get('gpr_ratio_30') or 0):.2f}×")
 
 left, right = st.columns([3, 2])
 with left:
     tail = df.tail(250)
-    fig = go.Figure(go.Scatter(x=tail["date"], y=tail["gold_close"], line=dict(color="#f5c542", width=2), name="Gold"))
+    fig = go.Figure(go.Scatter(x=tail["date"], y=tail["gold_price"], line=dict(color="#f5c542", width=2), name="Gold"))
     fig.update_layout(template="plotly_dark", height=380, margin=dict(l=10, r=10, t=30, b=10), title="Giá vàng 250 phiên")
     st.plotly_chart(fig, use_container_width=True)
     exp = tools.get_xai_explanation()
     st.subheader("🧭 Market Concepts")
     for ctx in exp["contexts"]:
         st.progress(min(abs(ctx["score"]) * 200, 1.0), text=f"{ctx['name']} – {ctx['strength']}")
-    st.subheader("📰 Evidence")
-    for n in tools.get_top_news(limit=5):
-        st.markdown(f"- [{n['headline']}]({n['url']}) · _{n['source']}_")
 
 with right:
     st.subheader("💬 Hỏi AI Agent")

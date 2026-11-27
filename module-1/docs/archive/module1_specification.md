@@ -1,4 +1,7 @@
 # ĐẶC TẢ KỸ THUẬT VÀ HƯỚNG DẪN TRIỂN KHAI MODULE 1
+
+> ⚠️ **Cập nhật 2026-11-27:** M1 đã **bỏ `news_evidence`** (GDELT DOC + FinBERT/lexicon), `get_top_news()`, intent tin tức của Agent và nút Event/Entity từ bài báo trong Knowledge Graph. Các mục bên dưới nói về bài báo, `russia_us_conflict_intensity`, `news_sentiment_mean`, `news_volume` là **lịch sử thiết kế, không còn hiệu lực**. Toàn bộ **Knowledge Graph** (`knowledge_graph/`, `kg_nodes`/`kg_edges`, tool KG) và Evidence Store cũng đã bỏ. Xem `docs/CHANGELOG_M1.md` (2026-11-27).
+
 ## Hạ tầng Dữ liệu, Data Collection Agent, Hệ thống AI Agent (LangGraph) & Giao diện Người dùng
 
 > **Dành riêng cho:** Member 1 — Kỹ sư Dữ liệu & Hệ thống Agent (Data & Agent Platform Engineer)  
@@ -311,7 +314,9 @@ def get_top_news(date: str, topic: str = "geopolitics", limit: int = 3) -> List[
         return [dict(row) for row in rows]
 ```
 
-### 3.5. Kiến trúc Đồ Thị Tri Thức Đa Tầng (Knowledge Graph Engine & Multi-hop Reasoning)
+### ~~3.5. Kiến trúc Đồ Thị Tri Thức Đa Tầng~~ — ĐÃ BỎ (2026-11-27)
+> Package `knowledge_graph/`, bảng `kg_nodes`/`kg_edges`, tool `query_knowledge_graph`/`get_kg_visualization` đã bị loại khỏi M1. Nội dung dưới đây chỉ là lịch sử thiết kế.
+
 
 Nhằm nâng cấp khả năng giải thích từ mức **"trích dẫn bài báo rời rạc"** lên **"suy luận đường đi nhân quả" (Causal Path Reasoning)** cho Agent và tầng Context XAI (Member 2), M1 triển khai module `knowledge_graph/` với mô hình Property Graph lưu trữ trực tiếp trên SQLite.
 

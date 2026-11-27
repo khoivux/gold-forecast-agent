@@ -6,16 +6,17 @@ from agent import graph, guardrails, llm
 
 STATE = {
     "user_query": "Tại sao dự đoán vàng tăng?",
-    "market_snapshot": {"date": "2026-10-23", "gold_close": 4012.5, "gold_return_24h": -0.01293},
+    "market_snapshot": {"date": "2026-10-23", "gold_price": 4012.5, "ret_1": -0.01293},
     "explanation_object": {"prediction": {"direction": "bullish", "expected_return": 0.0045, "horizon": "24h"},
-                           "contexts": [{"name": "USD Weakness", "strength": "moderate", "evidence": ["DXY giảm"]}]},
-    "evidence_news": [{"headline": "Fed signals patience on rate cuts as inflation cools", "risk_score": 0.2}],
+                           "contexts": [{"name": "USD Strength", "strength": "moderate",
+                                         "evidence": ["DXY giảm trong phiên gần nhất"]}]},
 }
 
 
 def test_multi_intent_detected():
-    out = graph.analyze_intent({"user_query": "Dự báo vàng và tin tức địa chính trị, model có drift không?"})
-    assert set(out["intents"]) == {"DRIFT", "EXPLAIN_PREDICTION", "NEWS"}
+    out = graph.analyze_intent({"user_query": "Dự báo vàng thế nào, model có drift không?"})
+    assert set(out["intents"]) == {"DRIFT", "EXPLAIN_PREDICTION"}
+    assert "NEWS" not in graph._NODES  # đã bỏ intent tin tức
     assert graph.analyze_intent({"user_query": "giá vàng hôm nay"})["intents"] == ["MARKET_DATA"]
 
 
@@ -23,16 +24,16 @@ def test_gather_isolates_tool_failures(monkeypatch):
     def boom(_state):
         raise RuntimeError("M3 down")
     monkeypatch.setitem(graph._NODES, "DRIFT", boom)
-    monkeypatch.setitem(graph._NODES, "NEWS", lambda s: {"evidence_news": [{"headline": "x"}]})
+    monkeypatch.setitem(graph._NODES, "EXPLAIN_PREDICTION", lambda s: {"explanation_object": {"x": 1}})
     monkeypatch.setattr(graph.tools, "get_latest_market_data", lambda: {"date": "2026-10-23"})
-    out = graph.gather({"intents": ["DRIFT", "NEWS"]})
-    assert out["evidence_news"] == [{"headline": "x"}]
+    out = graph.gather({"intents": ["DRIFT", "EXPLAIN_PREDICTION"]})
+    assert out["explanation_object"] == {"x": 1}
     assert any("DRIFT" in e for e in out["errors"])
 
 
 def test_guardrail_accepts_grounded_text():
     text = ('Vàng đóng cửa 4012.5 USD/oz (-1.29%). Mô hình dự báo +0.45% trong 24h. '
-            'Tin: "Fed signals patience on rate cuts as inflation cools".')
+            'Bối cảnh: "DXY giảm trong phiên gần nhất".')
     ok, problems = guardrails.verify_grounded(text, STATE)
     assert ok, problems
 

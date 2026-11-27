@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import uuid
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -19,7 +20,7 @@ logger = logging.getLogger(__name__)
 def next_maturity_utc(now: datetime | None = None) -> datetime:
     """Thời điểm đáo hạn = chốt phiên (17:00 NY) của ngày làm việc kế tiếp sau phiên tham chiếu.
 
-    Khớp định nghĩa target huấn luyện `close(t+1)/close(t) - 1` theo phiên (không phải +24h đồng hồ),
+    Khớp định nghĩa target huấn luyện `ln(close(t+1)/close(t))` theo phiên (không phải +24h đồng hồ),
     nên dự đoán chiều thứ Sáu đáo hạn vào chốt phiên thứ Hai.
     """
     tz = ZoneInfo(config.SESSION_TZ)
@@ -70,7 +71,7 @@ async def process_matured_predictions(latest_gold_close: float | None = None) ->
             close = _gold_close_on_session(r.ts_maturity_utc)
             if close is None:
                 continue
-            actual = close / r.base_price - 1
+            actual = math.log(close / r.base_price)  # cùng thang với target_return
             conn.execute("UPDATE unmatured_predictions SET actual_return = ?, is_matured = 1 WHERE prediction_id = ?",
                          (actual, r.prediction_id))
             payload.append({"prediction_id": r.prediction_id, "y_pred": r.predicted_return,

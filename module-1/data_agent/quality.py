@@ -24,54 +24,63 @@ class QualityGateError(RuntimeError):
     """Dữ liệu không đạt Quality Gate => không được publish Feature Store."""
 
 
-# Cột bắt buộc phải có giá trị ở phiên mới nhất (nếu thiếu = nguồn đã ngừng/trễ).
-LATEST_ROW_REQUIRED = ("gold_close", "dxy_return_24h", "vix_change_24h", "tips_real_yield",
-                       "us10y_yield_change_24h", "geopolitical_risk_score")
-MAX_FEATURE_NULL_RATIO = 0.10   # sau warm-up
-RECENT_ROWS_FOR_NULL_CHECK = 1000
-MAX_ABS_DAILY_RETURN = 0.20     # |return 24h| vàng > 20% => nghi roll-gap/lỗi feed
+MAX_ABS_DAILY_RETURN = 0.20     # |log return 1 phiên| vàng > 0.20 => nghi roll-gap/lỗi feed
+NON_FEATURE_COLUMNS = ("timestamp", "gold_price", "target_return")
 
 
 def check_features(df: pd.DataFrame) -> QualityReport:
-    """Kiểm tra ma trận feature trước khi publish (index = date)."""
+    """Kiểm tra ma trận feature trước khi publish (index = date, đã bỏ warm-up).
+
+    M3 yêu cầu không có ô trống: mọi feature phải đủ ở mọi dòng.
+    """
     rep = QualityReport()
     if df.empty:
         rep.fail("Feature matrix rỗng")
         return rep
     if not df.index.is_monotonic_increasing or df.index.has_duplicates:
         rep.fail("Index ngày không tăng dần hoặc trùng ngày")
-    num = df.select_dtypes("number")
-    if num.isin([float("inf"), float("-inf")]).any().any():
+    feats = df[[c for c in df.columns if c not in NON_FEATURE_COLUMNS]]
+    if feats.isin([float("inf"), float("-inf")]).any().any():
         rep.fail("Có giá trị inf trong feature")
-    feat_cols = [c for c in num.columns
-                 if c not in ("target_return_next_24h", "gold_close") and (c == "vix_level" or not c.endswith("_level"))]
-    # Chỉ xét ~4 năm gần nhất: nguồn mới (GVZ từ 2008, DTWEXBGS từ 2006) bắt đầu muộn là bình thường.
-    null_ratio = num[feat_cols].tail(RECENT_ROWS_FOR_NULL_CHECK).isna().mean()
-    for col, r in null_ratio[null_ratio > MAX_FEATURE_NULL_RATIO].items():
-        rep.fail(f"{col}: thiếu {r:.1%} > {MAX_FEATURE_NULL_RATIO:.0%}")
-    last = df.iloc[-1]
-    for col in LATEST_ROW_REQUIRED:
-        if col in df and pd.isna(last[col]):
-            rep.fail(f"{col}: thiếu ở phiên mới nhất {df.index[-1].date()} (nguồn trễ/ngừng cập nhật?)")
-    if "gold_return_24h" in df:
-        jumps = df["gold_return_24h"].abs()
-        n = int((jumps > MAX_ABS_DAILY_RETURN).sum())
+    nulls = feats.isna().sum()
+    for col, n in nulls[nulls > 0].items():
+        rep.fail(f"{col}: thiếu {int(n)} phiên (gần nhất {feats.index[feats[col].isna()][-1].date()})")
+    if "vol_20" in feats and (feats["vol_20"] <= 0).any():
+        rep.fail("vol_20 <= 0: M3 dùng làm mẫu số của nhãn")
+    if "ret_1" in feats:
+        n = int((feats["ret_1"].abs() > MAX_ABS_DAILY_RETURN).sum())
         if n:
-            rep.fail(f"gold_return_24h: {n} phiên |return| > {MAX_ABS_DAILY_RETURN:.0%} (nghi roll-gap)")
+            rep.fail(f"ret_1: {n} phiên |log return| > {MAX_ABS_DAILY_RETURN} (nghi roll-gap)")
     rep.stats = {"rows": len(df), "end": str(df.index.max().date())}
+    return rep
+
+
+def check_staleness(raw: dict[str, pd.Series], last_session: pd.Timestamp,
+                    rep: QualityReport | None = None) -> QualityReport:
+    """Căn chỉnh dùng ffill không giới hạn (như M3), nên nguồn ngừng cập nhật phải bị chặn ở đây."""
+    rep = rep or QualityReport()
+    for name, series in raw.items():
+        limit = config.SOURCE_MAX_STALE_DAYS.get(name, config.DEFAULT_MAX_STALE_DAYS)
+        if series.empty:
+            rep.fail(f"{name}: chưa có dữ liệu")
+            continue
+        age = (last_session - series.index[-1]).days
+        if age > limit:
+            rep.fail(f"{name}: quan sát cuối {series.index[-1].date()} cũ {age} ngày so với phiên "
+                     f"{last_session.date()} (> {limit})")
     return rep
 
 
 GOLD_GLD_MAX_DIVERGENCE = 0.03  # |ret(GC=F) - ret(GLD)| > 3% => nghi roll-gap / lỗi feed (GLD không roll)
 
 
-def cross_check_gold(panel: pd.DataFrame, rep: QualityReport | None = None) -> QualityReport:
+def cross_check_gold(gold: pd.Series, gld: pd.Series, rep: QualityReport | None = None) -> QualityReport:
     """Đối chiếu lợi suất GC=F với ETF GLD. Chỉ cảnh báo (warnings) vì GLD lệch phiên nhỏ là bình thường."""
     rep = rep or QualityReport()
-    if not {"gold_close", "gld_close"} <= set(panel.columns):
+    both = pd.concat({"gold": gold, "gld": gld.reindex(gold.index)}, axis=1).dropna()
+    if both.empty:
         return rep
-    both = panel[["gold_close", "gld_close"]].dropna()
-    div = (both["gold_close"].pct_change() - both["gld_close"].pct_change()).abs()
+    div = (both["gold"].pct_change() - both["gld"].pct_change()).abs()
     bad = div[div > GOLD_GLD_MAX_DIVERGENCE]
     rep.stats["gold_vs_gld_divergent_days"] = int(len(bad))
     if len(bad):
@@ -80,24 +89,22 @@ def cross_check_gold(panel: pd.DataFrame, rep: QualityReport | None = None) -> Q
     return rep
 
 
-def check_panel(df: pd.DataFrame, max_gold_missing: float = 0.005) -> QualityReport:
+def check_panel(df: pd.DataFrame) -> QualityReport:
+    """Báo cáo sau khi nạp: miền giá trị và độ tươi của bảng mức thô."""
     rep = QualityReport()
     if df.empty:
         rep.fail("Panel rỗng")
         return rep
     rep.stats = {"rows": len(df), "start": str(df.index.min().date()), "end": str(df.index.max().date()),
                  "null_ratio": df.isna().mean().round(4).to_dict()}
-    gold_missing = df["gold_close"].isna().mean()
-    if gold_missing > max_gold_missing:
-        rep.fail(f"gold_close thiếu {gold_missing:.2%} > {max_gold_missing:.2%}")
     for col, (lo, hi) in config.RANGE_CHECKS.items():
         if col in df:
             bad = df[col].dropna()
             bad = bad[(bad < lo) | (bad > hi)]
             if len(bad):
                 rep.fail(f"{col}: {len(bad)} giá trị ngoài [{lo}, {hi}]")
-    staleness = (pd.Timestamp.utcnow().tz_localize(None) - df.index.max()).days
+    staleness = (pd.Timestamp.now(tz="UTC").tz_localize(None) - df.index.max()).days
     rep.stats["staleness_days"] = staleness
     if staleness > 5:
         rep.fail(f"Dữ liệu cũ {staleness} ngày")
-    return cross_check_gold(df, rep)
+    return rep

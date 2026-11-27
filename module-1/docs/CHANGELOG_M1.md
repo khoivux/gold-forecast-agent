@@ -5,6 +5,70 @@
 
 ---
 
+## 2026-11-27 — Thay 39 feature bằng bộ 21 feature của Module 3
+
+| Hạng mục | Thay đổi | File |
+|---|---|---|
+| Nguồn mới | NY Fed EFFR, tấn vàng GLD (SPDR), vị thế đầu cơ CFTC; ghi vào `raw_macro` (`effr`, `gld_tonnes`, `cftc_net`) | `data_agent/collector.py`, `config.py` |
+| Dự phòng | `DGS2`, `DFII10`, `T10YIE` lấy từ U.S. Treasury khi FRED lỗi; FRED có timeout 30s; mỗi chuỗi độc lập | `collector.py` |
+| Giá chưa chốt | Bỏ nến Yahoo của ngày hiện tại ở New York; scheduler chuyển sang **00:30 NY, thứ Ba–thứ Bảy** | `collector.py`, `scheduler.py` |
+| Căn chỉnh | Viết lại theo M3: lịch phiên vàng (bỏ 4 phiên), mọi chuỗi trừ vàng lùi 1 ngày (CFTC 7), GPR gộp max cuối tuần, ffill không giới hạn | `data_agent/cleaner.py` |
+| Feature | 21 công thức chép nguyên từ M3 + `config/concepts.yaml`; **xoá** `gold_features.py`, `macro_features.py`, `sentiment_features.py`, `calendar_features.py` | `features/` |
+| Feature Store | Cột `date`, `timestamp`, `gold_price`, 21 feature, `target_return` (**log return**); bỏ cột `*_level`; từ 18/02/2003 | `features/builder.py` |
+| Bàn giao M3 | `features_daily.csv` + `gold_daily.csv` trong `M3_EXPORT_DIR` (mặc định `data/processed/m3/`); `scripts/export_for_m3.py`; **xoá** `export_for_m2` | `features/export.py` |
+| Quality Gate | Chặn khi thiếu nguồn, còn NaN, `vol_20` ≤ 0, \|`ret_1`\| > 0,20, nguồn quá hạn (7 ngày; GPR 14; CFTC 16) | `data_agent/quality.py` |
+| Nhãn đáo hạn | `actual_return` = ln(close/base) | `data_agent/labels.py` |
+| Agent/API/UI | Đổi khoá số liệu; ô VIX thay bằng lãi suất thực; mock dùng tên concept mới | `agent/`, `frontend/app.py`, `api/main.py` |
+| Test | Viết lại: đối chiếu snapshot M3, chống nhìn trước, kiểm theo thời điểm công bố, parser nguồn, gate, export | `tests/` |
+| Phụ thuộc | Thêm `PyYAML` | `requirements.txt` |
+
+- **Vì sao:** nhóm chốt dùng bộ 21 feature của M3; M1 cấp feature cho M3. Cách căn chỉnh mới đồng thời gỡ nghi vấn rò rỉ do dùng DXY/VIX/S&P cùng ngày (chốt sau giá vàng).
+- **Kiểm chứng:** backfill 27/11/2026 đạt gate; 5.970 phiên đến 25/11. So với snapshot M3 06/11 trên 5.957 phiên: 19/21 feature và nhãn khớp 100%, `gpr_ratio_30` 99,5%, `gpr_threat_minus_act` 98,9% (GPR được nguồn tính lại). Code `Dataset.from_frame` của M3 (`origin/feat/module-3`) nạp được file M1 xuất. 53 test pass.
+- **Ảnh hưởng M2:** Feature Store đổi hoàn toàn (39 cột cũ không còn), nhãn đổi sang log return — cần sửa `concepts.yaml`, bỏ `create_target_variable` (dịch 24 dòng) và train lại.
+- **Ảnh hưởng M3:** đọc file ở `data/processed/m3/` hoặc đặt `M3_EXPORT_DIR` sang `module-3/final/data/processed` (khi đó tắt `update_daily` của M3).
+- **Chưa làm:** Agent đọc `forecast_latest.json` của M3; bỏ endpoint nhãn/retrain. Các nguồn cũ (VIX, CPI, lịch sự kiện, GDELT) vẫn kéo nhưng không sinh feature.
+- **Bản cũ:** `data/processed/archive/features_39_before_m3set.parquet`; DB trước khi chạy: `data/raw/market_quotes_raw.before_m3set.sqlite` (không vào git).
+
+---
+
+## 2026-11-27 — Gọn tài liệu `docs/`
+
+- **Gì đổi:** `docs/` còn 3 file đang dùng: `data_catalog.md` (**viết lại** theo code: 24 nguồn, bảng SQLite, 39 feature kèm công thức và dạng dừng/mức, cột evidence, feature tuỳ chọn, quy tắc chống rò rỉ), `m1_m2_collaboration_spec.md` (sửa phần M1: bỏ tin tức, FinBERT, Knowledge Graph, partition parquet; giao diện 3 nay là "evidence lấy từ giá trị feature"), `CHANGELOG_M1.md`. Chuyển vào `docs/archive/` (kèm `archive/README.md`): `module1_specification.md`, `module1_8week_plan.md`, `data_sources_guide.md`, `feature_decision_and_concepts_feasibility.md`.
+- **Vì sao:** 4 file thiết kế ban đầu (~240 KB) trùng nhau và lệch code (tin tức, KG, 8 tool, GPR lag 1 tháng, partition theo tháng...).
+- **Ảnh hưởng:** sửa đường dẫn trong `CLAUDE.md`, `module-1/README.md`, `docs/README.md`, skill `m1-crawl-data`. **M2/M3:** hợp đồng `m1_m2_collaboration_spec.md` đổi ở phần M1 — nên báo nhóm xem lại.
+
+---
+
+## 2026-11-27 — Bỏ Knowledge Graph và Evidence Store
+
+- **Gì đổi:** xoá package `knowledge_graph/` (schema, graph_store, builder, query), `scripts/sync_knowledge_graph.py`, `features/evidence_store.py`, `tests/test_knowledge_graph.py`; bỏ schema `kg_nodes`/`kg_edges` trong `data_agent/storage.py`; Agent bỏ tool `query_knowledge_graph`, `get_kg_visualization` (7 → **5 tools**), khoá `kg_evidence` trong state/guardrail và khối hiển thị KG trong template; bỏ test `resolve_concept`.
+- **Vì sao:** sau khi bỏ tin tức, KG chỉ chép lại 5 chỉ số của 30 phiên từ Feature Store (chạy tay, scheduler không gọi), trùng với `market_snapshot` Agent đã có; tool visualization không ai gọi; bảng ánh xạ concept viết cứng trái quy ước "concept mapping từ YAML" (AGENTS.md).
+- **Chưa làm:** bảng `kg_nodes` (196 nút) và `kg_edges` còn trong SQLite, code không còn đọc/ghi — xoá là bước không hoàn tác được, cần quyết định riêng.
+- **Ảnh hưởng:** Agent giải thích bằng Explanation Object của M2 + số liệu Feature Store. Không ảnh hưởng Feature Store, M2, M3. **Báo nhóm:** KG có trong đặc tả/kế hoạch M1 (`module1_specification.md` §3.5) — phần báo cáo đồ án cần cập nhật.
+
+---
+
+## 2026-11-27 — Bỏ `news_evidence` (tin tức báo chí) và các phần liên quan
+
+- **Gì đổi:**
+  | Nhóm | Đã bỏ | File |
+  |---|---|---|
+  | Thu thập | `fetch_gdelt_news`, `NEWS_TOPICS`, `assign_session_date`, tham số `with_news_days`; bước kéo tin trong scheduler; `--news-days` của backfill | `data_agent/collector.py`, `scheduler.py`, `scripts/backfill.py` |
+  | Feature | FinBERT (`get_finbert_pipeline`), `CONFLICT_LEXICON`, `headline_conflict_score`, `headline_sentiment`; feature `russia_us_conflict_intensity`, `news_sentiment_mean`, `news_volume` | `features/sentiment_features.py` |
+  | Lưu trữ | Schema bảng `news_evidence` (+2 index), bỏ khỏi `RAW_TABLES` | `data_agent/storage.py` |
+  | Evidence | `save_news_evidence`, `get_top_news` (còn `get_kg_evidence`) | `features/evidence_store.py` |
+  | Agent | Tool `get_top_news` (8 → 7 tools), intent `NEWS`, `news_node`, khoá `evidence_news`; prompt cấm trích dẫn/bịa tin | `agent/tools.py`, `graph.py`, `state.py`, `guardrails.py`, `prompts.py` |
+  | API/UI | `GET /api/v1/evidence/top-news`; khối "📰 Evidence" trên Streamlit | `api/main.py`, `frontend/app.py` |
+  | Knowledge Graph | `KNOWN_ENTITIES`, `_extract_entities`, `ingest_article`, `ingest_news_dataframe`; `explain_concept_for_date` chỉ trả `metrics` (lọc theo concept), không còn `evidence_events`; sync KG bỏ bước nạp bài báo | `knowledge_graph/builder.py`, `query.py`, `scripts/sync_knowledge_graph.py` |
+  | Cấu hình | `NEWSAPI_KEY` (config, `.env.example`); `gdeltdoc` khỏi `requirements.txt` | |
+  | Test | Bỏ test `assign_session_date`, fixture `no_news`, test nạp bài báo vào KG; thêm test KG lọc chỉ số theo concept và template hiển thị chỉ số KG | `tests/` |
+- **Giữ lại:** GPR (`geopolitical_risk_score`, `gpr_threat_score`, `gpr_act_score`), GDELT Events daily (`gdelt_events_daily`, feature `gdelt_*`) và EPU (`epu_zscore`) sau cờ `USE_NEWS_FEATURES` — đây là chỉ số dựng sẵn, không phải bài báo M1 tự kéo.
+- **Chưa làm (cần quyết định riêng vì không hoàn tác được):** bảng `news_evidence` (4 dòng) và các nút Event/Entity cũ trong `kg_nodes`/`kg_edges` vẫn còn trong SQLite; code không còn đọc/ghi chúng. `requirements.lock.txt` vẫn có `gdeltdoc`, `transformers`, `torch` — cần tạo lại lock sau khi gỡ khỏi `.venv`.
+- **Vì sao:** nhóm quyết định không kéo dữ liệu tin tức nữa (chỉ 4 bài, không có lịch sử, chấm điểm từ khoá chưa kiểm chứng).
+- **Ảnh hưởng:** 39 model feature **không đổi** (feature tin tức vốn đang tắt). **M2:** hợp đồng `get_top_news()` (giao diện 3 trong `m1_m2_collaboration_spec.md`) đã bỏ — trường `evidence` của Context Object phải lấy từ giá trị feature; `concepts.yaml` đang tham chiếu `news_volume`, `conflict_intensity` cần được M2 gỡ. **M3:** không ảnh hưởng.
+
+---
+
 ## 2026-10-25 — Tổng hợp tài liệu tham khảo (chỉ tài liệu, không đổi code/dữ liệu)
 
 - Thêm `docs/references/M1_tong_hop_tham_khao_cho_module1.md`: tóm tắt 10 bài về dự báo giá vàng, đối chiếu nguồn dữ liệu/feature/cách xử lý với M1 và đề xuất việc tiếp theo (bộ fold đánh giá chung, lag return, volatility 5/10 ngày, nhãn hướng vùng chết ±0,3%, khối lượng GLD, PPI/thất nghiệp/GDP qua ALFRED). Chưa triển khai mục nào.
