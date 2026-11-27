@@ -1,0 +1,12 @@
+D:\DATN\.datnenv\Lib\site-packages\sklearn\linear_model\_ridge.py:266: UserWarning: Singular matrix in solving dual problem. Using least-squares solution instead.
+  warnings.warn(
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "D:\DATN\module-3\final\experiment\forecast_xai.py", line 175, in <module>
+    main()
+    ~~~~^^
+  File "D:\DATN\module-3\final\experiment\forecast_xai.py", line 134, in main
+    if c["expected_sign"] != 0 and not c["agrees_with_theory"]:
+       ~^^^^^^^^^^^^^^^^^
+KeyError: 'expected_sign'
