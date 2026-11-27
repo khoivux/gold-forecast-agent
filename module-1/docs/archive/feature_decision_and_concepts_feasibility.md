@@ -1,5 +1,7 @@
 # 🎯 CHỐT FEATURE M1 → M2 & ĐÁNH GIÁ KHẢ THI `concepts.yaml`
 
+> ⚠️ **Cập nhật 2026-11-27:** M1 đã **bỏ `news_evidence`** (GDELT DOC + FinBERT/lexicon), `get_top_news()`, intent tin tức của Agent và nút Event/Entity từ bài báo trong Knowledge Graph. Các mục bên dưới nói về bài báo, `russia_us_conflict_intensity`, `news_sentiment_mean`, `news_volume` là **lịch sử thiết kế, không còn hiệu lực**. Toàn bộ **Knowledge Graph** (`knowledge_graph/`, `kg_nodes`/`kg_edges`, tool KG) và Evidence Store cũng đã bỏ. Xem `docs/CHANGELOG_M1.md` (2026-11-27).
+
 > **Ngày:** 2026-10-06 · **Phạm vi:** Module 1 (Data) ↔ Module 2 (ML + XAI)
 > **Nguồn đã đọc:** `module-2/flow_M2_.md`, `module-2/m1_m2_full_analysis.md`, `module-2/config/concepts.yaml`,
 > `module-2/CONCEPT.md`, `module-1/data_catalog.md`, `module-1/features/*.py`, `module-1/data_agent/config.py`

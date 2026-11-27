@@ -1,4 +1,4 @@
-"""Tầng lưu trữ Raw (SQLite): bảng giá thị trường, vĩ mô, GPR, tin tức, dự đoán chưa đáo hạn."""
+"""Tầng lưu trữ Raw (SQLite): bảng giá thị trường, vĩ mô, GPR, GDELT Events, dự đoán chưa đáo hạn."""
 from __future__ import annotations
 
 import sqlite3
@@ -23,18 +23,6 @@ CREATE TABLE IF NOT EXISTS raw_macro (
 CREATE TABLE IF NOT EXISTS raw_gpr (
     date TEXT PRIMARY KEY, gprd REAL, gprd_threat REAL, gprd_act REAL
 );
-CREATE TABLE IF NOT EXISTS news_evidence (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    date TEXT NOT NULL,
-    headline TEXT NOT NULL,
-    topic TEXT DEFAULT 'geopolitics',
-    risk_score REAL DEFAULT 0.0,
-    tone REAL,
-    source TEXT,
-    url TEXT UNIQUE
-);
-CREATE INDEX IF NOT EXISTS idx_news_date ON news_evidence(date);
-CREATE INDEX IF NOT EXISTS idx_news_topic ON news_evidence(topic);
 CREATE TABLE IF NOT EXISTS raw_macro_vintage (
     series TEXT NOT NULL, date TEXT NOT NULL, realtime_start TEXT NOT NULL, value REAL,
     ingested_at TEXT,
@@ -66,24 +54,6 @@ CREATE TABLE IF NOT EXISTS unmatured_predictions (
     actual_return REAL,
     is_matured INTEGER DEFAULT 0
 );
-CREATE TABLE IF NOT EXISTS kg_nodes (
-    id TEXT PRIMARY KEY,
-    label TEXT NOT NULL,
-    name TEXT NOT NULL,
-    properties TEXT DEFAULT '{}'
-);
-CREATE INDEX IF NOT EXISTS idx_kg_nodes_label ON kg_nodes(label);
-CREATE TABLE IF NOT EXISTS kg_edges (
-    source_id TEXT NOT NULL,
-    target_id TEXT NOT NULL,
-    relation TEXT NOT NULL,
-    weight REAL DEFAULT 1.0,
-    properties TEXT DEFAULT '{}',
-    PRIMARY KEY (source_id, target_id, relation)
-);
-CREATE INDEX IF NOT EXISTS idx_kg_edges_source ON kg_edges(source_id, relation);
-CREATE INDEX IF NOT EXISTS idx_kg_edges_target ON kg_edges(target_id, relation);
-CREATE INDEX IF NOT EXISTS idx_kg_edges_relation ON kg_edges(relation);
 """
 
 
@@ -98,7 +68,7 @@ def get_conn() -> Iterator[sqlite3.Connection]:
 
 
 # Bảng raw được gắn thêm cột `ingested_at` (thời điểm ghi gần nhất) để audit; lịch sử các lần chạy nằm ở `ingest_log`.
-RAW_TABLES = ("raw_market_quotes", "raw_macro", "raw_gpr", "news_evidence")
+RAW_TABLES = ("raw_market_quotes", "raw_macro", "raw_gpr")
 
 
 def _ensure_column(conn: sqlite3.Connection, table: str, column: str, decl: str) -> None:

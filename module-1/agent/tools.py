@@ -1,4 +1,4 @@
-"""6 tools của Agent. Khi chưa cấu hình URL của M2/M3 => trả về mock theo đúng contract."""
+"""5 tools của Agent. Khi chưa cấu hình URL của M2/M3 => trả về mock theo đúng contract."""
 from __future__ import annotations
 
 from typing import Any
@@ -7,7 +7,6 @@ import httpx
 import pandas as pd
 
 from data_agent import config
-from features.evidence_store import get_top_news as _get_top_news
 
 
 def _load_features() -> pd.DataFrame:
@@ -34,13 +33,6 @@ def get_latest_market_data() -> dict[str, Any]:
             "us10y_yield_change_24h", "geopolitical_risk_score", "gold_rsi_14"]
     return {"date": str(pd.Timestamp(last["date"]).date()),
             **{k: (None if pd.isna(last.get(k)) else round(float(last[k]), 5)) for k in keys if k in last}}
-
-
-def get_top_news(date: str | None = None, topic: str = "all", limit: int = 3) -> list[dict[str, Any]]:
-    if date is None:
-        snap = get_latest_market_data()
-        date = snap.get("date")
-    return _get_top_news(date, topic, limit) if date else []
 
 
 def get_xai_explanation(features_row: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -82,26 +74,3 @@ def trigger_retrain_task() -> dict[str, Any]:
         r.raise_for_status()
         return r.json()
     return {"is_mock": True, "status": "accepted (mock)"}
-
-
-def query_knowledge_graph(date: str | None = None, concept: str | None = None) -> dict[str, Any]:
-    """Truy vấn đồ thị tri thức để tìm liên kết nhân quả (Date -> Event -> Entity -> Concept)."""
-    if date is None:
-        snap = get_latest_market_data()
-        date = snap.get("date")
-    if not date:
-        return {"error": "Chưa có thông tin ngày giao dịch"}
-    from knowledge_graph.query import KGQueryEngine
-    return KGQueryEngine().explain_concept_for_date(date, concept or "geopolitics")
-
-
-def get_kg_visualization(date: str | None = None) -> dict[str, Any]:
-    """Xuất cấu trúc đồ thị dạng Nodes/Links để hiển thị trực quan."""
-    if date is None:
-        snap = get_latest_market_data()
-        date = snap.get("date")
-    if not date:
-        return {"nodes": [], "links": []}
-    from knowledge_graph.query import KGQueryEngine
-    return KGQueryEngine().get_visualization_data(date)
-
