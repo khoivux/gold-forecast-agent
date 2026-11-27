@@ -15,5 +15,8 @@ set FORECAST_PY=python
 if exist ".venv\Scripts\python.exe" set FORECAST_PY=.venv\Scripts\python.exe
 "%FORECAST_PY%" -m final.experiment.forecast >> "final\logs\forecast.log" 2>&1
 set FORECAST_EXIT=%ERRORLEVEL%
+rem Du bao + giai thich (XAI + LLM) cho API final\experiment\api.py -> forecast_xai_latest.json
+"%FORECAST_PY%" -m final.experiment.forecast_xai >> "final\logs\forecast.log" 2>&1
+if "%FORECAST_EXIT%"=="0" set FORECAST_EXIT=%ERRORLEVEL%
 if not "%UPDATE_EXIT%"=="0" exit /b %UPDATE_EXIT%
 exit /b %FORECAST_EXIT%

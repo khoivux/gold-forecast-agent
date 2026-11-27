@@ -1,180 +1,132 @@
-﻿"""Dự báo hằng ngày CÓ XAI: gọi lại logic của forecast.py, thêm Explanation Object vào JSON output.
+﻿"""Dự báo hằng ngày CÓ GIẢI THÍCH: ``forecast.py`` (SGD + P3) + XAI (``final/xai``) + lời giải thích của LLM.
 
-Không sửa forecast.py (giữ nguyên kết quả thí nghiệm). File này là **thin wrapper** cho demo:
+Không sửa ``forecast.py`` (giữ nguyên kết quả đã đối chiếu với thí nghiệm). File này dựng lại đúng lượt dự báo đó
+rồi thêm:
 
-    forecast_latest.json         ← forecast.py viết (không có XAI)
-    forecast_xai_latest.json     ← file này viết (forecast + XAI, dùng cho demo M1)
+    "explanation":       Explanation Object (hợp đồng v1.0 với M1, ``final/xai/explanation.py``)
+    "natural_language":  đoạn giải thích của Claude (hoặc template khi không có key / câu trả lời có số lạ)
+    "llm_used", "llm_validation"
+    "concept_weights":   W_c = Σ w_i theo concept
+    (``explanation.explanation_drift`` liệt kê trọng số trái dấu lý thuyết; không đẩy vào ``signals.D4`` vì với
+    mô hình hiện tại nhiều trọng số nhỏ trái dấu thường xuyên, nên tín hiệu luôn bật sẽ không có ích cho M1.)
 
-Chạy từ module-3/::
+Chạy từ ``module-3/`` (cần CapyMOA + Java như ``forecast.py``)::
 
-    python -m final.experiment.forecast_xai              # dữ liệu sống
-    python -m final.experiment.forecast_xai --snapshot   # snapshot luận văn
+    python -m final.experiment.forecast_xai              # dữ liệu sống → forecast_xai_latest.json
+    python -m final.experiment.forecast_xai --snapshot   # snapshot luận văn → forecast_xai_snapshot.json
+    python -m final.experiment.forecast_xai --no-llm     # không gọi Claude, chỉ template
 
-Schema ``forecast_xai_latest.json`` = toàn bộ trường của ``forecast_latest.json`` +
-    "explanation": { ... }     # Explanation Object (mục 2.5.4.5 báo cáo)
-    "concept_weights": { ... } # W_c = Σ w_i theo concept (theo dõi drift trọng số)
+``final/experiment/api.py`` đọc file này (hoặc gọi ``compute_payload``) để trả cho web.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 from final.experiment.config import FINAL, load_detectors, load_experiment, load_tuned
-from final.experiment.continual import ContinualConfig, DetectorConfig
-from final.experiment.data import Dataset, Design, prepare
-from final.experiment.xai_llm import (
-    build_full_explanation,
-    concept_weight_summary,
-    _load_concepts as load_concepts,
-)
-from final.experiment.forecast import (
-    DESIGN,
-    MODEL,
-    PIPELINE,
-    SEED,
-    Forecast,
-    _json_safe,
-    payload,
-    run_forecast,
-    update_log,
-    log_record,
-)
-from final.experiment.models import model_params
-from final.data_pipeline.download_raw import load_config as load_data_config
-from final.data_pipeline.snapshot import load_snapshot
+from final.xai.concepts import load_concepts
+from final.xai.explanation import build_explanation
+from final.xai.llm import explain_in_words
 
 OUT_DIR = FINAL / "data" / "processed"
+LATEST_FILE = "forecast_xai_latest.json"
+SNAPSHOT_FILE = "forecast_xai_snapshot.json"
 
 
-def explanation_for(fc: Forecast, dataset: Dataset, concepts: dict) -> dict:
-    """Build Explanation Object cho phiên cuối của lượt chạy forecast.
+def output_path(snapshot: bool, out_dir: Path = OUT_DIR) -> Path:
+    """Đường dẫn file JSON (sống hoặc snapshot)."""
+    return out_dir / (SNAPSHOT_FILE if snapshot else LATEST_FILE)
 
-    Args:
-        fc: kết quả của run_forecast().
-        dataset: Dataset (cần X_raw - feature thô trước z-score).
-        concepts: dict từ load_concepts().
 
-    Returns:
-        Explanation Object dict (JSON-serialisable).
-    """
-    p3 = fc.result.models["p3"]
-    row = fc.row
+def explanation_for(fc, dataset, base: dict, concepts=None, recent: int | None = None) -> dict:
+    """Explanation Object cho phiên cuối của lượt dự báo ``fc`` (kết quả ``forecast.run_forecast``)."""
+    from final.experiment.forecast import MODEL, PIPELINE, RECENT
 
-    # Trọng số Polyak-averaged (w, b)
-    w, b = p3.prediction_weights()
-    x_scaled = fc.prepared.X[row]      # feature đã z-score (Prepared.X)
-    x_raw    = dataset.X_raw[row]      # feature thô (Dataset.X_raw)
-    fname    = list(fc.prepared.feature_names)
-    pred_scaled = p3.predict(x_scaled)
-    sigma20  = float(fc.prepared.sigma[row])
-
-    return build_full_explanation(
-        w=w, b=b,
-        x_scaled=x_scaled, x_raw=x_raw,
-        feature_names=fname,
-        prediction_scaled=pred_scaled,
-        sigma20=sigma20,
-        concepts=concepts,
-        call_llm=True,
+    p3 = fc.result.models[PIPELINE]
+    weights, intercept = p3.prediction_weights()
+    frame = fc.result.predictions.tail(recent or RECENT)
+    errors = (frame[PIPELINE] - frame["y"]).to_numpy(float)
+    return build_explanation(
+        weights=weights, intercept=intercept,
+        x_scaled=fc.prepared.X[fc.row], x_raw=dataset.X_raw[fc.row],
+        feature_names=list(fc.prepared.feature_names), sigma=float(fc.prepared.sigma[fc.row]),
+        recent_errors=errors, as_of=base["as_of"], model_version=f"{MODEL}_{PIPELINE}",
+        gold_price=base["forecast"]["gold_price"],
+        drift_status={"drift_detected": base["drift_detected"], "signals": base["signals"]},
+        concepts=concepts, generated_at=base["generated_at"],
     )
 
 
-def concept_weights_for(fc: Forecast, concepts: dict) -> dict:
-    """Tổng trọng số theo concept W_c = Σ w_i (không × x_i) của P3 tại phiên cuối."""
-    p3 = fc.result.models["p3"]
-    w, _ = p3.prediction_weights()
-    fname = list(fc.prepared.feature_names)
-    return concept_weight_summary(w, fname, concepts)
+def combine(base: dict, explanation: dict, words: dict) -> dict:
+    """Gộp nội dung ``forecast_latest.json`` với phần giải thích."""
+    return {
+        **base,
+        "explanation": explanation,
+        "natural_language": words["natural_language"],
+        "llm_used": words["llm_used"],
+        "llm_validation": words["validation"],
+        "concept_weights": explanation["concept_weights"],
+    }
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--snapshot", action="store_true",
-                        help="chạy trên snapshot của luận văn")
-    parser.add_argument("--out", type=Path, default=OUT_DIR)
-    args = parser.parse_args()
+def compute_payload(snapshot: bool = False, use_llm: bool = True) -> tuple[dict, object]:
+    """Chạy dự báo + XAI + LLM; trả (nội dung JSON, dataset). Cần CapyMOA (bộ phát hiện drift của P3)."""
+    from final.data_pipeline.download_raw import load_config as load_data_config
+    from final.data_pipeline.snapshot import load_snapshot
+    from final.experiment.data import Dataset
+    from final.experiment.forecast import _json_safe, payload, run_forecast
 
-    config     = load_experiment()
-    tuned      = load_tuned()
-    detectors  = load_detectors()
-    concepts   = load_concepts()
-
-    if args.snapshot:
+    config = load_experiment()
+    if snapshot:
         dataset = Dataset.load(config)
         gold, _, _ = load_snapshot(config["data"]["snapshot"])
         source = f"snapshot {config['data']['snapshot']}"
     else:
         dataset = Dataset.load_live(config)
-        gold = pd.read_csv(
-            FINAL / load_data_config()["data"]["processed_file"],
-            parse_dates=["timestamp"], index_col="timestamp",
-        )
+        gold = pd.read_csv(FINAL / load_data_config()["data"]["processed_file"],
+                           parse_dates=["timestamp"], index_col="timestamp")
         source = "dữ liệu sống (final/data/processed)"
-
-    # Chạy dự báo (giống forecast.py)
-    fc = run_forecast(dataset, config, tuned, detectors)
+    fc = run_forecast(dataset, config, load_tuned(), load_detectors())
     price = gold["gold_price"].get(fc.as_of)
-    gold_price = None if price is None or (isinstance(price, float) and np.isnan(price)) else float(price)
-
-    # JSON cơ bản từ forecast.py
+    gold_price = None if price is None or (isinstance(price, float) and math.isnan(price)) else float(price)
     base = payload(fc, source, gold_price)
+    explanation = explanation_for(fc, dataset, base, concepts=load_concepts())
+    words = explain_in_words(explanation, use_llm=use_llm)
+    return _json_safe(combine(base, explanation, words)), dataset
 
-    # Thêm explanation + concept weights
-    explanation  = explanation_for(fc, dataset, concepts)
-    cw           = concept_weights_for(fc, concepts)
 
-    # Explanation drift summary: flag concept nào trái chiều lý thuyết
-    drift_flags: list[dict] = []
-    for c in explanation.get("contexts", []):
-        if c["expected_sign"] != 0 and not c["agrees_with_theory"]:
-            drift_flags.append({
-                "concept": c["name"],
-                "expected_sign": c["expected_sign"],
-                "actual_direction": "positive" if c["signed_sum"] > 0 else "negative",
-                "note": "Quan hệ học được trái chiều lý thuyết kinh tế",
-            })
+def write_payload(body: dict, target: Path) -> Path:
+    """Ghi JSON (NaN đã thành null)."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(body, indent=2, ensure_ascii=False, allow_nan=False, default=float),
+                      encoding="utf-8")
+    return target
 
-    full = {
-        **base,
-        "explanation": explanation,
-        "natural_language": explanation.get("natural_language", ""),
-        "llm_used": explanation.get("llm_used", False),
-        "concept_weights": cw,
-        "explanation_drift_flags": drift_flags,
-    }
 
-    args.out.mkdir(parents=True, exist_ok=True)
-    fname = "forecast_xai_snapshot.json" if args.snapshot else "forecast_xai_latest.json"
-    target = args.out / fname
-    target.write_text(
-        json.dumps(_json_safe(full), indent=2, ensure_ascii=False, allow_nan=False),
-        encoding="utf-8",
-    )
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--snapshot", action="store_true", help="chạy trên snapshot của luận văn")
+    parser.add_argument("--no-llm", action="store_true", help="không gọi Claude, chỉ dùng template")
+    parser.add_argument("--out", type=Path, default=OUT_DIR)
+    args = parser.parse_args()
 
-    # Cập nhật log (chỉ khi chạy dữ liệu sống)
+    body, dataset = compute_payload(snapshot=args.snapshot, use_llm=not args.no_llm)
+    target = write_payload(body, output_path(args.snapshot, args.out))
     if not args.snapshot:
-        update_log(args.out / "forecast_log.csv", log_record(base), dataset)
+        from final.experiment.forecast import log_record, update_log
+        update_log(args.out / "forecast_log.csv", log_record(body), dataset)
 
-    fc_val = base["forecast"]["log_return"]
-    top_c  = explanation["concepts"][0]["name"] if explanation["concepts"] else "-"
-    print(
-        f"[{base['generated_at']}] {base['as_of']}: "
-        f"log return {fc_val:+.5f} ({base['forecast']['direction']}), "
-        f"concept chính: {top_c} ({explanation['concepts'][0]['share_pct']:.0f}%)"
-        f" -> {target}",
-        flush=True,
-    )
+    top = body["explanation"]["contexts"][0] if body["explanation"]["contexts"] else None
+    top_text = f"{top['name']} ({top['share_pct']:.0f}%)" if top else "-"
+    print(f"[{body['generated_at']}] {body['as_of']}: log return {body['forecast']['log_return']:+.5f} "
+          f"({body['forecast']['direction']}), concept chính: {top_text}, "
+          f"LLM: {'có' if body['llm_used'] else 'template'} -> {target}", flush=True)
 
 
 if __name__ == "__main__":
     main()
-
-
-
-
-
