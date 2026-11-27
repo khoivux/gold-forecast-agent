@@ -70,8 +70,8 @@ def gather(state: AgentState) -> AgentState:
 def template_response(state: AgentState) -> str:
     parts: list[str] = []
     if snap := state.get("market_snapshot"):
-        parts.append(f"📊 Phiên {snap.get('date')}: Vàng đóng cửa {snap.get('gold_close')} USD/oz, "
-                     f"biến động {snap.get('gold_return_24h')}, GPR chuẩn hóa {snap.get('geopolitical_risk_score')}.")
+        parts.append(f"📊 Phiên {snap.get('date')}: Vàng đóng cửa {snap.get('gold_price')} USD/oz, "
+                     f"log return {snap.get('ret_1')}, GPR so mức nền {snap.get('gpr_ratio_30')} lần.")
     if exp := state.get("explanation_object"):
         if exp.get("is_mock"):
             parts.append("⚠️ Dự báo/giải thích dưới đây là DỮ LIỆU MÔ PHỎNG (Module 2 chưa kết nối), không phải kết quả mô hình thật.")

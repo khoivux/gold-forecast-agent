@@ -1,4 +1,4 @@
-"""Scheduler chạy nền: chốt cuối phiên Mỹ 17:30 New York, Thứ 2 – Thứ 6.
+"""Scheduler chạy nền: 00:30 New York, Thứ 3 – Thứ 7 (sau khi nến của phiên Thứ 2 – Thứ 6 đã chốt).
 
 Chạy: python -m data_agent.scheduler          (chạy nền liên tục)
       python -m data_agent.scheduler --once   (chạy pipeline 1 lần ngay)
@@ -16,7 +16,7 @@ from apscheduler.triggers.cron import CronTrigger
 from data_agent import config
 from data_agent.collector import collect_all_with_errors
 from data_agent.labels import process_matured_predictions
-from data_agent.quality import QualityGateError, check_panel
+from data_agent.quality import QualityGateError
 from features.builder import rebuild_feature_store
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
@@ -25,7 +25,7 @@ logger = logging.getLogger("scheduler")
 
 
 async def session_eod_pipeline() -> None:
-    logger.info("🔔 Pipeline cuối phiên New York bắt đầu")
+    logger.info("🔔 Pipeline cuối phiên New York bắt đầu")  # chạy sau nửa đêm NY
     now = datetime.now(timezone.utc)
     start = (now - timedelta(days=10)).strftime("%Y-%m-%d")  # cửa sổ chồng lấn an toàn
     try:
@@ -33,9 +33,7 @@ async def session_eod_pipeline() -> None:
         if errors:
             logger.warning("Một số nguồn lỗi, dùng dữ liệu cũ (Quality Gate sẽ quyết định): %s", errors)
         feats = rebuild_feature_store()  # raise QualityGateError => giữ Feature Store cũ
-        rep = check_panel(feats)
-        logger.info("Quality gate: %s %s", "PASS" if rep.passed else "FAIL", rep.issues)
-        await process_matured_predictions(float(feats["gold_close"].iloc[-1]))
+        await process_matured_predictions()
         logger.info("✅ Pipeline hoàn tất – mốc mới nhất %s", feats.index[-1].date())
     except QualityGateError as e:
         logger.error("⛔ Quality Gate chặn publish, Feature Store giữ bản cũ: %s", e)
@@ -46,11 +44,11 @@ async def session_eod_pipeline() -> None:
 async def _run_forever() -> None:
     sched = AsyncIOScheduler()
     sched.add_job(session_eod_pipeline, CronTrigger(
-        hour=config.SESSION_CUTOFF_HOUR, minute=config.SESSION_CUTOFF_MINUTE,
-        day_of_week="mon-fri", timezone=config.SESSION_TZ), id="eod_gold_pipeline")
+        hour=config.SCHEDULE_HOUR, minute=config.SCHEDULE_MINUTE,
+        day_of_week=config.SCHEDULE_DAYS, timezone=config.SESSION_TZ), id="eod_gold_pipeline")
     sched.start()
-    logger.info("🚀 Scheduler đã chạy – trigger %02d:%02d %s (T2–T6)",
-                config.SESSION_CUTOFF_HOUR, config.SESSION_CUTOFF_MINUTE, config.SESSION_TZ)
+    logger.info("🚀 Scheduler đã chạy – trigger %02d:%02d %s (%s)",
+                config.SCHEDULE_HOUR, config.SCHEDULE_MINUTE, config.SESSION_TZ, config.SCHEDULE_DAYS)
     await asyncio.Event().wait()
 
 

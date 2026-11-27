@@ -6,9 +6,9 @@ from agent import graph, guardrails, llm
 
 STATE = {
     "user_query": "Tại sao dự đoán vàng tăng?",
-    "market_snapshot": {"date": "2026-10-23", "gold_close": 4012.5, "gold_return_24h": -0.01293},
+    "market_snapshot": {"date": "2026-10-23", "gold_price": 4012.5, "ret_1": -0.01293},
     "explanation_object": {"prediction": {"direction": "bullish", "expected_return": 0.0045, "horizon": "24h"},
-                           "contexts": [{"name": "USD Weakness", "strength": "moderate",
+                           "contexts": [{"name": "USD Strength", "strength": "moderate",
                                          "evidence": ["DXY giảm trong phiên gần nhất"]}]},
 }
 

@@ -5,6 +5,32 @@
 
 ---
 
+## 2026-11-27 — Thay 39 feature bằng bộ 21 feature của Module 3
+
+| Hạng mục | Thay đổi | File |
+|---|---|---|
+| Nguồn mới | NY Fed EFFR, tấn vàng GLD (SPDR), vị thế đầu cơ CFTC; ghi vào `raw_macro` (`effr`, `gld_tonnes`, `cftc_net`) | `data_agent/collector.py`, `config.py` |
+| Dự phòng | `DGS2`, `DFII10`, `T10YIE` lấy từ U.S. Treasury khi FRED lỗi; FRED có timeout 30s; mỗi chuỗi độc lập | `collector.py` |
+| Giá chưa chốt | Bỏ nến Yahoo của ngày hiện tại ở New York; scheduler chuyển sang **00:30 NY, thứ Ba–thứ Bảy** | `collector.py`, `scheduler.py` |
+| Căn chỉnh | Viết lại theo M3: lịch phiên vàng (bỏ 4 phiên), mọi chuỗi trừ vàng lùi 1 ngày (CFTC 7), GPR gộp max cuối tuần, ffill không giới hạn | `data_agent/cleaner.py` |
+| Feature | 21 công thức chép nguyên từ M3 + `config/concepts.yaml`; **xoá** `gold_features.py`, `macro_features.py`, `sentiment_features.py`, `calendar_features.py` | `features/` |
+| Feature Store | Cột `date`, `timestamp`, `gold_price`, 21 feature, `target_return` (**log return**); bỏ cột `*_level`; từ 18/02/2003 | `features/builder.py` |
+| Bàn giao M3 | `features_daily.csv` + `gold_daily.csv` trong `M3_EXPORT_DIR` (mặc định `data/processed/m3/`); `scripts/export_for_m3.py`; **xoá** `export_for_m2` | `features/export.py` |
+| Quality Gate | Chặn khi thiếu nguồn, còn NaN, `vol_20` ≤ 0, \|`ret_1`\| > 0,20, nguồn quá hạn (7 ngày; GPR 14; CFTC 16) | `data_agent/quality.py` |
+| Nhãn đáo hạn | `actual_return` = ln(close/base) | `data_agent/labels.py` |
+| Agent/API/UI | Đổi khoá số liệu; ô VIX thay bằng lãi suất thực; mock dùng tên concept mới | `agent/`, `frontend/app.py`, `api/main.py` |
+| Test | Viết lại: đối chiếu snapshot M3, chống nhìn trước, kiểm theo thời điểm công bố, parser nguồn, gate, export | `tests/` |
+| Phụ thuộc | Thêm `PyYAML` | `requirements.txt` |
+
+- **Vì sao:** nhóm chốt dùng bộ 21 feature của M3; M1 cấp feature cho M3. Cách căn chỉnh mới đồng thời gỡ nghi vấn rò rỉ do dùng DXY/VIX/S&P cùng ngày (chốt sau giá vàng).
+- **Kiểm chứng:** backfill 27/11/2026 đạt gate; 5.970 phiên đến 25/11. So với snapshot M3 06/11 trên 5.957 phiên: 19/21 feature và nhãn khớp 100%, `gpr_ratio_30` 99,5%, `gpr_threat_minus_act` 98,9% (GPR được nguồn tính lại). Code `Dataset.from_frame` của M3 (`origin/feat/module-3`) nạp được file M1 xuất. 53 test pass.
+- **Ảnh hưởng M2:** Feature Store đổi hoàn toàn (39 cột cũ không còn), nhãn đổi sang log return — cần sửa `concepts.yaml`, bỏ `create_target_variable` (dịch 24 dòng) và train lại.
+- **Ảnh hưởng M3:** đọc file ở `data/processed/m3/` hoặc đặt `M3_EXPORT_DIR` sang `module-3/final/data/processed` (khi đó tắt `update_daily` của M3).
+- **Chưa làm:** Agent đọc `forecast_latest.json` của M3; bỏ endpoint nhãn/retrain. Các nguồn cũ (VIX, CPI, lịch sự kiện, GDELT) vẫn kéo nhưng không sinh feature.
+- **Bản cũ:** `data/processed/archive/features_39_before_m3set.parquet`; DB trước khi chạy: `data/raw/market_quotes_raw.before_m3set.sqlite` (không vào git).
+
+---
+
 ## 2026-11-27 — Gọn tài liệu `docs/`
 
 - **Gì đổi:** `docs/` còn 3 file đang dùng: `data_catalog.md` (**viết lại** theo code: 24 nguồn, bảng SQLite, 39 feature kèm công thức và dạng dừng/mức, cột evidence, feature tuỳ chọn, quy tắc chống rò rỉ), `m1_m2_collaboration_spec.md` (sửa phần M1: bỏ tin tức, FinBERT, Knowledge Graph, partition parquet; giao diện 3 nay là "evidence lấy từ giá trị feature"), `CHANGELOG_M1.md`. Chuyển vào `docs/archive/` (kèm `archive/README.md`): `module1_specification.md`, `module1_8week_plan.md`, `data_sources_guide.md`, `feature_decision_and_concepts_feasibility.md`.
