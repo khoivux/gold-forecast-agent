@@ -30,7 +30,7 @@ Chạy mọi lệnh từ `module-1/` bằng `.venv\Scripts\python.exe` (python h
 - `agent/` — `graph.py` (StateGraph: `intent_analyzer` → `gather` (MARKET_DATA/EXPLAIN_PREDICTION/DRIFT) → `synthesizer`), `state.py` (`AgentState`), `tools.py`, `prompts.py` (guardrails)
 - `scripts/` — `backfill.py` (tải lịch sử + dựng Feature Store + file M3), `export_for_m3.py`, `ingest_gdelt_events.py` (chỉ lưu thô)
 - `api/main.py` (FastAPI), `frontend/app.py` (Streamlit 2 cột: nến + concept ranking | chat Agent)
-- Dữ liệu: `data/raw/market_quotes_raw.sqlite` (raw_market_quotes, raw_macro gồm cả `effr`/`gld_tonnes`/`cftc_net`, raw_gpr, gdelt_events_daily; bảng `news_evidence`, `kg_nodes`, `kg_edges` cũ còn sót, không dùng), `data/processed/features_point_in_time.{parquet,csv}`, `data/processed/m3/`
+- Dữ liệu: `data/raw/market_quotes_raw.sqlite` (raw_market_quotes, raw_macro gồm cả `effr`/`gld_tonnes`/`cftc_net`, raw_gpr, gdelt_events_daily; bảng `features_daily` = bản sao Feature Store, thay cả bảng mỗi lần publish; bảng `news_evidence`, `kg_nodes`, `kg_edges` cũ còn sót, không dùng), `data/processed/features_point_in_time.{parquet,csv}`, `data/processed/m3/`
 
 ### Agent (`agent/`: đa intent → gather → synthesizer; LLM tuỳ chọn qua `ANTHROPIC_API_KEY` + `guardrails.py` kiểm số/trích dẫn) — tools (`agent/tools.py`, hiện 5)
 `get_latest_market_data`, `get_xai_explanation` (M2 `POST /api/v1/xai/explain`), `get_gold_prediction` (M2), `check_drift_status` (M3 `GET /api/v1/continual/drift-status`), `trigger_retrain_task` (M3 `POST /api/v1/continual/retrain`). (`get_top_news` và Knowledge Graph — `query_knowledge_graph`, `get_kg_visualization` — đã bỏ 2026-11-27.)
@@ -43,14 +43,14 @@ Chạy mọi lệnh từ `module-1/` bằng `.venv\Scripts\python.exe` (python h
 
 ### Feature Store
 - **21 feature của Module 3** (10 concept, chốt 2026-11-27), thay bộ 39 cũ. Cột: `date`, `timestamp`, `gold_price`, 21 feature, `target_return` = ln(P_{t+1}/P_t); từ 18/02/2003. Danh sách cột train: `features_manifest.json` (`model_features`).
-- Bàn giao M3: `data/processed/m3/features_daily.csv` + `gold_daily.csv` (định dạng `module-3/final/data/processed/`). Code đọc dữ liệu sống của M3 (`forecast.py`) nằm trên `feat/module-3`.
+- Bàn giao M3: `module-3/final` đọc (chỉ đọc) bảng `features_daily` trong database của M1 (`final.experiment.data.read_live`); M1 vẫn xuất `data/processed/m3/*.csv` nhưng M3 không đọc nữa.
 - **Vấn đề đã biết (kế thừa từ M3):** `silver_ret_5` ~ `gold_silver_ratio_chg_5` |r| ≈ 0,87.
 - Ngoài phạm vi, chưa làm: Agent đọc `forecast_latest.json` của M3; M2 chưa chuyển sang 21 feature.
 
 ### Hợp đồng liên module (`module-1/m1_m2_collaboration_spec.md`)
 - M1→M2: parquet Feature Store (21 feature; M2 cần sửa `concepts.yaml` và train lại).
 - M2→M1: Explanation Object JSON (`contract_version`, `prediction`, `contexts[{name, score, strength, contributing_features, evidence}]`, `uncertainty`, `disclaimer`).
-- M1→M3: file `features_daily.csv`/`gold_daily.csv`; đẩy nhãn thực tế (log return), đọc drift status, trigger retrain (M3 đề xuất bỏ hai endpoint sau, chưa chốt).
+- M1→M3: bảng SQLite `features_daily`; đẩy nhãn thực tế (log return), đọc drift status, trigger retrain (API ở `module-3/final/experiment/api.py`, chưa nối thử với Agent của M1).
 
 ### Quy ước chung (AGENTS.md)
 Feature `snake_case` tiếng Anh; CSV/Parquet với cột thời gian + target; **chỉ TimeSeriesSplit, không random k-fold**; concept mapping từ YAML, không hardcode; DB dùng SQLAlchemy ORM (phía M2); API FastAPI. Agent không được bịa số liệu — mọi con số/tin phải lấy từ tool.

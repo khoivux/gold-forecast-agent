@@ -193,14 +193,14 @@ Mối quan hệ giữa **M1 (Kỹ sư Dữ liệu & Agent)** và **M3 (Giám sá
 
 ---
 
-### 5.0. GIAO DIỆN dữ liệu: M1 bàn giao feature cho M3 (mới, 2026-11-27)
-* **Phương thức:** hai file CSV trong `M3_EXPORT_DIR` (mặc định `module-1/data/processed/m3/`), ghi sau mỗi lần dựng
-  Feature Store thành công (`python -m scripts.backfill`, scheduler, hoặc `python -m scripts.export_for_m3`).
-* `features_daily.csv`: index `timestamp` (ngày phiên), 21 feature đúng thứ tự `concepts.yaml`, `target_return`
-  (dòng cuối trống). Không có ô trống feature, `vol_20` > 0.
-* `gold_daily.csv`: index `timestamp`, 14 cột mức thô đã căn lịch.
-* Định dạng trùng `module-3/final/data/processed/`. M3 đọc từ thư mục M1 hoặc đặt `M3_EXPORT_DIR` trỏ sang đó
-  (cần Member 3 đồng ý và tắt bước `update_daily` của M3 để không ghi đè nhau).
+### 5.0. GIAO DIỆN dữ liệu: M3 đọc feature từ database của M1 (2026-11-27)
+* **Phương thức:** M3 đọc (chỉ đọc) bảng `features_daily` trong `module-1/data/raw/market_quotes_raw.sqlite`; đổi đường
+  dẫn bằng `data.live_db` (`module-3/final/config/data.yaml`) hoặc biến `M1_DB_PATH`.
+* **Cột M3 dùng:** `date` (khoá, ngày phiên), `gold_price`, 21 feature đúng tên trong `concepts.yaml`, `target_return`
+  (dòng cuối trống), `built_at`. Không có ô trống feature, `vol_20` > 0.
+* **Cập nhật:** M1 thay cả bảng trong một giao dịch sau mỗi lần dữ liệu qua Quality Gate (00:30 New York, thứ Ba–thứ
+  Bảy). M3 chạy dự báo sau mốc đó.
+* File `features_daily.csv` / `gold_daily.csv` trong `M3_EXPORT_DIR` vẫn được xuất (để xem, đối chiếu) nhưng M3 không đọc.
 
 ### 5.1. GIAO DIỆN 3: Dòng chảy Ground-Truth Label & Prequential Evaluation Queue
 * **Nguyên lý Kỹ thuật Dữ liệu (Data Engineering):**

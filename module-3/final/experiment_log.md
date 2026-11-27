@@ -558,3 +558,12 @@ dựng lại phần học online (chuẩn hoá đóng băng, chia σ20, trễ nh
   `module-2/CONCEPT.md`.
 - Lần chạy đầu trên dữ liệu sống (as_of 10/11/2026): P3 dự báo log return +0,00175 (P2 +0,00103); drift gần nhất
   03/06/2025 (relation + volatility), P3 không còn ở giai đoạn thích nghi sau drift.
+
+## 14. Dữ liệu sống đọc từ database module-1 (27/11/2026, không thuộc protocol)
+
+- `forecast.py` và `forecast_xai.py` đọc bảng `features_daily` trong SQLite của module-1 (chỉ đọc, hàm
+  `final.experiment.data.read_live`) thay cho `final/data/processed/features_daily.csv` và `gold_daily.csv`.
+  `run_daily_update.bat` không tải dữ liệu nữa. Thí nghiệm và snapshot không đổi.
+- `STATE_VERSION` lên 2: trạng thái model lưu theo dữ liệu cũ tự dựng lại ở lần chạy đầu.
+- Giới hạn: học tăng dần chỉ so danh sách ngày của các phiên cũ; nguồn sửa giá trị (ví dụ GPR) mà ngày không đổi thì
+  model đã học không được dựng lại (dùng `--rebuild` nếu cần).

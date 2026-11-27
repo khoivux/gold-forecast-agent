@@ -106,9 +106,9 @@ phiên kế tiếp. Không dùng feature, nhãn hay model của M2.
 
 #### Bàn giao cho M1, M2
 
-M3 không chạy API. Mỗi sáng 07:00, Task Scheduler gọi `module-3/final/data_pipeline/run_daily_update.bat`: cập
-nhật dữ liệu rồi chạy `python -m final.experiment.forecast` (file .bat tự dùng `.venv` của module-3 nếu có). Kết
-quả ghi vào `module-3/final/data/processed/` (không vào git):
+Dữ liệu sống là bảng `features_daily` trong database của module-1 (M3 chỉ đọc). Sau khi M1 cập nhật (00:30 New
+York), `module-3/final/data_pipeline/run_daily_update.bat` chạy `forecast` và `forecast_xai` (file .bat tự dùng
+`.venv` của module-3 nếu có). Kết quả ghi vào `module-3/final/data/processed/` (không vào git):
 
 | File | Nội dung |
 |---|---|
@@ -328,7 +328,7 @@ M2 (Models + XAI) ────────────────────�
   │                                                  │
   ▼                                                  │
 M3 (Online + Continual, độc lập) ───────────────────┘
-  │ Input: dữ liệu riêng theo ngày (module-3/final/data_pipeline)
+  │ Input: bảng features_daily trong SQLite của M1 (chỉ đọc)
   │ Output: module-3/final/data/processed/forecast_latest.json
   │         (dự báo SGD + P3, trạng thái drift) → M1 đọc / trả ở drift-status
 ```
@@ -401,4 +401,5 @@ M3 (Online + Continual, độc lập) ──────────────
 | 2026-11-27 | M1 | M1 bỏ `news_evidence` và `get_top_news()` (không kéo tin tức nữa); feature `russia_us_conflict_intensity`, `news_sentiment_mean`, `news_volume` không còn tồn tại. M2 cần gỡ `news_volume`/`conflict_intensity` khỏi `config/concepts.yaml` và lấy `evidence` của Context Object từ giá trị feature. Chi tiết: `module-1/docs/CHANGELOG_M1.md` |
 | 2026-11-27 | M1 | M1 thay 39 feature bằng bộ 21 feature của M3 (`module-1/config/concepts.yaml`); nhãn `target_return` đổi sang log return phiên kế tiếp; cột Feature Store: `date`, `timestamp`, `gold_price`, 21 feature, `target_return`; bỏ cột `*_level`. M2 cần sửa `config/concepts.yaml`, không gọi `create_target_variable` trên dữ liệu này (đang dịch 24 dòng) và train lại. M1 xuất thêm file cho M3 ở `module-1/data/processed/m3/` |
 | 2026-11-27 | M2→M3 | Bỏ model riêng của M2; phần XAI + concept mapping chuyển vào `module-3/final/xai/` (concepts, attribution SHAP tuyến tính, context engine, evidence, Explanation Object v1.0, LLM Claude + kiểm tra số liệu) và áp lên SGD + P3. API cho web: `module-3/final/experiment/api.py` (`/api/v1/xai/explain`, `/api/v1/continual/drift-status`, `/retrain`); M1 trỏ `M2_XAI_URL` và `M3_CONTINUAL_URL` về service này. Chi tiết: `module-3/final/XAI_INTEGRATION.md` |
+| 2026-11-27 | M1→M3 | Dữ liệu sống của M3 đọc từ bảng `features_daily` trong database M1 (`final.experiment.data.read_live`, cấu hình `data.live_db` hoặc `M1_DB_PATH`), thay cho CSV do `update_daily` dựng; `run_daily_update.bat` không tải dữ liệu, cần hẹn chạy sau khi M1 cập nhật; `STATE_VERSION` 2 |
 | | | *(Thêm dòng mới khi có thay đổi)* |
