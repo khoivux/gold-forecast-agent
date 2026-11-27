@@ -1,161 +1,123 @@
 # Data Catalog — Module 1
 
-> Hiện trạng dữ liệu của M1 (cập nhật 2026-11-27), viết theo code hiện tại. Nguồn sự thật cho danh sách cột train là
-> `data/processed/features_manifest.json` (`model_features`). Lịch sử thay đổi: `CHANGELOG_M1.md`.
-> Tài liệu thiết kế cũ (đặc tả, kế hoạch 8 tuần, hướng dẫn nguồn, biên bản chốt feature) nằm ở `archive/`.
+> Hiện trạng dữ liệu của M1 sau khi chuyển sang **bộ 21 feature của Module 3** (2026-11-27). Danh sách và thứ tự
+> feature lấy từ `config/concepts.yaml`; danh sách cột train lấy từ `data/processed/features_manifest.json`
+> (`model_features`). Lịch sử thay đổi: `CHANGELOG_M1.md`. Tài liệu thiết kế cũ nằm ở `archive/`.
 
 ---
 
 ## 1. Luồng dữ liệu
 
 ```
-APIs (yfinance, FRED, ALFRED, GPR, lịch Fed/BLS)
-   │  data_agent/collector.py  (mỗi nguồn chạy độc lập, lỗi được ghi vào ingest_log)
+Nguồn công khai
+   │  data_agent/collector.py  (mỗi nguồn chạy độc lập, lỗi ghi vào ingest_log)
    ▼
-SQLite  data/raw/market_quotes_raw.sqlite        ← data_agent/storage.py
-   │  data_agent/cleaner.py  (neo lịch vàng, publication lag, merge_asof có tolerance, ffill ≤ 3, KHÔNG bfill)
+SQLite  data/raw/market_quotes_raw.sqlite                       ← data_agent/storage.py
+   │  data_agent/cleaner.py  (lịch phiên vàng, lùi độ trễ, chỉ ffill, GPR gộp max cuối tuần)
    ▼
-Panel sạch point-in-time
-   │  features/*.py  →  features/builder.py  →  data_agent/quality.py (Quality Gate: fail ⇒ giữ bản cũ)
+Bảng mức thô theo phiên (14 cột, giống gold_daily.csv của M3)
+   │  features/formulas.py → features/builder.py → data_agent/quality.py  (Quality Gate: fail ⇒ giữ bản cũ)
    ▼
 Feature Store  data/processed/features_point_in_time.{parquet,csv} + features_manifest.json + versions/
-   │  features/export.py (đổi tên cột theo quy ước M2)
+   │  features/export.py
    ▼
-M2 (train + SHAP)          M1 Agent / API / Streamlit đọc trực tiếp parquet
+Module 3: data/processed/m3/{features_daily.csv, gold_daily.csv}      M1 Agent / API / Streamlit đọc parquet
 ```
 
-Chạy: `python -m scripts.backfill` (toàn bộ lịch sử) · `python -m data_agent.scheduler [--once]` (17:30 NY, T2–T6) ·
-`python -m scripts.export_for_m2`.
+Chạy: `python -m scripts.backfill` (toàn bộ lịch sử) · `python -m data_agent.scheduler [--once]`
+(00:30 New York, thứ Ba–thứ Bảy) · `python -m scripts.export_for_m3` (chỉ xuất file cho M3).
+Đổi thư mục xuất bằng `M3_EXPORT_DIR` trong `.env`.
 
 ---
 
-## 2. Nguồn dữ liệu thô
+## 2. Nguồn dữ liệu của 21 feature
 
-| # | Nguồn | Mã / series | Thư viện | Key | Tần suất | Lag áp dụng | Bảng SQLite (tên cột) |
-|---|---|---|---|---|---|---|---|
-| 1 | Vàng COMEX (liên tục) | `GC=F` | yfinance | Không | Ngày (OHLC) | 0 (neo lịch) | `raw_market_quotes` (`gold`) |
-| 2 | Dollar Index | `DX-Y.NYB` | yfinance | Không | Ngày | 0, ffill ≤ 3 | `raw_market_quotes` (`dxy`) |
-| 3 | VIX | `^VIX` | yfinance | Không | Ngày | 0, ffill ≤ 3 | `raw_market_quotes` (`vix`) |
-| 4 | S&P 500 | `^GSPC` | yfinance | Không | Ngày | 0, ffill ≤ 3 | `raw_market_quotes` (`sp500`) |
-| 5 | Dầu WTI | `CL=F` | yfinance | Không | Ngày | 0, ffill ≤ 3 | `raw_market_quotes` (`oil`) |
-| 6 | Bạc COMEX | `SI=F` | yfinance | Không | Ngày | 0, ffill ≤ 3 | `raw_market_quotes` (`silver`) |
-| 7 | ETF vàng GLD (đối chiếu roll GC=F, không là feature) | `GLD` | yfinance | Không | Ngày | — | `raw_market_quotes` (`gld`) |
-| 8 | Lợi suất 10Y | `DGS10` | fredapi | `FRED_API_KEY` | Ngày | 1 ngày | `raw_macro` (`us10y`) |
-| 9 | Lợi suất 2Y | `DGS2` | fredapi | có | Ngày | 1 ngày | `raw_macro` (`us02y`) |
-| 10 | Lợi suất thực TIPS 10Y | `DFII10` | fredapi | có | Ngày | 1 ngày | `raw_macro` (`tips_real_yield`) |
-| 11 | Breakeven 10Y | `T10YIE` | fredapi | có | Ngày | 1 ngày | `raw_macro` (`breakeven_10y`) |
-| 12 | Kỳ vọng lạm phát 5y5y | `T5YIFR` | fredapi | có | Ngày | 1 ngày | `raw_macro` (`t5yifr`) |
-| 13 | Fed funds hiệu dụng | `DFF` | fredapi | có | Ngày | 1 ngày | `raw_macro` (`dff`) |
-| 14 | Fed funds (tháng, dự phòng) | `FEDFUNDS` | fredapi | có | Tháng | 30 ngày | `raw_macro` (`fed_funds_rate`) |
-| 15 | CPI | `CPIAUCSL` + ALFRED vintage | fredapi | có | Tháng | Ngày công bố thật (dự phòng 45 ngày) | `raw_macro` (`cpi`), `raw_macro_vintage` |
-| 16 | Credit spread BAA−10Y | `BAA10Y` | fredapi | có | Ngày | 1 ngày | `raw_macro` (`credit_spread_baa10y`) |
-| 17 | Financial Stress Index | `STLFSI4` | fredapi | có | Tuần | 7 ngày | `raw_macro` (`financial_stress_index`) |
-| 18 | Gold volatility (GVZ) | `GVZCLS` | fredapi | có | Ngày | 1 ngày | `raw_macro` (`gvz`) |
-| 19 | USD trọng số thương mại rộng | `DTWEXBGS` | fredapi | có | Ngày | 1 ngày | `raw_macro` (`usd_broad`) |
-| 20 | Economic Policy Uncertainty | `USEPUINDXD` | fredapi | có | Ngày | 1 ngày | `raw_macro` (`epu_daily`) — chỉ dùng khi bật `USE_NEWS_FEATURES` |
-| 21 | Geopolitical Risk (Caldara & Iacoviello) | `GPRD`, `GPRD_THREAT`, `GPRD_ACT` | requests (file .xls) | Không | Ngày | 1 ngày | `raw_gpr` |
-| 22 | Lịch FOMC | federalreserve.gov | requests | Không | Sự kiện | Biết trước | `event_calendar` (`fomc`) |
-| 23 | Lịch CPI / NFP | FRED release dates | fredapi | có | Sự kiện | Biết trước | `event_calendar` (`cpi`, `nfp`) |
-| 24 | GDELT 1.0 Events (tuỳ chọn) | file daily `.export.CSV.zip` | requests | Không | Ngày | 1 ngày | `gdelt_events_daily` |
+| Cột panel | Nguồn | Mã / series | Lag (ngày) | Bảng SQLite (khoá) | Feature sinh ra |
+|---|---|---|---|---|---|
+| `gold_price` | Yahoo Finance | `GC=F` | 0 | `raw_market_quotes` (`gold`) | `ret_1`, `mom_2`, `mom_5`, `vol_20`, `gold_silver_ratio_chg_5`, nhãn |
+| `silver` | Yahoo | `SI=F` | 1 | `raw_market_quotes` (`silver`) | `silver_ret_5`, `gold_silver_ratio_chg_5` |
+| `dxy` | Yahoo | `DX-Y.NYB` | 1 | `raw_market_quotes` (`dxy`) | `dxy_ret_1`, `dxy_ret_5` |
+| `oil` | Yahoo | `CL=F` | 1 | `raw_market_quotes` (`oil`) | `oil_ret_5` |
+| `sp500` | Yahoo | `^GSPC` | 1 | `raw_market_quotes` (`sp500`) | `sp500_ret_5` |
+| `real_yield` | FRED, dự phòng U.S. Treasury | `DFII10` | 1 | `raw_macro` (`tips_real_yield`) | `real_yield_diff_1`, `real_yield_diff_5` |
+| `nominal_2y` | FRED, dự phòng U.S. Treasury | `DGS2` | 1 | `raw_macro` (`us02y`) | `y2_diff_5`, `fed_expect_spread`, `fed_expect_spread_diff_5` |
+| `breakeven` | FRED, dự phòng U.S. Treasury | `T10YIE` | 1 | `raw_macro` (`breakeven_10y`) | `breakeven_diff_5` |
+| `effr` | NY Fed markets API | EFFR | 1 | `raw_macro` (`effr`) | `fed_expect_spread`, `fed_expect_spread_diff_5` |
+| `gpr`, `gpr_threat`, `gpr_act` | Caldara & Iacoviello | `GPRD*` | 1, max cuối tuần | `raw_gpr` | `gpr_ratio_30`, `gpr_threat_minus_act` |
+| `gld_tonnes` | SPDR Gold Shares | GLD historical archive | 1 | `raw_macro` (`gld_tonnes`) | `gld_flow_5` |
+| `cftc_net` | CFTC COT legacy | hợp đồng `088691` | 7 | `raw_macro` (`cftc_net`) | `cftc_net`, `cftc_net_chg_4w` |
 
-Bảng phụ: `ingest_log` (mỗi lần nạp: nguồn, số dòng, lỗi), `unmatured_predictions` (dự báo chờ đáo hạn để đẩy nhãn
-sang M3). Các bảng raw có cột `ingested_at`. Bảng `news_evidence`, `kg_nodes`, `kg_edges` là dữ liệu cũ — code không
-còn đọc/ghi.
+**Lưu thô nhưng không sinh feature:** VIX và ETF GLD (`raw_market_quotes`; GLD dùng đối chiếu roll trong Quality
+Gate); `us10y`, `fed_funds_rate`, `cpi`, `dff`, `credit_spread_baa10y`, `financial_stress_index`, `gvz`, `usd_broad`,
+`t5yifr`, `epu_daily` (`raw_macro`); `raw_macro_vintage`; `event_calendar`; `gdelt_events_daily`
+(`scripts/ingest_gdelt_events.py`). Bảng `news_evidence`, `kg_nodes`, `kg_edges` là dữ liệu cũ, code không còn dùng.
 
-**Lưu ý nguồn:** `GC=F` là hợp đồng nối không điều chỉnh roll (bước nhảy ở đầu tháng 2/4/6/8/10/12) — Quality Gate
-đối chiếu với `GLD` (`cross_check_gold`). GPR được tác giả hiệu đính lại lịch sử nên không hoàn toàn point-in-time.
+Bảng phụ: `ingest_log` (mỗi lần nạp: nguồn, số dòng, lỗi), `unmatured_predictions` (dự báo chờ đáo hạn).
+
+**Lưu ý nguồn**
+- `GC=F` là hợp đồng nối không điều chỉnh roll (bước nhảy đầu tháng 2/4/6/8/10/12).
+- Collector bỏ nến Yahoo của ngày hiện tại ở New York (giá đang giao dịch).
+- GPR được tác giả hiệu đính lại lịch sử nên không hoàn toàn point-in-time.
+- CFTC trả 403 cho User-Agent giả trình duyệt; collector tự khai tên `DATN-module1-data/1.0`.
+- `fredapi` không đặt timeout: collector đặt 30 giây, sau 2 chuỗi lỗi liên tiếp thì chuyển sang Treasury.
 
 ---
 
 ## 3. Feature Store
 
-File `data/processed/features_point_in_time.parquet` (+ `.csv` cùng nội dung), mỗi dòng = một phiên giao dịch vàng.
-Bỏ 30 phiên đầu (warm-up rolling). Bản hiện có: 5.952 phiên, 2003-02-14 → 2026-10-23, 48 cột:
+`features_point_in_time.parquet` (+ `.csv`), mỗi dòng = một phiên vàng, bắt đầu từ phiên đầu đủ 21 feature
+(18/02/2003). Cột: `date`, `timestamp` (17:00 New York → UTC), `gold_price`, **21 feature**, `target_return`.
 
-- 4 cột hệ thống: `date`, `timestamp_utc` (17:00 New York → UTC), `gold_close`, `target_return_next_24h`
-- **39 model features** (mục 3.1)
-- 5 cột evidence `*_level` — **không dùng để train** (mục 3.2)
+**Nhãn:** `target_return` = ln(P_{t+1} / P_t); dòng cuối trống vì phiên kế tiếp chưa chốt.
 
-`features_manifest.json`: `model_features`, `evidence_columns`, `content_hash`, `git_sha`, số dòng, khoảng ngày,
-tỉ lệ null 1.000 phiên gần nhất, kết quả Quality Gate. `versions/`: 10 bản parquet gần nhất theo hash.
+### 3.1. 21 feature
 
-### 3.1. 39 model features
+Ký hiệu: P = giá vàng; r_t = ln(P_t / P_{t−1}). Chuỗi ngoài giá vàng **đã lùi độ trễ**, nên ở dòng t giá trị của
+chúng thuộc ngày t−1 (CFTC: báo cáo đã công bố, ≥ 7 ngày).
 
-Ký hiệu: P = giá đóng cửa; mọi phép tính chỉ dùng dữ liệu đến hết phiên t. Cột "Dạng": **D** = biến đổi dừng
-(return/change/oscillator/tỉ lệ so với MA); **M** = mức (chưa biến đổi dừng, xem 3.3).
+| # | Concept | Feature | Công thức (trên bảng đã căn) |
+|---:|---|---|---|
+| 1 | Market Momentum | `ret_1` | r_t |
+| 2 | | `mom_2` | ln(P_t / P_{t−2}) |
+| 3 | | `mom_5` | ln(P_t / P_{t−5}) |
+| 4 | | `vol_20` | độ lệch chuẩn (ddof=1) của 20 r gần nhất |
+| 5 | Precious Metals | `silver_ret_5` | ln(S_t / S_{t−5}) |
+| 6 | | `gold_silver_ratio_chg_5` | ln(P_{t−1}/S_t) − giá trị đó 5 phiên trước |
+| 7 | Real Yield Pressure | `real_yield_diff_1` | RY_t − RY_{t−1} |
+| 8 | | `real_yield_diff_5` | RY_t − RY_{t−5} |
+| 9 | Monetary Policy | `y2_diff_5` | 2Y_t − 2Y_{t−5} |
+| 10 | | `fed_expect_spread` | 2Y_t − EFFR_t |
+| 11 | | `fed_expect_spread_diff_5` | thay đổi 5 phiên của (10) |
+| 12 | USD Strength | `dxy_ret_1` | ln(DXY_t / DXY_{t−1}) |
+| 13 | | `dxy_ret_5` | ln(DXY_t / DXY_{t−5}) |
+| 14 | Inflation Pressure | `breakeven_diff_5` | BE_t − BE_{t−5} |
+| 15 | | `oil_ret_5` | ln(Oil_t / Oil_{t−5}); 0 nếu giá ≤ 0 |
+| 16 | Risk Sentiment | `sp500_ret_5` | ln(SPX_t / SPX_{t−5}) |
+| 17 | Geopolitical Risk | `gpr_ratio_30` | GPR_t / trung bình 30 phiên trước (không gồm t) |
+| 18 | | `gpr_threat_minus_act` | tỉ số của threat − tỉ số của act |
+| 19 | Investment Demand | `gld_flow_5` | ln(T_t / T_{t−5}); 0 trước khi có GLD và 60 phiên đầu |
+| 20 | Speculative Positioning | `cftc_net` | (long − short đầu cơ) / open interest |
+| 21 | | `cftc_net_chg_4w` | thay đổi 20 phiên của (20) |
 
-| Nhóm (concept) | Feature | Công thức | Dạng |
-|---|---|---|---|
-| Market Momentum | `gold_return_24h` | P_t / P_{t−1} − 1 | D |
-| | `gold_momentum_7d` | P_t / P_{t−5} − 1 | D |
-| | `gold_momentum_20d` | P_t / P_{t−20} − 1 | D |
-| | `gold_rsi_14` | RSI Wilder 14 (0–100) | D |
-| | `gold_macd_diff` | EMA12 − EMA26 − signal EMA9 (đơn vị USD) | D |
-| Trend | `gold_dist_sma_20` | P_t / SMA20 − 1 | D |
-| | `gold_dist_sma_50` | P_t / SMA50 − 1 | D |
-| | `gold_sma_20_50_spread` | SMA20 / SMA50 − 1 | D |
-| Volatility | `gold_volatility_30d` | std 30 phiên của ln(P_t/P_{t−1}) | D |
-| | `gold_bb_width_20` | 4·std20(P) / SMA20 | D |
-| | `gold_atr_14_pct` | ATR Wilder 14 (OHLC vàng) / P_t | D |
-| USD | `dxy_return_24h` | DXY_t / DXY_{t−1} − 1 | D |
-| | `dxy_momentum_7d` | DXY_t / DXY_{t−5} − 1 | D |
-| | `dxy_volatility_14d` | std 14 phiên của `dxy_return_24h` | D |
-| | `usd_broad_return_24h` | % thay đổi `DTWEXBGS` | D |
-| Safe-Haven / rủi ro | `vix_change_24h` | % thay đổi VIX | D |
-| | `vix_level` | VIX (bị chặn ~10–80) | M |
-| | `sp500_return_24h` | % thay đổi S&P 500 | D |
-| | `gvz_change_24h` | % thay đổi GVZ | D |
-| Hàng hoá & kim loại | `oil_return_24h` | % thay đổi WTI | D |
-| | `silver_return_24h` | % thay đổi bạc | D |
-| | `gold_silver_ratio` | P_vàng / P_bạc | M |
-| Lãi suất & chính sách | `us10y_yield_change_24h` | Δ1 phiên `us10y` (điểm %) | D |
-| | `us02y_change_5d` | Δ5 phiên `us02y` | D |
-| | `tips_real_yield` | `DFII10` | M |
-| | `yield_curve_slope` | `us10y` − `us02y` | M |
-| | `fed_funds_rate` | `DFF` (dự phòng `FEDFUNDS`) | M |
-| Lạm phát | `cpi_yoy_latest` | % thay đổi 252 phiên của CPI đã căn ngày công bố | M |
-| | `breakeven_10y` | `T10YIE` | M |
-| | `t5yifr_change_5d` | Δ5 phiên `T5YIFR` | D |
-| Căng thẳng tài chính | `credit_spread_baa10y` | `BAA10Y` | M |
-| | `financial_stress_index` | `STLFSI4` | M |
-| Địa chính trị | `geopolitical_risk_score` | GPRD chuẩn hoá min–max mở rộng (0–1) | D |
-| | `gpr_threat_score` | GPRD_THREAT chuẩn hoá như trên | D |
-| | `gpr_act_score` | GPRD_ACT chuẩn hoá như trên | D |
-| Lịch sự kiện | `is_fomc_day` | 1 nếu phiên là ngày họp FOMC | D |
-| | `is_cpi_day` | 1 nếu ngày công bố CPI | D |
-| | `is_nfp_day` | 1 nếu ngày công bố NFP | D |
-| | `days_to_next_event` | số ngày tới sự kiện FOMC/CPI/NFP kế tiếp (cắt ở 30) | D |
+Công thức được **chép nguyên từ Module 3** (bộ đã đóng băng) và kiểm bằng test đối chiếu; không sửa riêng ở M1.
 
-**Target** (`target_return_next_24h`) = P_{t+1} / P_t − 1 (phiên kế tiếp); dòng cuối là NaN vì chưa đáo hạn. Chỉ dùng
-để train, không bao giờ là input.
+### 3.2. Vấn đề đã biết (kế thừa từ bộ của M3)
 
-### 3.2. Cột evidence (không train)
-
-`dxy_level`, `sp500_level`, `oil_level`, `us10y_level`, `gold_sma_50_level` — mức thô để M2/Agent diễn giải
-("DXY đang ở 104"). `vix_level` là model feature dù có hậu tố `_level`.
-
-### 3.3. Feature tuỳ chọn (mặc định tắt, `USE_NEWS_FEATURES=true`)
-
-`gdelt_tone_mean`, `gdelt_goldstein_mean`, `gdelt_conflict_share`, `gdelt_rus_usa_conflict_share` (GDELT Events,
-từ 2018) và `epu_zscore` (z-score mở rộng của EPU). Không có trong bản parquet hiện tại.
-
-### 3.4. Vấn đề đã biết
-
-- 9 feature dạng **M** trái nguyên tắc "model dùng feature dừng"; nên đổi sang Δ/z-score nếu M2 dùng mô hình tuyến tính.
-- `export_for_m2` xuất kèm `date` và 5 cột `*_level`; M2 phải lấy danh sách cột train từ `features_manifest.json`.
-- Tên cột nội bộ (`timestamp_utc`, `gold_close`, `target_return_next_24h`) được đổi thành `timestamp`, `gold_price`,
-  `target_return` ở bản export.
+- `silver_ret_5` và `gold_silver_ratio_chg_5` đa cộng tuyến mạnh (|r| ≈ 0,87); trọng số/SHAP của hai feature kém ổn định.
+- `y2_diff_5` ~ `fed_expect_spread_diff_5` và `ret_1` ~ `mom_2` tương quan ≈ 0,7.
+- Tương quan từng feature với nhãn đều rất nhỏ (cỡ ngưỡng nhiễu).
 
 ---
 
 ## 4. Quy tắc chống rò rỉ (bắt buộc)
 
-1. Không `bfill`, không `interpolate`, không `shift(−k)` ngoài target.
-2. `ffill` tối đa 3 phiên (`FFILL_LIMIT`), chỉ cho giá các tài sản lệch lịch nghỉ lễ.
-3. Mỗi chuỗi vĩ mô dịch theo ngày khả dụng (lag ở mục 2) rồi `merge_asof(direction="backward")` với **tolerance**:
-   daily 7 ngày, tuần 21, CPI 60, FEDFUNDS 45 — quá hạn ⇒ NaN để Quality Gate bắt nguồn ngừng cập nhật.
-4. CPI dùng ngày công bố thật từ ALFRED; GPR, GDELT dùng từ phiên t+1.
-5. Chuẩn hoá GPR bằng min/max mở rộng (chỉ quá khứ).
-6. Quality Gate (`data_agent/quality.py`) chạy **trước** khi ghi; fail ⇒ giữ Feature Store cũ.
-7. Kiểm bằng `pytest` (`tests/test_leakage.py`, `tests/test_pipeline_p0.py`: đổi dữ liệu tương lai không được làm đổi
-   feature quá khứ).
+1. Không `bfill`, không `interpolate`, không `shift(−k)` ngoài dòng tính nhãn.
+2. Giá trị ghi ngày d chỉ dùng từ phiên ≥ d + lag (bảng mục 2). Mọi chuỗi trừ giá vàng có lag ≥ 1.
+3. GPR: mỗi phiên lấy max các ngày kể từ mốc phiên trước (thứ Hai gồm cả cuối tuần).
+4. Forward fill không giới hạn (giống M3), nên nguồn ngừng cập nhật bị chặn ở Quality Gate theo tuổi quan sát cuối:
+   7 ngày (mặc định), GPR 14, CFTC 16.
+5. Bỏ 4 phiên sàn không chốt giá: 2006-09-04, 2007-01-02, 2023-11-23, 2025-07-04.
+6. Quality Gate chạy **trước** khi ghi: thiếu nguồn, còn ô trống, feature có NaN/inf, `vol_20` ≤ 0,
+   |`ret_1`| > 0,20, nguồn quá hạn ⇒ giữ Feature Store và file M3 cũ.
+7. Kiểm bằng `pytest`: `tests/test_leakage.py` (kiểm theo thời điểm công bố), `tests/test_features.py`
+   (cắt dữ liệu, đổi dữ liệu tương lai, đối chiếu snapshot của M3).

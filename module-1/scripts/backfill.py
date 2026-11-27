@@ -1,7 +1,7 @@
 """Backfill lịch sử: tải toàn bộ dữ liệu từ DATA_START_DATE và dựng Feature Store.
 
 Chạy từ thư mục module-1:
-    python -m scripts.backfill               # thị trường + FRED + GPR + CPI vintage + lịch sự kiện
+    python -m scripts.backfill               # kéo mọi nguồn, dựng Feature Store và file cho M3
 """
 from __future__ import annotations
 
@@ -37,9 +37,12 @@ def main() -> None:
         print("⚠️ Nguồn lỗi:", json.dumps(errors, ensure_ascii=False))
     print("📥 Số dòng đã ghi:", json.dumps(stats, ensure_ascii=False))
 
-    rep = check_panel(build_clean_panel())
-    print("🧪 Quality gate:", "PASS" if rep.passed else "FAIL", rep.issues)
-    print("   ", json.dumps({k: v for k, v in rep.stats.items() if k != "null_ratio"}, ensure_ascii=False))
+    try:
+        rep = check_panel(build_clean_panel())
+        print("🧪 Dữ liệu căn chỉnh:", "PASS" if rep.passed else "FAIL", rep.issues)
+        print("   ", json.dumps({k: v for k, v in rep.stats.items() if k != "null_ratio"}, ensure_ascii=False))
+    except ValueError as e:
+        print("⛔ Không căn chỉnh được dữ liệu:", e)
 
     try:
         feats = rebuild_feature_store()
@@ -47,6 +50,7 @@ def main() -> None:
         print("⛔ Quality Gate chặn publish (Feature Store giữ nguyên):", e)
         sys.exit(1)
     print(f"✅ Feature Store: {feats.shape[0]} dòng × {feats.shape[1]} cột → {config.FEATURE_STORE_PATH}")
+    print(f"📤 File cho M3: {config.M3_EXPORT_DIR}")
     print(feats.tail(3).T.to_string())
 
 

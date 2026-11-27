@@ -1,6 +1,6 @@
 # PHÂN CÔNG NHIỆM VỤ CHI TIẾT & HỢP ĐỒNG GIAO TIẾP LIÊN MODULE
 
-> ⚠️ **Cập nhật 2026-11-27:** M1 đã bỏ thu thập tin tức (`news_evidence`, `get_top_news()`, FinBERT/lexicon) và Knowledge Graph. Các mục thuộc M1 bên dưới đã sửa theo hiện trạng; danh sách feature đầy đủ ở `data_catalog.md`. Phần của M2/M3 giữ nguyên.
+> ⚠️ **Cập nhật 2026-11-27:** M1 dùng **bộ 21 feature của Module 3** (thay 39 feature cũ), nhãn `target_return` dạng log, và bàn giao file dữ liệu cho M3 (mục 5.0). Tin tức, Knowledge Graph đã bỏ. Các mục thuộc M1 bên dưới đã sửa; phần của M2/M3 chưa sửa theo.
 
 ## Tương tác toàn diện giữa Member 1 (Data & Agent), Member 2 (ML & XAI) và Member 3 (Continual Learning)
 
@@ -55,10 +55,10 @@
 
 ### 3.1. Member 1 — Data Pipeline, Data Agent, AI Agent & UI Frontend
 * **Giai đoạn 1 — Dữ liệu & Hạ tầng (Tuần 1 – Tuần 4):**
-  * Tích hợp đa nguồn: Thị trường (`yfinance` gom batch Gold, DXY, VIX, Oil, S&P 500); Vĩ mô (`fredapi` lấy US10Y Yield, Real Yield, Fed Funds, CPI Vintages); Địa chính trị (GPR Index); lịch sự kiện FOMC/CPI/NFP.
-  * Chuẩn hóa múi giờ quốc tế UTC, đồng bộ lịch giao dịch (lệch phiên Vàng 24/5 vs Chứng khoán Mỹ và Trái phiếu).
-  * Chống rò rỉ dữ liệu (Zero Leakage): Áp dụng strictly forward-fill (`ffill`) tối đa 3 bars cho ngày lễ; **tuyệt đối không backward-fill (`bfill`)**; quản lý publication lag (CPI trễ 2–6 tuần, US10Y trễ 1 ngày).
-  * Feature Engineering: RSI-14, MACD, Rolling Returns ($1\text{h}, 24\text{h}, 7\text{d}$), Rolling Volatility; tính `geopolitical_risk_score`, `gpr_threat_score`, `gpr_act_score` chuẩn hóa từ GPR Index (Caldara & Iacoviello). Hiện có 39 model features (xem `data_catalog.md`).
+  * Tích hợp đa nguồn: Yahoo Finance (vàng, bạc, DXY, dầu, S&P 500), FRED/U.S. Treasury (lợi suất thực, 2 năm, breakeven), NY Fed (EFFR), GPR Index, SPDR (tấn vàng GLD), CFTC (vị thế đầu cơ).
+  * Căn theo lịch phiên vàng; mọi chuỗi trừ giá vàng lùi độ trễ công bố (CFTC 7 ngày).
+  * Chống rò rỉ dữ liệu (Zero Leakage): chỉ forward-fill, **tuyệt đối không backward-fill (`bfill`)**; nguồn quá hạn bị Quality Gate chặn.
+  * Feature Engineering: 21 feature thuộc 10 concept (`module-1/config/concepts.yaml`, xem `data_catalog.md`).
   * Xuất bản Feature Store chuẩn hóa dạng cột: `data/processed/features_point_in_time.parquet` (một file, kèm `features_manifest.json` và bản theo phiên bản trong `versions/`).
   * Xây dựng **Data Collection Agent** chạy nền (APScheduler/Cron) định kỳ $15\text{m}$ hoặc $1\text{h}$, có retry exponential backoff và lưu nhật ký vào SQLite/PostgreSQL.
 * **Giai đoạn 2 — Điều phối Agent & UI (Tuần 5 – Tuần 7):**
@@ -103,11 +103,12 @@
 
 ### GIAO DIỆN 1: Dữ liệu Đào tạo & Suy luận (M1 bàn giao cho M2)
 * **Phương thức:** File Apache Parquet `data/processed/features_point_in_time.parquet`.
-* **Cấu trúc dữ liệu:**
+* **Cột:** `date`, `timestamp`, `gold_price`, 21 feature, `target_return` = ln(P_{t+1}/P_t) (dòng cuối trống).
+* Danh sách cột train: `features_manifest.json` → `model_features`; mapping concept: `module-1/config/concepts.yaml`.
 ```text
-| timestamp_utc       | gold_return_24h | dxy_return_24h | vix_change_24h | us10y_yield_change_24h | geopolitical_risk_score | gpr_threat_score | gold_rsi_14 | ... (39 feature) |
-|---------------------|-----------------|----------------|----------------|------------------------|-------------------------|------------------|-------------|------------------|
-| 2026-09-26 21:00:00 | +0.0052         | -0.0120        | +0.1500        | -0.0500                | 0.6800                  | 0.5900           | 58.2        | ...              |
+| timestamp           | gold_price | ret_1   | dxy_ret_5 | real_yield_diff_5 | gpr_ratio_30 | ... (21 feature) | target_return |
+|---------------------|------------|---------|-----------|-------------------|--------------|------------------|---------------|
+| 2026-09-25 21:00:00 | 3760.5     | +0.0052 | -0.0120   | -0.0500           | 1.2400       | ...              | +0.0031       |
 ```
 
 ### GIAO DIỆN 2: Explanation Object (M2 bàn giao cho M1)
@@ -128,29 +129,24 @@
   },
   "contexts": [
     {
-      "name": "USD Weakness",
+      "name": "USD Strength",
       "score": 0.0102,
       "strength": "strong",
       "contributing_features": [
-        {"name": "dxy_return_24h", "value": -0.0120, "shap": 0.0072},
-        {"name": "dxy_momentum_7d", "value": -0.0085, "shap": 0.0030}
+        {"name": "dxy_ret_5", "value": -0.0120, "shap": 0.0072},
+        {"name": "dxy_ret_1", "value": -0.0035, "shap": 0.0030}
       ],
-      "evidence": ["DXY giảm 1.2% trong 24h qua", "Đà suy yếu DXY kéo dài 7 ngày"]
+      "evidence": ["DXY giảm 1.2% trong tuần", "DXY giảm 0.35% trong ngày"]
     },
     {
-      "name": "Safe-Haven Demand",
+      "name": "Geopolitical Risk",
       "score": 0.0091,
       "strength": "strong",
       "contributing_features": [
-        {"name": "vix_change_24h", "value": 0.1500, "shap": 0.0061},
-        {"name": "geopolitical_risk_score", "value": 0.6800, "shap": 0.0045},
-        {"name": "gpr_threat_score", "value": 0.5900, "shap": 0.0032}
+        {"name": "gpr_ratio_30", "value": 1.2400, "shap": 0.0061},
+        {"name": "gpr_threat_minus_act", "value": 0.3100, "shap": 0.0030}
       ],
-      "evidence": [
-        "VIX tăng vọt 15%",
-        "Chỉ số rủi ro địa chính trị GPR đạt 0.68",
-        "Thành phần đe doạ (GPR threat) đạt 0.59"
-      ]
+      "evidence": ["Rủi ro địa chính trị cao gấp 1.24 lần mức nền", "Đe doạ tăng nhanh hơn sự kiện (+0.31)"]
     }
   ],
   "uncertainty": 0.32,
@@ -159,7 +155,7 @@
 ```
 
 ### GIAO DIỆN 3: Bằng chứng (evidence) — ĐÃ BỎ API riêng (2026-11-27)
-M1 không còn `news_evidence`/`get_top_news()`. M2 tạo mảng `"evidence"` từ giá trị feature trong Feature Store và các cột evidence `*_level` (`dxy_level`, `sp500_level`, `oil_level`, `us10y_level`, `gold_sma_50_level`); Agent M1 chỉ được dẫn lại đúng các chuỗi evidence M2 trả về.
+M1 không còn `news_evidence`/`get_top_news()` và không còn cột `*_level`. M2 tạo mảng `"evidence"` từ giá trị feature theo `evidence_templates` trong `concepts.yaml`; Agent M1 chỉ dẫn lại đúng chuỗi M2 trả về.
 
 ---
 
@@ -196,6 +192,15 @@ Mối quan hệ giữa **M1 (Kỹ sư Dữ liệu & Agent)** và **M3 (Giám sá
 ```
 
 ---
+
+### 5.0. GIAO DIỆN dữ liệu: M1 bàn giao feature cho M3 (mới, 2026-11-27)
+* **Phương thức:** hai file CSV trong `M3_EXPORT_DIR` (mặc định `module-1/data/processed/m3/`), ghi sau mỗi lần dựng
+  Feature Store thành công (`python -m scripts.backfill`, scheduler, hoặc `python -m scripts.export_for_m3`).
+* `features_daily.csv`: index `timestamp` (ngày phiên), 21 feature đúng thứ tự `concepts.yaml`, `target_return`
+  (dòng cuối trống). Không có ô trống feature, `vol_20` > 0.
+* `gold_daily.csv`: index `timestamp`, 14 cột mức thô đã căn lịch.
+* Định dạng trùng `module-3/final/data/processed/`. M3 đọc từ thư mục M1 hoặc đặt `M3_EXPORT_DIR` trỏ sang đó
+  (cần Member 3 đồng ý và tắt bước `update_daily` của M3 để không ghi đè nhau).
 
 ### 5.1. GIAO DIỆN 3: Dòng chảy Ground-Truth Label & Prequential Evaluation Queue
 * **Nguyên lý Kỹ thuật Dữ liệu (Data Engineering):**
