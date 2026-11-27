@@ -50,9 +50,9 @@
 
 ### 1.3 Tín hiệu yếu
 
-- Theo **giả thuyết thị trường hiệu quả**, thông tin công khai đã nằm sẵn trong giá, nên lợi suất ngày gần như không dự
-  báo được. Thực nghiệm cho thấy R² ngoài mẫu của lợi suất thường không quá vài phần trăm, và trung bình lịch sử rất
-  khó thắng (Welch & Goyal 2008; Campbell & Thompson 2008).
+- Theo **giả thuyết thị trường hiệu quả** (Fama 1970), thông tin công khai đã nằm sẵn trong giá, nên lợi suất ngày gần
+  như không dự báo được. Thực nghiệm cho thấy R² ngoài mẫu của lợi suất thường không quá vài phần trăm, và trung bình
+  lịch sử rất khó thắng (Welch & Goyal 2008; Campbell & Thompson 2008).
 - Lợi suất vàng ngày có trung bình khoảng 0,04%/phiên, độ lệch chuẩn khoảng 1,16%: tín hiệu nhỏ hơn nhiễu khoảng 30 lần.
 - Hệ quả cho thiết kế:
   1. luôn phải so với **mốc ngây thơ** (dự báo 0 và trung bình lịch sử);
@@ -75,8 +75,8 @@
 ### 2.1 Nguồn và căn lịch
 
 - 14 chuỗi miễn phí: vàng GC=F, bạc SI=F, DXY, lãi suất thực DFII10, lãi suất 2 năm DGS2, lãi suất qua đêm EFFR,
-  lạm phát kỳ vọng T10YIE, dầu CL=F, S&P 500, chỉ số rủi ro địa chính trị GPR ngày (tổng, đe doạ, hành động), lượng vàng
-  quỹ GLD, vị thế đầu cơ CFTC.
+  lạm phát kỳ vọng T10YIE, dầu CL=F, S&P 500, chỉ số rủi ro địa chính trị GPR ngày (tổng, đe doạ, hành động; Caldara &
+  Iacoviello 2022), lượng vàng quỹ GLD, vị thế đầu cơ CFTC.
 - Mọi chuỗi căn theo lịch phiên vàng. Mỗi chuỗi có **độ trễ công bố** riêng: chuỗi nào chốt hoặc công bố sau giờ đóng
   cửa vàng thì ở phiên $t$ chỉ dùng giá trị của ngày $t-1$. Không nội suy.
 
@@ -97,6 +97,10 @@ trong `config/concepts.yaml`, dùng cho phần giải thích (XAI):
 | Geopolitical Risk (địa chính trị) | `gpr_ratio_30`, `gpr_threat_minus_act` |
 | Investment Demand (cầu đầu tư) | `gld_flow_5` |
 | Speculative Positioning (vị thế đầu cơ) | `cftc_net`, `cftc_net_chg_4w` |
+
+Các quan hệ kinh tế đứng sau những concept này đã được bàn nhiều trong văn liệu về vàng: xem tổng quan của O'Connor et
+al. (2015); vàng là nơi trú ẩn khi thị trường cổ phiếu giảm mạnh (Baur & Lucey 2010); vàng, lạm phát và lãi suất thực
+(Erb & Harvey 2013).
 
 ### 2.3 Chuẩn hoá feature đóng băng
 
@@ -146,12 +150,18 @@ Mỗi phiên $t$ của đoạn online, theo đúng thứ tự:
 2. cả ba pipeline dự báo phiên $t$;
 3. sai số được ghi khi nhãn đến.
 
-Dự báo luôn đi trước, học đi sau (Dawid 1984; Gama et al. 2013). Mỗi dự báo vì vậy là dự báo ngoài mẫu thật.
+Dự báo luôn đi trước, học đi sau (Dawid 1984; Gama et al. 2013). Mỗi dự báo vì vậy là dự báo ngoài mẫu thật. Nhãn đến
+trễ 1 phiên, nên đây là đánh giá với nhãn trễ (delayed labelling; Grzenda et al. 2020).
 
 ### 4.2 Vì sao không dùng k-fold ngẫu nhiên
 
-Chuỗi thời gian có phụ thuộc theo thời gian. Xáo trộn rồi chia fold nghĩa là dùng tương lai để dự báo quá khứ, tức rò
-rỉ. Mọi phép tách trong dự án đều theo thời gian (kiểu `TimeSeriesSplit`): tune học 2003–2006, thi thử 2007–2008.
+Chuỗi thời gian có phụ thuộc theo thời gian, trái với giả định của cross-validation thông thường. Vì vậy cách đánh giá
+chuẩn trong dự báo là giữ phần cuối chuỗi làm đoạn test (Tashman 2000). Văn liệu có hai ngoại lệ: với chuỗi dừng,
+Bergmeir & Benítez (2012) không thấy hậu quả thực tế rõ rệt và đề xuất chia fold theo khối liền nhau; với model tự hồi
+quy thuần có sai số không tự tương quan, k-fold thường vẫn hợp lệ (Bergmeir et al. 2018). Bài toán ở đây không thuộc
+hai trường hợp đó: quan hệ có thể đổi theo thời gian (mục 7) và học online phải đi đúng thứ tự thời gian, nên xáo trộn
+rồi chia fold nghĩa là dùng tương lai để dự báo quá khứ, tức rò rỉ. Mọi phép tách trong dự án đều theo thời gian (kiểu
+`TimeSeriesSplit`): tune học 2003–2006, thi thử 2007–2008.
 
 ### 4.3 Các chốt chặn rò rỉ
 
@@ -178,14 +188,16 @@ rỉ. Mọi phép tách trong dự án đều theo thời gian (kiểu `TimeSeri
 
   Sai số nhỏ được phạt như MSE, sai số lớn chỉ phạt tuyến tính như MAE. Nhờ vậy vài ngày cực đoan không kéo lệch model,
   điều quan trọng với lợi suất có đuôi dày.
-- **Một bước SGD** với bước học hằng $\eta$ và phạt L2 hệ số $\alpha$:
+- **Một bước SGD** (gốc từ phương pháp xấp xỉ ngẫu nhiên của Robbins & Monro 1951) với bước học hằng $\eta$ và phạt
+  L2 hệ số $\alpha$:
 
   $$w \leftarrow w + \eta\,\big(\psi(r)\,z - \alpha w\big), \qquad \psi(r) = \operatorname{clip}(r, -\delta, \delta)$$
 
 - **Polyak averaging** (mục 6.3): dự báo dùng trọng số trung bình $\bar w$ thay vì $w$.
 
 **Trong dự án:** $\delta = 1{,}35$; $\alpha = 10^{-4}$; $\eta = 10^{-4}$; pretrain 5 vòng qua 2003–2008 đúng thứ tự thời
-gian (không xáo trộn); online 1 bước mỗi phiên; Polyak 0,95. Cài bằng `sklearn.linear_model.SGDRegressor`.
+gian (không xáo trộn); online 1 bước mỗi phiên; Polyak 0,95. Cài bằng `sklearn.linear_model.SGDRegressor` của
+scikit-learn (Pedregosa et al. 2011).
 
 ### 5.2 M-PA: Passive-Aggressive (PA-I)
 
@@ -215,7 +227,8 @@ cập nhật của sklearn trùng công thức trên với $C$ = `eta0`).
 - **FIMT-DD** (Ikonomovska et al. 2011): cây Hoeffding cho hồi quy, chọn chỗ tách theo mức giảm phương sai của nhãn.
 - **Grace period:** chỉ xét tách sau mỗi $n_{\min}$ mẫu mới ở lá, cho đỡ tốn tính toán.
 
-**Trong dự án:** grace period 200 mẫu, độ tin cậy tách $\delta = 0{,}01$. Cơ chế phát hiện drift có sẵn trong cây
+**Trong dự án:** hai model cây cài bằng CapyMOA (Gomes et al. 2025), thư viện Python dùng lại MOA viết bằng Java (Bifet
+et al. 2010). Grace period 200 mẫu, độ tin cậy tách $\delta = 0{,}01$. Cơ chế phát hiện drift có sẵn trong cây
 (Page-Hinkley của FIMT-DD) bị **tắt** (ngưỡng $10^9$), để mọi phản ứng với drift chỉ đến từ lớp P3 dùng chung cho cả 4
 model. Lá dự báo bằng trung bình nhãn của các mẫu rơi vào lá.
 
@@ -307,7 +320,8 @@ online chỉ hơn offline một chút, đúng như kết quả: tune chọn $\et
 
 ### 7.1 Định nghĩa
 
-Concept drift là khi phân phối đồng thời $P_t(x, y)$ thay đổi theo thời gian (Widmer & Kubat 1996; Gama et al. 2014).
+Concept drift là khi phân phối đồng thời $P_t(x, y)$ thay đổi theo thời gian (Widmer & Kubat 1996; Gama et al. 2014;
+Lu et al. 2019).
 Viết $P(x, y) = P(x)\,P(y \mid x)$ thì có ba nguồn:
 
 | Loại | Cái gì đổi | Ví dụ với vàng | Ảnh hưởng tới dự báo |
@@ -383,9 +397,9 @@ không trừ mức thấp nhất mà dùng trung bình chạy làm mốc, nên l
 
 ### 8.4 Kiểm định Kolmogorov–Smirnov cho đầu vào
 
-KS hai mẫu so hai phân phối bằng khoảng cách lớn nhất giữa hai hàm phân phối tích luỹ:
+KS hai mẫu (Kolmogorov 1933; Smirnov 1948) so hai phân phối bằng khoảng cách lớn nhất giữa hai hàm phân phối tích luỹ:
 $D = \sup_x |F_1(x) - F_2(x)|$. Áp cho từng feature giữa cửa sổ tham chiếu và cửa sổ gần nhất; vì kiểm 21 feature cùng
-lúc nên dùng ngưỡng Bonferroni $\alpha/21$.
+lúc nên dùng ngưỡng Bonferroni $\alpha/21$ (Dunn 1961).
 
 ### 8.5 Trong dự án: bộ phát hiện của P3
 
@@ -413,7 +427,8 @@ Với mọi bộ phát hiện có $\text{ARL}_0 \ge \gamma$, trễ phát hiện 
 $$\text{trễ} \gtrsim \frac{\ln \gamma}{\mathrm{KL}}$$
 
 trong đó KL là phân kỳ Kullback–Leibler giữa phân phối sau và trước thay đổi, tính cho một phiên (Lorden 1971; Lai
-1998). CUSUM biết trước tham số đạt giới hạn này khi $\gamma$ lớn. KL đo **lượng thông tin mỗi phiên mang về thay đổi**.
+1998). CUSUM biết trước tham số đạt giới hạn này khi $\gamma$ lớn, và là bộ tối ưu đúng theo tiêu chí của Lorden
+(Moustakides 1986). KL đo **lượng thông tin mỗi phiên mang về thay đổi**.
 
 ### 9.2 Quy ra R² cho bài toán lợi suất
 
@@ -544,6 +559,9 @@ bỏ replay thì P3 về ngang P2 (mục 14).
 MAE phản ánh sai số "ngày thường" tốt hơn và hợp với loss Huber, ε-insensitive của hai model tuyến tính.
 
 ### 11.2 Mốc ngây thơ
+
+Khi dữ liệu phụ thuộc theo thời gian, mốc ngây thơ có thể rất khó thắng, nên phải so với nó mới biết model có học được
+gì (Žliobaitė et al. 2015, cho bài toán phân loại trên dòng dữ liệu).
 
 - **Dự báo 0:** $\hat y_t = 0$, tương đương bước ngẫu nhiên (random walk) cho log giá.
 - **Trung bình lịch sử:** $\hat y_t$ = trung bình mọi lợi suất đã biết trước phiên dự báo (từ 18/02/2003). Đây là mốc
@@ -725,88 +743,182 @@ Chi tiết: `results/metrics_all_pipelines.md` (4 thước đo × 4 model × 5 p
 
 ## 16. Tài liệu tham khảo
 
-> Thông tin xuất bản ghi theo hiểu biết chung của các tài liệu kinh điển; nên kiểm lại số tập, số trang trước khi trích
-> vào luận văn.
+> Định dạng APA 7. Đã đối chiếu ngày 17/11/2026 với Crossref (DOI), OpenAlex, arXiv và trang chính thức (JMLR,
+> PMLR, NeurIPS, ESANN, Cornell eCommons). Bản BibTeX cùng nội dung, mỗi mục ghi nguồn đã kiểm:
+> `final/references.bib`. Còn theo trích dẫn chuẩn, chưa đối chiếu được với nguồn gốc: số trang WESCON của Widrow &
+> Hoff (1960); trang cuối của Engle (1982), Dawid (1984), Newey & West (1987); tập, số, trang bản in của Lu et al.
+> (2019), lấy theo arXiv; tập 24, người biên tập và nhà xuất bản của McCloskey & Cohen (1989); số 2 của Holm (1979);
+> tên tạp chí của Kolmogorov (1933). Bài ESANN của Gomes et al. (2018) không ghi số trang.
+>
+> Bổ sung ngày 17/11/2026 cho các đoạn trước đó chưa có nguồn (17 tài liệu): Fama (1970); Caldara & Iacoviello
+> (2022); O'Connor et al. (2015); Baur & Lucey (2010); Erb & Harvey (2013); Pedregosa et al. (2011); Bifet et al.
+> (2010); Gomes et al. (2025); Moustakides (1986); Kolmogorov (1933); Smirnov (1948); Dunn (1961); Žliobaitė et
+> al. (2015); Grzenda et al. (2020); Tashman (2000); Bergmeir & Benítez (2012); Bergmeir et al. (2018).
 
-**Bài toán và mốc dự báo**
+**Bài toán, mốc dự báo, độ biến động**
+- Fama, E. F. (1970). Efficient capital markets: A review of theory and empirical work. *The Journal of Finance*,
+  *25*(2), 383–417. https://doi.org/10.1111/j.1540-6261.1970.tb00518.x
 - Welch, I., & Goyal, A. (2008). A comprehensive look at the empirical performance of equity premium prediction. *Review
-  of Financial Studies*, 21(4).
-- Campbell, J. Y., & Thompson, S. B. (2008). Predicting excess stock returns out of sample. *Review of Financial
-  Studies*, 21(4).
-- Engle, R. F. (1982). Autoregressive conditional heteroscedasticity. *Econometrica*, 50(4).
-- Bollerslev, T. (1986). Generalized autoregressive conditional heteroskedasticity. *Journal of Econometrics*, 31(3).
+  of Financial Studies*, *21*(4), 1455–1508. https://doi.org/10.1093/rfs/hhm014
+- Campbell, J. Y., & Thompson, S. B. (2008). Predicting excess stock returns out of sample: Can anything beat the
+  historical average? *Review of Financial Studies*, *21*(4), 1509–1531. https://doi.org/10.1093/rfs/hhm055
+- Engle, R. F. (1982). Autoregressive conditional heteroscedasticity with estimates of the variance of United Kingdom
+  inflation. *Econometrica*, *50*(4), 987–1007. https://doi.org/10.2307/1912773
+- Bollerslev, T. (1986). Generalized autoregressive conditional heteroskedasticity. *Journal of Econometrics*, *31*(3),
+  307–327. https://doi.org/10.1016/0304-4076(86)90063-1
+
+**Dữ liệu và concept**
+- Caldara, D., & Iacoviello, M. (2022). Measuring geopolitical risk. *American Economic Review*, *112*(4), 1194–1225.
+  https://doi.org/10.1257/aer.20191823
+- O'Connor, F. A., Lucey, B. M., Batten, J. A., & Baur, D. G. (2015). The financial economics of gold — A survey.
+  *International Review of Financial Analysis*, *41*, 186–205. https://doi.org/10.1016/j.irfa.2015.07.005
+- Baur, D. G., & Lucey, B. M. (2010). Is gold a hedge or a safe haven? An analysis of stocks, bonds and gold. *Financial
+  Review*, *45*(2), 217–229. https://doi.org/10.1111/j.1540-6288.2010.00244.x
+- Erb, C. B., & Harvey, C. R. (2013). The golden dilemma. *Financial Analysts Journal*, *69*(4), 10–42.
+  https://doi.org/10.2469/faj.v69.n4.1
 
 **Model và học online**
-- Huber, P. J. (1964). Robust estimation of a location parameter. *Annals of Mathematical Statistics*, 35(1).
-- Robbins, H., & Monro, S. (1951). A stochastic approximation method. *Annals of Mathematical Statistics*, 22(3).
-- Widrow, B., & Hoff, M. E. (1960). Adaptive switching circuits. *IRE WESCON Convention Record*.
-- Ruppert, D. (1988). Efficient estimations from a slowly convergent Robbins–Monro process. Technical report, Cornell.
+- Huber, P. J. (1964). Robust estimation of a location parameter. *The Annals of Mathematical Statistics*, *35*(1),
+  73–101. https://doi.org/10.1214/aoms/1177703732
+- Robbins, H., & Monro, S. (1951). A stochastic approximation method. *The Annals of Mathematical Statistics*, *22*(3),
+  400–407. https://doi.org/10.1214/aoms/1177729586
+- Widrow, B., & Hoff, M. E. (1960). Adaptive switching circuits. In *IRE WESCON Convention Record, Part 4* (pp. 96–104).
+- Ruppert, D. (1988). *Efficient estimations from a slowly convergent Robbins-Monro process* (Technical Report No. 781).
+  School of Operations Research and Industrial Engineering, Cornell University. https://hdl.handle.net/1813/8664
 - Polyak, B. T., & Juditsky, A. B. (1992). Acceleration of stochastic approximation by averaging. *SIAM Journal on
-  Control and Optimization*, 30(4).
-- Benveniste, A., Métivier, M., & Priouret, P. (1990). *Adaptive Algorithms and Stochastic Approximations*. Springer.
+  Control and Optimization*, *30*(4), 838–855. https://doi.org/10.1137/0330046
+- Benveniste, A., Métivier, M., & Priouret, P. (1990). *Adaptive algorithms and stochastic approximations*. Springer.
+  https://doi.org/10.1007/978-3-642-75894-2
 - Crammer, K., Dekel, O., Keshet, J., Shalev-Shwartz, S., & Singer, Y. (2006). Online passive-aggressive algorithms.
-  *Journal of Machine Learning Research*, 7.
-- Hoeffding, W. (1963). Probability inequalities for sums of bounded random variables. *JASA*, 58(301).
-- Domingos, P., & Hulten, G. (2000). Mining high-speed data streams. *KDD*.
+  *Journal of Machine Learning Research*, *7*(19), 551–585. https://www.jmlr.org/papers/v7/crammer06a.html
+- Hoeffding, W. (1963). Probability inequalities for sums of bounded random variables. *Journal of the American
+  Statistical Association*, *58*(301), 13–30. https://doi.org/10.1080/01621459.1963.10500830
+- Domingos, P., & Hulten, G. (2000). Mining high-speed data streams. In *Proceedings of the Sixth ACM SIGKDD
+  International Conference on Knowledge Discovery and Data Mining* (pp. 71–80). ACM.
+  https://doi.org/10.1145/347090.347107
 - Ikonomovska, E., Gama, J., & Džeroski, S. (2011). Learning model trees from evolving data streams. *Data Mining and
-  Knowledge Discovery*, 23(1).
-- Oza, N. C., & Russell, S. (2001). Online bagging and boosting. *AISTATS*.
-- Gomes, H. M., et al. (2017). Adaptive random forests for evolving data stream classification. *Machine Learning*,
-  106.
+  Knowledge Discovery*, *23*(1), 128–168. https://doi.org/10.1007/s10618-010-0201-y
+- Oza, N. C., & Russell, S. J. (2001). Online bagging and boosting. In *Proceedings of the Eighth International Workshop
+  on Artificial Intelligence and Statistics* (Proceedings of Machine Learning Research, Vol. R3, pp. 229–236). PMLR.
+  https://proceedings.mlr.press/r3/oza01a.html
+- Gomes, H. M., Bifet, A., Read, J., Barddal, J. P., Enembreck, F., Pfahringer, B., Holmes, G., & Abdessalem, T. (2017).
+  Adaptive random forests for evolving data stream classification. *Machine Learning*, *106*(9–10), 1469–1495.
+  https://doi.org/10.1007/s10994-017-5642-8
 - Gomes, H. M., Barddal, J. P., Ferreira, L. E. B., & Bifet, A. (2018). Adaptive random forests for data stream
-  regression. *ESANN*.
-- Gunasekara, N., Pfahringer, B., Gomes, H. M., & Bifet, A. (2024). Gradient boosted trees for evolving data streams.
-  *Machine Learning*, 113.
+  regression. In *Proceedings of the European Symposium on Artificial Neural Networks, Computational Intelligence and
+  Machine Learning (ESANN 2018)*. https://www.esann.org/sites/default/files/proceedings/legacy/es2018-183.pdf
+- Gunasekara, N., Pfahringer, B., Gomes, H., & Bifet, A. (2024). Gradient boosted trees for evolving data streams.
+  *Machine Learning*, *113*(5), 3325–3352. https://doi.org/10.1007/s10994-024-06517-y
+
+**Phần mềm**
+- Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., Blondel, M., Prettenhofer, P., Weiss,
+  R., Dubourg, V., Vanderplas, J., Passos, A., Cournapeau, D., Brucher, M., Perrot, M., & Duchesnay, É. (2011).
+  Scikit-learn: Machine learning in Python. *Journal of Machine Learning Research*, *12*(85), 2825–2830.
+  https://www.jmlr.org/papers/v12/pedregosa11a.html
+- Bifet, A., Holmes, G., Kirkby, R., & Pfahringer, B. (2010). MOA: Massive online analysis. *Journal of Machine Learning
+  Research*, *11*(52), 1601–1604. https://www.jmlr.org/papers/v11/bifet10a.html
+- Gomes, H. M., Lee, A., Gunasekara, N., Sun, Y., Cassales, G. W., Liu, J., Heyden, M., Cerqueira, V., Bahri, M., Koh,
+  Y. S., Pfahringer, B., & Bifet, A. (2025). *CapyMOA: Efficient machine learning for data streams and online continual
+  learning in Python* (arXiv:2502.07432). arXiv. https://arxiv.org/abs/2502.07432
 
 **Concept drift và phát hiện thay đổi**
-- Page, E. S. (1954). Continuous inspection schemes. *Biometrika*, 41.
-- Hinkley, D. V. (1971). Inference about the change-point from cumulative sum tests. *Biometrika*, 58(3).
-- Lorden, G. (1971). Procedures for reacting to a change in distribution. *Annals of Mathematical Statistics*, 42(6).
+- Page, E. S. (1954). Continuous inspection schemes. *Biometrika*, *41*(1/2), 100–115.
+  https://doi.org/10.1093/biomet/41.1-2.100
+- Hinkley, D. V. (1971). Inference about the change-point from cumulative sum tests. *Biometrika*, *58*(3), 509–523.
+  https://doi.org/10.1093/biomet/58.3.509
+- Lorden, G. (1971). Procedures for reacting to a change in distribution. *The Annals of Mathematical Statistics*,
+  *42*(6), 1897–1908. https://doi.org/10.1214/aoms/1177693055
+- Moustakides, G. V. (1986). Optimal stopping times for detecting changes in distributions. *The Annals of Statistics*,
+  *14*(4), 1379–1387. https://doi.org/10.1214/aos/1176350164
 - Lai, T. L. (1998). Information bounds and quick detection of parameter changes in stochastic systems. *IEEE
-  Transactions on Information Theory*, 44(7).
+  Transactions on Information Theory*, *44*(7), 2917–2929. https://doi.org/10.1109/18.737522
 - Widmer, G., & Kubat, M. (1996). Learning in the presence of concept drift and hidden contexts. *Machine Learning*,
-  23(1).
-- Bifet, A., & Gavaldà, R. (2007). Learning from time-changing data with adaptive windowing. *SIAM SDM*.
+  *23*(1), 69–101. https://doi.org/10.1007/BF00116900
+- Bifet, A., & Gavaldà, R. (2007). Learning from time-changing data with adaptive windowing. In *Proceedings of the 2007
+  SIAM International Conference on Data Mining* (pp. 443–448). Society for Industrial and Applied Mathematics.
+  https://doi.org/10.1137/1.9781611972771.42
 - Gama, J., Žliobaitė, I., Bifet, A., Pechenizkiy, M., & Bouchachia, A. (2014). A survey on concept drift adaptation.
-  *ACM Computing Surveys*, 46(4).
-- Lu, J., et al. (2019). Learning under concept drift: A review. *IEEE TKDE*, 31(12).
-- Giacomini, R., & Rossi, B. (2009). Detecting and predicting forecast breakdowns. *Review of Economic Studies*, 76(2).
+  *ACM Computing Surveys*, *46*(4), 1–37. https://doi.org/10.1145/2523813
+- Lu, J., Liu, A., Dong, F., Gu, F., Gama, J., & Zhang, G. (2019). Learning under concept drift: A review. *IEEE
+  Transactions on Knowledge and Data Engineering*, *31*(12), 2346–2363. https://doi.org/10.1109/TKDE.2018.2876857
+- Giacomini, R., & Rossi, B. (2009). Detecting and predicting forecast breakdowns. *Review of Economic Studies*,
+  *76*(2), 669–705. https://doi.org/10.1111/j.1467-937X.2009.00545.x
 - Harvey, D. I., Leybourne, S. J., Sollis, R., & Taylor, A. M. R. (2021). Real-time detection of regimes of
-  predictability in the U.S. equity premium. *Journal of Applied Econometrics*, 36(1).
+  predictability in the US equity premium. *Journal of Applied Econometrics*, *36*(1), 45–70.
+  https://doi.org/10.1002/jae.2794
+- Kolmogorov, A. N. (1933). Sulla determinazione empirica di una legge di distribuzione. *Giornale dell'Istituto
+  Italiano degli Attuari*, *4*, 83–91.
+- Smirnov, N. (1948). Table for estimating the goodness of fit of empirical distributions. *The Annals of Mathematical
+  Statistics*, *19*(2), 279–281. https://doi.org/10.1214/aoms/1177730256
+- Dunn, O. J. (1961). Multiple comparisons among means. *Journal of the American Statistical Association*, *56*(293),
+  52–64. https://doi.org/10.1080/01621459.1961.10482090
 
 **Continual learning**
-- McCloskey, M., & Cohen, N. J. (1989). Catastrophic interference in connectionist networks. *Psychology of Learning
-  and Motivation*, 24.
-- French, R. M. (1999). Catastrophic forgetting in connectionist networks. *Trends in Cognitive Sciences*, 3(4).
-- Robins, A. (1995). Catastrophic forgetting, rehearsal and pseudorehearsal. *Connection Science*, 7(2).
-- Vitter, J. S. (1985). Random sampling with a reservoir. *ACM Transactions on Mathematical Software*, 11(1).
-- Kirkpatrick, J., et al. (2017). Overcoming catastrophic forgetting in neural networks. *PNAS*, 114(13).
-- Lopez-Paz, D., & Ranzato, M. (2017). Gradient episodic memory for continual learning. *NeurIPS*.
-- Rolnick, D., et al. (2019). Experience replay for continual learning. *NeurIPS*.
-- Chaudhry, A., et al. (2019). On tiny episodic memories in continual learning. arXiv:1902.10486.
-- Parisi, G. I., et al. (2019). Continual lifelong learning with neural networks: A review. *Neural Networks*, 113.
+- McCloskey, M., & Cohen, N. J. (1989). Catastrophic interference in connectionist networks: The sequential learning
+  problem. In G. H. Bower (Ed.), *Psychology of learning and motivation* (Vol. 24, pp. 109–165). Academic Press.
+  https://doi.org/10.1016/S0079-7421(08)60536-8
+- French, R. M. (1999). Catastrophic forgetting in connectionist networks. *Trends in Cognitive Sciences*, *3*(4),
+  128–135. https://doi.org/10.1016/S1364-6613(99)01294-2
+- Robins, A. (1995). Catastrophic forgetting, rehearsal and pseudorehearsal. *Connection Science*, *7*(2), 123–146.
+  https://doi.org/10.1080/09540099550039318
+- Vitter, J. S. (1985). Random sampling with a reservoir. *ACM Transactions on Mathematical Software*, *11*(1), 37–57.
+  https://doi.org/10.1145/3147.3165
+- Kirkpatrick, J., Pascanu, R., Rabinowitz, N., Veness, J., Desjardins, G., Rusu, A. A., Milan, K., Quan, J., Ramalho,
+  T., Grabska-Barwinska, A., Hassabis, D., Clopath, C., Kumaran, D., & Hadsell, R. (2017). Overcoming catastrophic
+  forgetting in neural networks. *Proceedings of the National Academy of Sciences*, *114*(13), 3521–3526.
+  https://doi.org/10.1073/pnas.1611835114
+- Lopez-Paz, D., & Ranzato, M. (2017). Gradient episodic memory for continual learning. *Advances in Neural Information
+  Processing Systems*, *30*.
+  https://proceedings.neurips.cc/paper_files/paper/2017/file/f87522788a2be2d171666752f97ddebb-Paper.pdf
+- Rolnick, D., Ahuja, A., Schwarz, J., Lillicrap, T., & Wayne, G. (2019). Experience replay for continual learning.
+  *Advances in Neural Information Processing Systems*, *32*.
+  https://proceedings.neurips.cc/paper_files/paper/2019/file/fa7cdfad1a5aaf8370ebeda47a1ff1c3-Paper.pdf
+- Chaudhry, A., Rohrbach, M., Elhoseiny, M., Ajanthan, T., Dokania, P. K., Torr, P. H. S., & Ranzato, M. (2019). *On
+  tiny episodic memories in continual learning* (arXiv:1902.10486). arXiv. https://arxiv.org/abs/1902.10486
+- Parisi, G. I., Kemker, R., Part, J. L., Kanan, C., & Wermter, S. (2019). Continual lifelong learning with neural
+  networks: A review. *Neural Networks*, *113*, 54–71. https://doi.org/10.1016/j.neunet.2019.01.012
 
 **Đánh giá và kiểm định dự báo**
-- Dawid, A. P. (1984). Statistical theory: The prequential approach. *JRSS Series A*, 147(2).
+- Dawid, A. P. (1984). Present position and potential developments: Some personal views: Statistical theory: The
+  prequential approach. *Journal of the Royal Statistical Society. Series A (General)*, *147*(2), 278–292.
+  https://doi.org/10.2307/2981683
 - Gama, J., Sebastião, R., & Rodrigues, P. P. (2013). On evaluating stream learning algorithms. *Machine Learning*,
-  90(3).
+  *90*(3), 317–346. https://doi.org/10.1007/s10994-012-5320-9
+- Žliobaitė, I., Bifet, A., Read, J., Pfahringer, B., & Holmes, G. (2015). Evaluation methods and decision theory for
+  classification of streaming data with temporal dependence. *Machine Learning*, *98*(3), 455–482.
+  https://doi.org/10.1007/s10994-014-5441-4
+- Grzenda, M., Gomes, H. M., & Bifet, A. (2020). Delayed labelling evaluation for data streams. *Data Mining and
+  Knowledge Discovery*, *34*(5), 1237–1266. https://doi.org/10.1007/s10618-019-00654-y
+- Tashman, L. J. (2000). Out-of-sample tests of forecasting accuracy: An analysis and review. *International Journal of
+  Forecasting*, *16*(4), 437–450. https://doi.org/10.1016/S0169-2070(00)00065-0
+- Bergmeir, C., & Benítez, J. M. (2012). On the use of cross-validation for time series predictor evaluation.
+  *Information Sciences*, *191*, 192–213. https://doi.org/10.1016/j.ins.2011.12.028
+- Bergmeir, C., Hyndman, R. J., & Koo, B. (2018). A note on the validity of cross-validation for evaluating
+  autoregressive time series prediction. *Computational Statistics & Data Analysis*, *120*, 70–83.
+  https://doi.org/10.1016/j.csda.2017.11.003
 - Diebold, F. X., & Mariano, R. S. (1995). Comparing predictive accuracy. *Journal of Business & Economic Statistics*,
-  13(3).
+  *13*(3), 253–263. https://doi.org/10.1080/07350015.1995.10524599
 - Newey, W. K., & West, K. D. (1987). A simple, positive semi-definite, heteroskedasticity and autocorrelation
-  consistent covariance matrix. *Econometrica*, 55(3).
+  consistent covariance matrix. *Econometrica*, *55*(3), 703–708. https://doi.org/10.2307/1913610
 - Harvey, D., Leybourne, S., & Newbold, P. (1997). Testing the equality of prediction mean squared errors.
-  *International Journal of Forecasting*, 13(2).
-- Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of Statistics*, 6(2).
+  *International Journal of Forecasting*, *13*(2), 281–291. https://doi.org/10.1016/S0169-2070(96)00719-4
+- Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of Statistics*,
+  *6*(2), 65–70. https://www.jstor.org/stable/4615733
 - McNemar, Q. (1947). Note on the sampling error of the difference between correlated proportions or percentages.
-  *Psychometrika*, 12(2).
-- Pesaran, M. H., & Timmermann, A. (1992). A simple nonparametric test of predictive performance. *Journal of Business
-  & Economic Statistics*, 10(4).
+  *Psychometrika*, *12*(2), 153–157. https://doi.org/10.1007/BF02295996
+- Pesaran, M. H., & Timmermann, A. (1992). A simple nonparametric test of predictive performance. *Journal of Business &
+  Economic Statistics*, *10*(4), 461–465. https://doi.org/10.1080/07350015.1992.10509922
 - Clark, T. E., & West, K. D. (2007). Approximately normal tests for equal predictive accuracy in nested models.
-  *Journal of Econometrics*, 138(1).
-- White, H. (2000). A reality check for data snooping. *Econometrica*, 68(5).
-- Hansen, P. R. (2005). A test for superior predictive ability. *Journal of Business & Economic Statistics*, 23(4).
-- Politis, D. N., & Romano, J. P. (1994). The stationary bootstrap. *JASA*, 89(428).
-- Giacomini, R., & White, H. (2006). Tests of conditional predictive ability. *Econometrica*, 74(6).
+  *Journal of Econometrics*, *138*(1), 291–311. https://doi.org/10.1016/j.jeconom.2006.05.023
 - Giacomini, R., & Rossi, B. (2010). Forecast comparisons in unstable environments. *Journal of Applied Econometrics*,
-  25(4).
-- Hansen, P. R., Lunde, A., & Nason, J. M. (2011). The model confidence set. *Econometrica*, 79(2).
+  *25*(4), 595–620. https://doi.org/10.1002/jae.1177
+- White, H. (2000). A reality check for data snooping. *Econometrica*, *68*(5), 1097–1126.
+  https://doi.org/10.1111/1468-0262.00152
+- Hansen, P. R. (2005). A test for superior predictive ability. *Journal of Business & Economic Statistics*, *23*(4),
+  365–380. https://doi.org/10.1198/073500105000000063
+- Politis, D. N., & Romano, J. P. (1994). The stationary bootstrap. *Journal of the American Statistical Association*,
+  *89*(428), 1303–1313. https://doi.org/10.1080/01621459.1994.10476870
+- Giacomini, R., & White, H. (2006). Tests of conditional predictive ability. *Econometrica*, *74*(6), 1545–1578.
+  https://doi.org/10.1111/j.1468-0262.2006.00718.x
+- Hansen, P. R., Lunde, A., & Nason, J. M. (2011). The model confidence set. *Econometrica*, *79*(2), 453–497.
+  https://doi.org/10.3982/ECTA5771

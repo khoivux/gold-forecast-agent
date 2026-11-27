@@ -8,7 +8,9 @@ không ghi gì vào ``final/results/`` và không dùng để ra quyết định
   báo P1, P2, P3 trùng hệt lượt chạy B đầy đủ ở phiên đó; đường dự báo và các mốc drift trước đó cũng trùng;
 - phiên cuối đã có nhãn thì từ chối dự báo;
 - JSON có đủ hai trường Agent của M1 đang đọc (``champion_model``, ``drift_detected``) và nhất quán bên trong;
-- nhật ký: chạy lại cùng phiên thì thay dòng cũ, ``actual`` được điền khi phiên đó đã có nhãn.
+- nhật ký: chạy lại cùng phiên thì thay dòng cũ, ``actual`` được điền khi phiên đó đã có nhãn;
+- học tăng dần: lưu model, hôm sau nạp lại, học 1 phiên mới rồi dự báo (kể cả học bù nhiều phiên) ra dự báo trùng
+  hệt lượt chạy liền mạch đã lưu; chạy lại cùng ngày không học thêm.
 """
 
 from __future__ import annotations
@@ -22,7 +24,9 @@ import pytest
 
 from final.experiment.config import RESULTS_DIR, load_detectors, load_experiment, load_tuned
 from final.experiment.data import Dataset
-from final.experiment.forecast import MODEL, PIPELINE, RECENT, log_record, payload, run_forecast, update_log
+from final.experiment.forecast import (MODEL, PIPELINE, RECENT, forecast_live, load_state, log_record, payload,
+                                       run_forecast, update_log)
+from final.experiment.runner import PIPELINES
 
 CUT = pd.Timestamp("2025-06-30")                 # một phiên giữa đoạn test của thiết kế B
 STORED = RESULTS_DIR / "B" / MODEL / "seed1"     # lượt chạy B đã lưu của model dùng cho demo
@@ -120,3 +124,34 @@ def test_log_replaces_same_session_and_fills_actual(forecast, cut, tmp_path):
     assert math.isclose(log["actual"].iloc[0], cut.y[-2])
     assert np.isnan(log["actual"].iloc[1])
     assert len(pd.read_csv(path)) == 2
+
+
+def _cut(full: Dataset, day: pd.Timestamp) -> Dataset:
+    """Snapshot đến hết ``day``, xoá nhãn phiên cuối."""
+    data = full.until(day)
+    y = data.y.copy()
+    y[-1] = np.nan
+    return Dataset(data.dates, data.feature_names, data.X_raw, data.sigma, y)
+
+
+def test_incremental_learning_matches_continuous_run(config, stored, tmp_path):
+    """Lưu model, hôm sau nạp lại, học phiên mới rồi dự báo: trùng hệt lượt chạy liền mạch đã lưu."""
+    predictions, drift = stored
+    full = Dataset.load(config)
+    days = full.dates[full.dates >= CUT][:8]
+    path = tmp_path / "state.pkl.gz"
+    tuned, detectors = load_tuned(), load_detectors()
+    fc, update = forecast_live(_cut(full, days[0]), config, tuned, detectors, path)
+    assert update["mode"] == "rebuild" and path.exists()
+    learned = update["sessions_learned_total"]
+    for day, new in ((days[1], 1), (days[2], 1), (days[3], 1), (days[7], 4)):   # 4 = bỏ lỡ 3 ngày rồi học bù
+        fc, update = forecast_live(_cut(full, day), config, tuned, detectors, path)
+        assert update["mode"] == "incremental" and update["learned_now"] == new, update
+        learned += new
+        assert update["sessions_learned_total"] == learned == load_state(path).learned
+        for p in PIPELINES:
+            assert np.isclose(fc.forecasts[p], predictions.loc[day, p], **TOL), (day, p)
+        assert fc.result.drift_events["timestamp"].tolist() == drift.loc[drift["timestamp"] < day, "timestamp"].tolist()
+    json.dumps(payload(fc, "test", None, update), allow_nan=False)
+    again, update = forecast_live(_cut(full, days[7]), config, tuned, detectors, path)
+    assert update["mode"] == "incremental" and update["learned_now"] == 0 and again.forecasts == fc.forecasts

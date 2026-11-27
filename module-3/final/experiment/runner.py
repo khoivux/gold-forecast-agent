@@ -37,6 +37,7 @@ class RunResult:
     models: dict[str, Model] = field(default_factory=dict)            # start (sau pretrain P2/P3), p1, p2, p3 cuối
     snapshots: dict[str, list[tuple[int, Model]]] = field(default_factory=dict)   # D5: pipeline → (chế độ, model)
     weights: dict[str, pd.DataFrame] = field(default_factory=dict)    # tuyến tính: trọng số dự báo từng phiên
+    live: dict = field(default_factory=dict)    # trạng thái cuối để học tiếp (forecast.py): p1, p2, p3, forecasts, learned
 
 
 def pretrain(name: str, params: dict, prepared: Prepared, idx: np.ndarray, seed: int) -> Model:
@@ -144,7 +145,8 @@ def run(prepared: Prepared, name: str, params: dict, continual: ContinualConfig,
                     for key, rows in weights.items() if rows}
     return RunResult(predictions, events, [prepared.dates[s] for s in p3.warnings], cost, forgetting,
                      models={"start": base, "p1": p1, "p2": p2, "p3": p3.model},
-                     snapshots={k: v for k, v in snapshots.items() if v}, weights=trajectories)
+                     snapshots={k: v for k, v in snapshots.items() if v}, weights=trajectories,
+                     live={"p1": p1, "p2": p2, "p3": p3, "forecasts": forecasts, "learned": learned})
 
 
 def run_offline_retrain(prepared: Prepared, name: str, params: dict, seed: int, every: int) -> pd.Series:
