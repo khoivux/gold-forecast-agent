@@ -1,20 +1,25 @@
-# Du lieu tho tai ve -- tai lai bang: python build_dataset.py
-data/raw/
-
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .env
 
-# .gitignore o goc repo chan *.csv (quy tac danh cho du lieu tho). Bang ket qua
-# va dataset da can khop LA san pham cua do an nen phai nam trong git.
-!results/**/*.csv
-!data/processed/*.csv
+# Code cu (luu tham khao) co .gitignore rieng: experiments/.gitignore
 
-# ...nhung hai file nay tai sinh duoc bang mot lenh chay va nang ~1.5 MB moi cai
-results/**/predictions.csv
-results/**/fading_curves.csv
+# final/: du lieu tho va du lieu "song" (cap nhat moi sang boi update_daily) khong vao git;
+# dung lai bang python -m final.data_pipeline.update_daily. Du lieu cho luan van la snapshot ben duoi.
+final/data/raw/
+final/data/processed/
+final/logs/
+# snapshot du lieu chot cho luan van: gold_daily + features vao git, file tho chi de tren may
+!final/data/snapshot_*/*.csv
+final/data/snapshot_*/raw/
+# bằng chứng thử nghiệm (ngưỡng giả lập, bảng tune, kết quả chạy) vào git
+!final/results/**/*.csv
+# model cây (ARF, SGBR) hàng trăm MB mỗi lượt: chỉ giữ trên máy; model tuyến tính (vài KB) vào git
+final/results/*/arf/*/models/
+final/results/*/sgbr/*/models/
+!final/results/*/sgd/*/models/*.pkl.gz
+!final/results/*/pa/*/models/*.pkl.gz
 
-# Dump du bao / mang trung gian -- tai sinh bang cach chay lai script tuong ung
-results/complementary_pred_*.csv
-results/explain_arrays.npz
+# moi truong ao rieng cua module-3 (CapyMOA + Java), tao lai bang python -m venv .venv
+.venv/

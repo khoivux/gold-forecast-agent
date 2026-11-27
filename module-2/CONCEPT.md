@@ -31,17 +31,24 @@ DATN/
 └── requirements.txt         ← Dependencies
 
 module-3/                    ← [M3] Online + Continual Learning (độc lập, dữ liệu THEO NGÀY)
-├── config/online_config.yaml  ← mọi hằng số: mốc chia, 8 chế độ thị trường, α, ngưỡng
-├── build_dataset.py           ← tải + căn dữ liệu (yfinance + FRED)
-├── data_io/                   ← download.py, align.py
-├── features/                  ← online_features.py (bộ tạo feature có trạng thái)
-├── core/                      ← prequential.py, delay_queue.py, normalizer.py, pretrain.py
-├── learners/                  ← base.py (B1), online.py (CapyMOA), periodic.py (B2)
-├── metrics/                   ← accuracy, fading, inference, drift_response, cost
-├── plots/                     ← G1, G2, G3
-├── experiments/               ← run_experiment.py, tune_pretrain.py
-├── tests/                     ← test_leakage.py (13 test)
-└── results/                   ← bảng CSV + hình PNG
+├── README.md                  ← sơ đồ module-3
+├── final/                     ← CODE CUỐI CÙNG (từ 09/11/2026)
+│   ├── config/                  data.yaml (14 chuỗi, độ trễ), concepts.yaml (21 feature → 10 concept),
+│   │                            experiment.yaml, detectors.yaml + tuned.yaml (sinh tự động)
+│   ├── data_pipeline/           tải thô, căn lịch, cập nhật hằng ngày, snapshot
+│   ├── features/                build_features.py (21 feature log return)
+│   ├── experiment/              thử nghiệm 3 pipeline × 4 model (protocol: experiment_protocol.md)
+│   ├── results/                 ngưỡng drift (giả lập), tune 2003–2008, kết quả chạy
+│   ├── tests/                   chống rò rỉ, canh giữ feature, kiểm tra trước khi chạy thử nghiệm
+│   └── data/                    feature_shortlist.md, snapshot_2026-11-06/ (dữ liệu chốt)
+└── experiments/               ← CODE CŨ (vòng 1–38), giữ để tham khảo; chạy từ module-3/experiments/
+    ├── config/online_config.yaml  ← mọi hằng số: mốc chia, 8 chế độ thị trường, α, ngưỡng
+    ├── build_dataset.py           ← tải + căn dữ liệu (yfinance + FRED)
+    ├── data_io/ features/ core/ learners/ continual/ metrics/ plots/
+    ├── experiments/               ← 68 script thí nghiệm (run_experiment.py, ...)
+    ├── tests/                     ← test_leakage.py, test_learners.py
+    ├── results/                   ← bảng CSV + hình PNG
+    └── README.md, EXPERIMENTS.md, feature.md
 ```
 
 ---
@@ -123,7 +130,7 @@ số quên vừa phải (0,0686) vì trí nhớ suy giảm theo hàm mũ.
 
 **H2 phát biểu lại:** online đạt độ chính xác ngang retrain theo lô trên toàn bộ
 lịch sử với 1/63 chi phí và không lưu dữ liệu; thắng áp đảo retrain cửa sổ trượt.
-Chi tiết từng vòng: `module-3/EXPERIMENTS.md`.
+Chi tiết từng vòng: `module-3/experiments/EXPERIMENTS.md`.
 
 B1 (dự báo lợi suất 0) **quá yếu** cho tài sản có xu hướng: vàng tăng
 $1.200 → $4.190 trong 2017–2026. Benchmark đúng theo literature (Welch &
