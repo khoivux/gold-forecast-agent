@@ -24,7 +24,7 @@ module-3/
 
 ```bash
 pip install pandas numpy pyyaml xlrd openpyxl pytest scikit-learn==1.9.1 capymoa==0.15.1   # CapyMOA cần JDK 11+
-python -m final.data_pipeline.update_daily     # tải phần mới + dựng gold_daily.csv và features_daily.csv
+python -m final.data_pipeline.update_daily     # chỉ cần khi dựng lại dữ liệu của M3 (chốt snapshot, test_features)
 python -m pytest final/tests -q -p no:faulthandler   # chống rò rỉ, canh giữ, kiểm tra trước khi chạy, dự báo, hình
 ```
 
@@ -51,13 +51,16 @@ python -m pytest final/tests -q -p no:faulthandler   # chống rò rỉ, canh gi
 - **Dự báo hằng ngày cho demo** (SGD + P3, bàn giao cho M1; không thuộc protocol, nhật ký mục 13):
   `python -m final.experiment.forecast` → `final/data/processed/forecast_latest.json` (+ `forecast_log.csv`);
   `--snapshot` để thử trên snapshot. Model được lưu (`forecast_state.pkl.gz`): mỗi lần chạy nạp lại, học các
-  phiên mới rồi dự báo; `--rebuild` để học lại từ 2003. Cần `.venv` (CapyMOA + Java); `run_daily_update.bat` tự
-  chạy bước này sau khi cập nhật dữ liệu. Các trường JSON và đề xuất endpoint cho M1: mục M3 trong `module-2/CONCEPT.md`.
+  phiên mới rồi dự báo; `--rebuild` để học lại từ 2003. Cần `.venv` (CapyMOA + Java); `run_daily_update.bat` chạy
+  bước này và `forecast_xai`. Các trường JSON và đề xuất endpoint cho M1: mục M3 trong `module-2/CONCEPT.md`.
 
 - **Dữ liệu cho luận văn:** `final/data/snapshot_2026-11-06/` — chốt đến phiên 06/11/2026, đọc qua
   `final.data_pipeline.snapshot.load_snapshot()` (có kiểm tra SHA-256). Không tải thêm vào snapshot.
-- **Dữ liệu "sống":** `final/data/processed/` — cập nhật mỗi sáng 07:00 (Task Scheduler gọi
-  `final/data_pipeline/run_daily_update.bat`), dùng cho dự báo hằng ngày (`forecast`), không vào git.
+- **Dữ liệu "sống":** bảng `features_daily` trong database của module-1
+  (`module-1/data/raw/market_quotes_raw.sqlite`; đổi bằng `data.live_db` trong `data.yaml` hoặc biến `M1_DB_PATH`).
+  M3 chỉ đọc. M1 cập nhật lúc 00:30 New York, thứ Ba–thứ Bảy, nên hẹn Task Scheduler gọi
+  `final/data_pipeline/run_daily_update.bat` sau mốc đó (từ 13:00 giờ Việt Nam). Kết quả dự báo ghi vào
+  `final/data/processed/`, không vào git.
 - **Bộ 21 feature đã chốt 09/11/2026** (quy tắc L10): danh sách ở `final/config/concepts.yaml`, công thức ở
   `final/features/build_features.py`, lý do và giới hạn dữ liệu ở `final/data/feature_shortlist.md`.
 

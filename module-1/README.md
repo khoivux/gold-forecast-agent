@@ -23,7 +23,7 @@ flowchart LR
 
     subgraph SERVING["3. Phục Vụ & Điều Phối"]
         M2_OUT["Bàn giao M2:<br/>21 Features Parquet + manifest"]
-        M3_OUT["Bàn giao M3:<br/>features_daily.csv + gold_daily.csv"]
+        M3_OUT["Bàn giao M3:<br/>bảng SQLite features_daily"]
         AGENT["LangGraph Agent<br/>(5 Tools)"]
         UI["FastAPI Gateway<br/>+ Streamlit Dashboard"]
     end
@@ -77,7 +77,7 @@ Thị trường tài chính thế giới luân chuyển liên tục qua **3 phi�
 2. **Bằng chứng (Evidence):** không còn cung cấp tiêu đề bài báo; bằng chứng là giá trị feature/chỉ số (GPR, DXY, lợi suất...) trong Explanation Object của M2.
 
 ### 📌 3.2. Bàn giao cho Member 3 (Continual Learning & Drift Monitoring)
-* **File feature:** `data/processed/m3/features_daily.csv` (21 feature + `target_return`) và `gold_daily.csv`, đúng định dạng `module-3/final/data/processed/`.
+* **Feature:** M3 đọc bảng `features_daily` trong `data/raw/market_quotes_raw.sqlite` (21 feature + `target_return` + `gold_price`). File CSV trong `data/processed/m3/` vẫn xuất để đối chiếu.
 * **API Đẩy Nhãn Đáo Hạn:** Khi nến $t+24\text{h}$ xuất hiện, worker nền tự động tính lợi suất thực tế $y_t$ và gọi `POST /api/v1/continual/labels` sang M3 phục vụ đánh giá tiền suy luận (Prequential Evaluation).
 
 ### 📌 3.3. Bàn giao cho Người Dùng Cuối (User & Hội Đồng Đồ Án)

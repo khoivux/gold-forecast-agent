@@ -5,6 +5,18 @@
 
 ---
 
+## 2026-11-27 — Module 3 đọc feature từ database của M1
+
+| Hạng mục | Thay đổi | File |
+|---|---|---|
+| Bên đọc | `forecast.py`, `forecast_xai.py` đọc bảng `features_daily` (chỉ đọc) thay cho CSV | `module-3/final/experiment/` |
+| Lịch | `run_daily_update.bat` của M3 không tải dữ liệu nữa; phải chạy sau khi M1 cập nhật (từ 13:00 giờ VN) | `module-3/final/data_pipeline/` |
+
+- **Ảnh hưởng M1:** bảng `features_daily` (cột `date`, `gold_price`, 21 feature, `target_return`, `built_at`) giờ là
+  giao diện với M3; đổi tên cột hay tên bảng phải báo M3. File CSV trong `M3_EXPORT_DIR` vẫn xuất nhưng M3 không đọc.
+
+---
+
 ## 2026-11-27 — Lưu feature vào SQLite cạnh dữ liệu thô
 
 | Hạng mục | Thay đổi | File |

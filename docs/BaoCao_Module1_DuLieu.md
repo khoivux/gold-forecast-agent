@@ -105,7 +105,7 @@ sequenceDiagram
     B->>DB: Đọc dữ liệu thô
     B->>Q: Kiểm tra chất lượng
     alt Đạt
-        Q->>FS: Ghi bản mới và file bàn giao cho Module 3
+        Q->>FS: Ghi bản mới (Parquet và bảng SQLite cho Module 3)
     else Không đạt
         Q-->>S: Từ chối, giữ bản cũ
     end
@@ -406,7 +406,7 @@ flowchart TD
     E --> G{"7. Quality Gate"}
     G -- "Đạt" --> W[("8. Feature Store<br/>Parquet, CSV, manifest, phiên bản, bảng SQLite")]
     G -- "Không đạt" --> K["Giữ nguyên bản cũ, ghi log"]
-    W --> M3["Module 3<br/>features_daily.csv, gold_daily.csv"]
+    W --> M3["Module 3<br/>đọc bảng features_daily"]
     W --> M2["Module 2 và Agent / Dashboard"]
 ```
 
@@ -508,18 +508,18 @@ flowchart LR
         T2c["versions/ - 10 bản gần nhất"]
         T2d["bảng SQLite features_daily"]
     end
-    subgraph T3["Bàn giao Module 3"]
-        T3a["features_daily.csv"]
-        T3b["gold_daily.csv"]
+    subgraph T3["Module 3"]
+        T3a["đọc bảng features_daily (chỉ đọc)"]
+        T3b["CSV đối chiếu"]
     end
     T1 -->|"căn chỉnh, tạo đặc trưng, Quality Gate"| T2
     T2 --> T3
 ```
 
-| Tiêu chí | SQLite | Parquet | CSV bàn giao |
+| Tiêu chí | SQLite | Parquet | CSV đối chiếu |
 |---|---|---|---|
-| Vai trò | Giữ dữ liệu thô và bảng đặc trưng mới nhất | Ma trận cho huấn luyện và phục vụ | Giao diện với Module 3 |
-| Lý do chọn | Không cần máy chủ, ghi đè idempotent | Lưu theo cột, giữ kiểu dữ liệu, gọn | Đúng định dạng Module 3 đọc |
+| Vai trò | Giữ dữ liệu thô; bảng đặc trưng là giao diện với Module 3 | Ma trận cho huấn luyện và phục vụ | Xem và đối chiếu |
+| Lý do chọn | Không cần máy chủ, ghi đè idempotent | Lưu theo cột, giữ kiểu dữ liệu, gọn | Mở được bằng công cụ thông thường |
 | Truy vết | `ingested_at`, `ingest_log` | Mã băm, mã commit, kết quả kiểm tra | Sinh cùng lượt dựng |
 | Dung lượng | khoảng 17 MB | khoảng 1,0 MB (CSV cùng nội dung 2,9 MB) | — |
 

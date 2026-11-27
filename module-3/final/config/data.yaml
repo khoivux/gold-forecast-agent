@@ -15,6 +15,12 @@ data:
   # hang ngay cho du bao thuc te; snapshot thi khong doi. Chot ngay 09/11/2026.
   snapshot: "2026-11-06"
 
+  # Du lieu "song" cho du bao hang ngay: bang feature trong SQLite cua module-1 (M1 thay ca bang sau khi
+  # du lieu qua kiem soat chat luong). M3 chi doc. Duong dan tinh tu module-3/final; bien moi truong
+  # M1_DB_PATH de tro sang noi khac.
+  live_db: "../../module-1/data/raw/market_quotes_raw.sqlite"
+  live_table: "features_daily"
+
   # Phien san KHONG chot gia nhung Yahoo van ghi mot dong (lay tu vong 27 cua module-3).
   drop_sessions:
     - "2006-09-04"   # Labor Day, gia vang lap y nguyen

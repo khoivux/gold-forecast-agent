@@ -22,7 +22,7 @@ Feature Store  data/processed/features_point_in_time.{parquet,csv} + features_ma
    │            + bảng SQLite features_daily (cùng database với dữ liệu thô)
    │  features/export.py
    ▼
-Module 3: data/processed/m3/{features_daily.csv, gold_daily.csv}      M1 Agent / API / Streamlit đọc parquet
+File CSV: data/processed/m3/ (Module 3 đọc bảng SQLite features_daily)  M1 Agent / API / Streamlit đọc parquet
 ```
 
 Chạy: `python -m scripts.backfill` (toàn bộ lịch sử) · `python -m data_agent.scheduler [--once]`
