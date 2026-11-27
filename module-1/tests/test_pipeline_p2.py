@@ -13,7 +13,7 @@ from data_agent.gdelt_events import summarize_events
 from data_agent.storage import log_ingest, read_sql, upsert_df
 from features import builder
 from features.export import export_for_m2
-from tests.test_pipeline_p0 import _panel, no_news  # noqa: F401
+from tests.test_pipeline_p0 import _panel
 
 
 def test_parse_fomc_current_and_cross_month():
@@ -67,7 +67,7 @@ def test_ingest_log_and_ingested_at_columns():
     assert (row["source"], row["ok"], row["error"]) == ("raw_macro", 0, "boom")
 
 
-def test_manifest_and_versioned_parquet(no_news, monkeypatch, tmp_path):  # noqa: F811
+def test_manifest_and_versioned_parquet(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "FEATURE_STORE_PATH", tmp_path / "fs.parquet")
     monkeypatch.setattr(config, "PROCESSED_DIR", tmp_path)
     feats = builder.build_feature_matrix(_panel())
@@ -79,7 +79,7 @@ def test_manifest_and_versioned_parquet(no_news, monkeypatch, tmp_path):  # noqa
     assert len(list((tmp_path / "versions").glob("*.parquet"))) == 1
 
 
-def test_export_uses_agents_md_names(no_news):  # noqa: F811
+def test_export_uses_agents_md_names():
     out = export_for_m2(builder.build_feature_matrix(_panel()))
     assert {"timestamp", "gold_price", "target_return"} <= set(out.columns)
     assert not {"timestamp_utc", "gold_close", "target_return_next_24h"} & set(out.columns)

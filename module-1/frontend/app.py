@@ -47,9 +47,6 @@ with left:
     st.subheader("🧭 Market Concepts")
     for ctx in exp["contexts"]:
         st.progress(min(abs(ctx["score"]) * 200, 1.0), text=f"{ctx['name']} – {ctx['strength']}")
-    st.subheader("📰 Evidence")
-    for n in tools.get_top_news(limit=5):
-        st.markdown(f"- [{n['headline']}]({n['url']}) · _{n['source']}_")
 
 with right:
     st.subheader("💬 Hỏi AI Agent")
