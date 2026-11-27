@@ -1,19 +1,21 @@
-"""Test P2: lịch sự kiện, CPI vintage, GDELT Events, manifest/phiên bản, export cho M2."""
+"""Test: parser nguồn dữ liệu, ingest log, manifest/phiên bản, file bàn giao M3."""
 from __future__ import annotations
 
+import io
 import json
+import zipfile
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from data_agent import cleaner, config
+from data_agent import cleaner, collector, config
 from data_agent.collector import parse_fomc_dates
 from data_agent.gdelt_events import summarize_events
 from data_agent.storage import log_ingest, read_sql, upsert_df
-from features import builder
-from features.export import export_for_m2
-from tests.test_pipeline_p0 import _panel
+from features import builder, formulas
+from features.export import export_for_m3
+from tests.helpers import raw_series
 
 
 def test_parse_fomc_current_and_cross_month():
@@ -28,26 +30,6 @@ def test_parse_fomc_historical_excludes_conference_calls():
     assert parse_fomc_dates(html, 2008) == ["2008-01-30", "2008-03-18"]
 
 
-def test_calendar_features_days_to_next_and_flags(monkeypatch):
-    cal = pd.DataFrame({"date": ["2024-01-31", "2024-02-13", "2024-03-20"], "event": ["fomc", "cpi", "fomc"]})
-    monkeypatch.setattr(cleaner, "read_sql", lambda *a, **k: cal)
-    idx = pd.DatetimeIndex(["2024-01-30", "2024-01-31", "2024-02-01", "2024-03-21"])
-    f = cleaner.load_calendar_features(idx)
-    assert f["is_fomc_day"].tolist() == [0, 1, 0, 0]
-    assert f["days_to_next_event"].iloc[:3].tolist() == [1, 0, 12]
-    assert np.isnan(f["days_to_next_event"].iloc[3])  # ngoài phạm vi lịch => NaN, không bịa
-
-
-def test_cpi_uses_real_publication_date_from_vintage(monkeypatch):
-    raw = pd.DataFrame({"date": ["2024-01-01"], "series": "cpi", "value": [300.0]})
-    vint = pd.DataFrame({"series": ["cpi"], "date": ["2024-01-01"], "realtime_start": ["2024-02-13"]})
-    monkeypatch.setattr(cleaner, "read_sql", lambda q, *a, **k: vint if "vintage" in q else raw)
-    idx = pd.bdate_range("2024-02-01", "2024-02-20")
-    out = cleaner.load_macro_point_in_time(idx)["cpi"]
-    assert out.loc["2024-02-12"] != out.loc["2024-02-12"]      # NaN trước ngày công bố (lag 45d cũ sẽ trễ hơn)
-    assert out.loc["2024-02-13"] == 300.0
-
-
 def test_summarize_gdelt_events_weights_and_rus_usa():
     raw = pd.DataFrame({
         "actor1_country": ["RUS", "USA", "FRA"], "actor2_country": ["USA", "RUS", "DEU"],
@@ -59,6 +41,66 @@ def test_summarize_gdelt_events_weights_and_rus_usa():
     assert s["tone_mean"] == pytest.approx((-60 + 20 - 80) / 40)
 
 
+def test_nyfed_effr_keeps_only_effr_rows(monkeypatch):
+    csv = b"Effective Date,Rate Type,Rate (%)\n01/03/2024,EFFR,5.33\n01/03/2024,OBFR,5.31\n01/02/2024,EFFR,5.32\n"
+    monkeypatch.setattr(collector, "_http_get", lambda *a, **k: csv)
+    out = collector.fetch_nyfed_effr("2024-01-01")
+    assert out.values.tolist() == [["2024-01-02", "effr", 5.32], ["2024-01-03", "effr", 5.33]]
+
+
+def test_gld_tonnes_skips_holiday_rows(monkeypatch):
+    buf = io.BytesIO()
+    pd.DataFrame({"Date": ["02-Jan-2024", "01-Jan-2024", "03-Jan-2024"],
+                  "Tonnes of Gold": [879.1, "HOLIDAY", 0]}).to_excel(
+        buf, sheet_name="US GLD Historical Archive", index=False)
+    monkeypatch.setattr(collector, "_http_get", lambda *a, **k: buf.getvalue())
+    assert collector.fetch_gld_tonnes().values.tolist() == [["2024-01-02", "gld_tonnes", 879.1]]
+
+
+def test_cftc_net_over_open_interest_and_user_agent(monkeypatch):
+    table = pd.DataFrame({
+        "CFTC Contract Market Code": ["088691", "084691"], "As of Date in Form YYYY-MM-DD": ["2024-01-02"] * 2,
+        "Noncommercial Positions-Long (All)": [300, 1], "Noncommercial Positions-Short (All)": [100, 0],
+        "Open Interest (All)": [400, 1]})
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("annual.txt", table.to_csv(index=False))
+    agents = []
+
+    def fake(url, user_agent="Mozilla/5.0", timeout=60):
+        agents.append(user_agent)
+        return buf.getvalue()
+
+    monkeypatch.setattr(collector, "_http_get", fake)
+    out = collector.fetch_cftc_net("2024-03-01")  # lùi BUFFER_DAYS vẫn trong 2024
+    assert out.iloc[0].tolist() == ["2024-01-02", "cftc_net", 0.5]
+    assert set(agents) == {config.CFTC_USER_AGENT}
+
+
+def test_fred_failure_falls_back_to_treasury(monkeypatch):
+    curves = {"nominal": pd.DataFrame({"2 Yr": [4.3], "10 Yr": [4.0]}, index=pd.DatetimeIndex(["2024-01-02"])),
+              "real": pd.DataFrame({"10 YR": [1.75]}, index=pd.DatetimeIndex(["2024-01-02"]))}
+    monkeypatch.setattr(collector, "_treasury_curve", lambda curve, start: curves[curve])
+    monkeypatch.setattr(config, "FRED_API_KEY", "")
+    failed: list[str] = []
+    out = collector.fetch_fred_series("2024-01-01", failed).set_index("series")["value"]
+    assert out["us02y"] == 4.3 and out["tips_real_yield"] == 1.75 and out["breakeven_10y"] == 2.25
+    assert "DGS10" in failed and "DGS2" not in failed
+
+
+def test_market_quotes_drop_todays_unfinished_bar(monkeypatch):
+    import sys
+    import types
+
+    today = pd.Timestamp.now(tz=config.SESSION_TZ).tz_localize(None).normalize()
+    idx = pd.DatetimeIndex([today - pd.Timedelta(days=3), today], name="Date")
+    cols = pd.MultiIndex.from_product([list(config.MARKET_TICKERS), ["Open", "High", "Low", "Close", "Volume"]])
+    frame = pd.DataFrame(1.0, index=idx, columns=cols)
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(download=lambda *a, **k: frame))
+    out = collector.fetch_market_quotes("2024-01-01")
+    assert set(out["date"]) == {idx[0].strftime("%Y-%m-%d")}
+
+
 def test_ingest_log_and_ingested_at_columns():
     upsert_df(pd.DataFrame({"date": ["2024-01-02"], "series": ["us10y"], "value": [4.0]}), "raw_macro")
     log_ingest("raw_macro", "raw_macro", 1, False, "boom")
@@ -67,20 +109,37 @@ def test_ingest_log_and_ingested_at_columns():
     assert (row["source"], row["ok"], row["error"]) == ("raw_macro", 0, "boom")
 
 
+def test_load_raw_series_reads_every_panel_source():
+    upsert_df(pd.DataFrame({"date": ["2024-01-02"], "asset": ["gold"], "close": [2064.4000244]}), "raw_market_quotes")
+    upsert_df(pd.DataFrame({"date": ["2024-01-02"], "series": ["gld_tonnes"], "value": [879.1]}), "raw_macro")
+    raw = cleaner.load_raw_series()
+    assert set(raw) == set(config.PANEL_SOURCES)
+    assert raw["gold_price"].iloc[0] == 2064.400024 and raw["gld_tonnes"].iloc[0] == 879.1  # làm tròn 6 chữ số
+    assert raw["effr"].empty
+
+
 def test_manifest_and_versioned_parquet(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "FEATURE_STORE_PATH", tmp_path / "fs.parquet")
     monkeypatch.setattr(config, "PROCESSED_DIR", tmp_path)
-    feats = builder.build_feature_matrix(_panel())
+    feats = builder.build_feature_matrix(cleaner.align(raw_series()))
     builder.write_feature_store(feats)
     m = json.loads((tmp_path / "features_manifest.json").read_text(encoding="utf-8"))
-    assert m["rows"] == len(feats) and "gold_return_24h" in m["model_features"]
-    assert "date" not in m["model_features"] and "dxy_level" not in m["model_features"]
-    assert "dxy_level" in m["evidence_columns"] and "vix_level" in m["model_features"]
+    assert m["rows"] == len(feats) and m["model_features"] == formulas.feature_names()
+    assert m["target"] == "target_return" and len(m["concepts"]) == 10
+    stored = pd.read_parquet(tmp_path / "fs.parquet")
+    assert list(stored.columns) == ["date", "timestamp", "gold_price", *formulas.feature_names(), "target_return"]
     assert len(list((tmp_path / "versions").glob("*.parquet"))) == 1
 
 
-def test_export_uses_agents_md_names():
-    out = export_for_m2(builder.build_feature_matrix(_panel()))
-    assert {"timestamp", "gold_price", "target_return"} <= set(out.columns)
-    assert not {"timestamp_utc", "gold_close", "target_return_next_24h"} & set(out.columns)
-    assert "vix_level" in out.columns and "dxy_level" in out.columns
+def test_export_for_m3_format(tmp_path):
+    """Đúng cách M3 đọc: index `timestamp`, 21 feature + target, dòng cuối nhãn trống."""
+    panel = cleaner.align(raw_series())
+    feats = builder.build_feature_matrix(panel)
+    paths = export_for_m3(feats, panel, tmp_path)
+    read = lambda p: pd.read_csv(p, parse_dates=["timestamp"], index_col="timestamp")  # noqa: E731
+    out, gold = read(paths["features"]), read(paths["gold"])
+    assert list(out.columns) == [*formulas.feature_names(), "target_return"]
+    assert list(gold.columns) == list(config.PANEL_SOURCES)
+    assert not out[formulas.feature_names()].isna().any().any() and (out["vol_20"] > 0).all()
+    assert np.isnan(out["target_return"].iloc[-1]) and out["target_return"].iloc[:-1].notna().all()
+    assert paths["features"].name == "features_daily.csv" and paths["gold"].name == "gold_daily.csv"
