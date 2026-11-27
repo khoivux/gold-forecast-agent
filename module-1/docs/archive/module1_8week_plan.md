@@ -1,4 +1,7 @@
 # KẾ HOẠCH HÀNH ĐỘNG CHI TIẾT 8 TUẦN — MODULE 1
+
+> ⚠️ **Cập nhật 2026-11-27:** M1 đã **bỏ `news_evidence`** (GDELT DOC + FinBERT/lexicon), `get_top_news()`, intent tin tức của Agent và nút Event/Entity từ bài báo trong Knowledge Graph. Các mục bên dưới nói về bài báo, `russia_us_conflict_intensity`, `news_sentiment_mean`, `news_volume` là **lịch sử thiết kế, không còn hiệu lực**. Toàn bộ **Knowledge Graph** (`knowledge_graph/`, `kg_nodes`/`kg_edges`, tool KG) và Evidence Store cũng đã bỏ. Xem `docs/CHANGELOG_M1.md` (2026-11-27).
+
 ## Data Pipeline, Data Agent, LangGraph AI Agent & Streamlit Dashboard
 
 > **Dành riêng cho:** Member 1 (Data Engineer & Agent Platform Engineer)  

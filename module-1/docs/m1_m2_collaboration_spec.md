@@ -1,4 +1,7 @@
 # PHÂN CÔNG NHIỆM VỤ CHI TIẾT & HỢP ĐỒNG GIAO TIẾP LIÊN MODULE
+
+> ⚠️ **Cập nhật 2026-11-27:** M1 đã bỏ thu thập tin tức (`news_evidence`, `get_top_news()`, FinBERT/lexicon) và Knowledge Graph. Các mục thuộc M1 bên dưới đã sửa theo hiện trạng; danh sách feature đầy đủ ở `data_catalog.md`. Phần của M2/M3 giữ nguyên.
+
 ## Tương tác toàn diện giữa Member 1 (Data & Agent), Member 2 (ML & XAI) và Member 3 (Continual Learning)
 
 > **Tài liệu phối hợp kiến trúc & Hợp đồng dữ liệu đa module (Cross-Module Specification)**  
@@ -12,7 +15,7 @@
 |---|---|---|---|
 | **Vai trò chính** | Hạ tầng dữ liệu, Data Agent, Orchestration & Frontend | Xây dựng mô hình dự đoán, SHAP, Context Engine & XAI | Giám sát phân phối dữ liệu (Drift), Online & Continual Learning, Model Registry |
 | **Trọng tâm kỹ thuật** | Thu thập đa tài sản, xử lý chuỗi thời gian, LangGraph, FastAPI, Streamlit | Walk-forward validation, TreeExplainer, Concept Mapping, Prompt Engineering | Evidently AI, ADWIN, Page-Hinkley, Jensen-Shannon Div, River, MLflow |
-| **Đầu vào xử lý** | Raw APIs (Yahoo Finance, FRED, News/GPR Index) | Ma trận đặc trưng sạch (`.parquet`) từ Member 1 | Chuỗi lỗi thực nghiệm $e_t$ từ M1, ma trận SHAP từ M2, Model Artifacts |
+| **Đầu vào xử lý** | Raw APIs (Yahoo Finance, FRED/ALFRED, GPR Index) | Ma trận đặc trưng sạch (`.parquet`) từ Member 1 | Chuỗi lỗi thực nghiệm $e_t$ từ M1, ma trận SHAP từ M2, Model Artifacts |
 | **Đầu ra bàn giao** | Feature Store Parquet, API Gateway, Dashboard UI | Checkpoint Model (`.xgb`, `.lgb`), JSON Explanation Object | Drift Status API, Replay Buffer, Candidate Model retrained & Promotion |
 
 ---
@@ -52,11 +55,11 @@
 
 ### 3.1. Member 1 — Data Pipeline, Data Agent, AI Agent & UI Frontend
 * **Giai đoạn 1 — Dữ liệu & Hạ tầng (Tuần 1 – Tuần 4):**
-  * Tích hợp đa nguồn: Thị trường (`yfinance` gom batch Gold, DXY, VIX, Oil, S&P 500); Vĩ mô (`fredapi` lấy US10Y Yield, Real Yield, Fed Funds, CPI Vintages); Tin tức/Địa chính trị (GDELT, NewsAPI, GPR Index).
+  * Tích hợp đa nguồn: Thị trường (`yfinance` gom batch Gold, DXY, VIX, Oil, S&P 500); Vĩ mô (`fredapi` lấy US10Y Yield, Real Yield, Fed Funds, CPI Vintages); Địa chính trị (GPR Index); lịch sự kiện FOMC/CPI/NFP.
   * Chuẩn hóa múi giờ quốc tế UTC, đồng bộ lịch giao dịch (lệch phiên Vàng 24/5 vs Chứng khoán Mỹ và Trái phiếu).
   * Chống rò rỉ dữ liệu (Zero Leakage): Áp dụng strictly forward-fill (`ffill`) tối đa 3 bars cho ngày lễ; **tuyệt đối không backward-fill (`bfill`)**; quản lý publication lag (CPI trễ 2–6 tuần, US10Y trễ 1 ngày).
-  * Feature Engineering: RSI-14, MACD, Rolling Returns ($1\text{h}, 24\text{h}, 7\text{d}$), Rolling Volatility; tính `geopolitical_risk_score` chuẩn hóa từ GPR Index (Caldara & Iacoviello), `russia_us_conflict_intensity` qua Lexicon rule-based, và `news_sentiment_mean` từ GDELT tone; lưu bài báo vào SQLite Evidence Store (`news_evidence`) phục vụ trích dẫn bằng chứng thực tế cho M2 (Context Engine) và M1/M3 (Agent).
-  * Xuất bản Feature Store chuẩn hóa dạng cột: `data/processed/features_point_in_time.parquet` được partition theo thời gian (`year=YYYY/month=MM`).
+  * Feature Engineering: RSI-14, MACD, Rolling Returns ($1\text{h}, 24\text{h}, 7\text{d}$), Rolling Volatility; tính `geopolitical_risk_score`, `gpr_threat_score`, `gpr_act_score` chuẩn hóa từ GPR Index (Caldara & Iacoviello). Hiện có 39 model features (xem `data_catalog.md`).
+  * Xuất bản Feature Store chuẩn hóa dạng cột: `data/processed/features_point_in_time.parquet` (một file, kèm `features_manifest.json` và bản theo phiên bản trong `versions/`).
   * Xây dựng **Data Collection Agent** chạy nền (APScheduler/Cron) định kỳ $15\text{m}$ hoặc $1\text{h}$, có retry exponential backoff và lưu nhật ký vào SQLite/PostgreSQL.
 * **Giai đoạn 2 — Điều phối Agent & UI (Tuần 5 – Tuần 7):**
   * Xây dựng **LangGraph Agent**: Quản lý `AgentState`, điều phối các công cụ (Tool calling): `get_latest_market_data()`, `get_gold_prediction()`, `get_xai_explanation()`, `check_drift_status()`, `trigger_retrain_task()`.
@@ -102,9 +105,9 @@
 * **Phương thức:** File Apache Parquet `data/processed/features_point_in_time.parquet`.
 * **Cấu trúc dữ liệu:**
 ```text
-| timestamp_utc       | gold_return_24h | dxy_return_24h | vix_change_24h | us10y_yield_change | geopolitical_risk_score | russia_us_conflict_intensity | news_sentiment_mean | gold_rsi_14 | ... |
-|---------------------|-----------------|----------------|----------------|--------------------|-------------------------|------------------------------|---------------------|-------------|-----|
-| 2026-09-26 22:00:00 | +0.0052         | -0.0120        | +0.1500        | -0.0500            | 0.6800                  | 0.4000                       | -0.3200             | 58.2        | ... |
+| timestamp_utc       | gold_return_24h | dxy_return_24h | vix_change_24h | us10y_yield_change_24h | geopolitical_risk_score | gpr_threat_score | gold_rsi_14 | ... (39 feature) |
+|---------------------|-----------------|----------------|----------------|------------------------|-------------------------|------------------|-------------|------------------|
+| 2026-09-26 21:00:00 | +0.0052         | -0.0120        | +0.1500        | -0.0500                | 0.6800                  | 0.5900           | 58.2        | ...              |
 ```
 
 ### GIAO DIỆN 2: Explanation Object (M2 bàn giao cho M1)
@@ -141,12 +144,12 @@
       "contributing_features": [
         {"name": "vix_change_24h", "value": 0.1500, "shap": 0.0061},
         {"name": "geopolitical_risk_score", "value": 0.6800, "shap": 0.0045},
-        {"name": "russia_us_conflict_intensity", "value": 0.4000, "shap": 0.0032}
+        {"name": "gpr_threat_score", "value": 0.5900, "shap": 0.0032}
       ],
       "evidence": [
         "VIX tăng vọt 15%",
         "Chỉ số rủi ro địa chính trị GPR đạt 0.68",
-        "Tiêu đề: Căng thẳng leo thang: Mỹ công bố lệnh trừng phạt mới và điều động lực lượng"
+        "Thành phần đe doạ (GPR threat) đạt 0.59"
       ]
     }
   ],
@@ -155,21 +158,8 @@
 }
 ```
 
-### GIAO DIỆN 3: Evidence Store & Grounded Text Evidence (M1 cung cấp cho M2 & M3 & Agent)
-* **Phương thức:** Python Interface `features/evidence_store.py` hoặc truy vấn trực tiếp bảng SQLite `news_evidence` tại `data/raw/market_quotes_raw.sqlite`.
-* **Mục đích:** Cung cấp các tiêu đề tin tức thực tế (grounded evidence) để M2 chèn vào mảng `"evidence"` của Context Object, đồng thời hỗ trợ LangGraph Agent (M1) trích dẫn nguồn báo chí khi hội thoại với người dùng, loại bỏ hoàn toàn hiện tượng ảo giác (hallucination).
-* **Đặc tả hàm truy xuất:**
-```python
-def get_top_news(date: str, topic: str = "geopolitics", limit: int = 3) -> list[dict]:
-    """
-    Args:
-        date (str): Ngày cần lấy tin định dạng 'YYYY-MM-DD'
-        topic (str): 'geopolitics' | 'gold_market' | 'monetary_policy' | 'all'
-        limit (int): Số lượng bài báo trích dẫn tối đa (mặc định 3)
-    Returns:
-        list[dict]: Danh sách [{'headline': ..., 'risk_score': ..., 'source': ..., 'url': ...}]
-    """
-```
+### GIAO DIỆN 3: Bằng chứng (evidence) — ĐÃ BỎ API riêng (2026-11-27)
+M1 không còn `news_evidence`/`get_top_news()`. M2 tạo mảng `"evidence"` từ giá trị feature trong Feature Store và các cột evidence `*_level` (`dxy_level`, `sp500_level`, `oil_level`, `us10y_level`, `gold_sma_50_level`); Agent M1 chỉ được dẫn lại đúng các chuỗi evidence M2 trả về.
 
 ---
 
@@ -461,9 +451,9 @@ gantt
 
 | Tuần | Member 1 (Data & Agent) | Member 2 (ML & XAI) | Member 3 (Continual & MLOps) | Điểm chạm giao tiếp liên module |
 |---|---|---|---|---|
-| **Tuần 1** | Khảo sát API (Yahoo, FRED, News), dựng schema DB | Nghiên cứu SHAP, Concept XAI, dựng draft mapping | Setup MLflow tracking server, đọc tài liệu River & Evidently | Cả 3 chốt **Feature Registry**, danh sách **Market Concepts** và chuẩn mã lỗi API |
+| **Tuần 1** | Khảo sát API (Yahoo, FRED, GPR), dựng schema DB | Nghiên cứu SHAP, Concept XAI, dựng draft mapping | Setup MLflow tracking server, đọc tài liệu River & Evidently | Cả 3 chốt **Feature Registry**, danh sách **Market Concepts** và chuẩn mã lỗi API |
 | **Tuần 2** | Thu thập historical data, làm sạch, xử lý múi giờ UTC | Huấn luyện Linear Regression & Random Forest baseline | Prototype Drift Detection pipeline với Evidently trên dữ liệu mẫu | **M1 $\rightarrow$ M2 & M3:** Bàn giao `Dataset v1 (Historical)` để M2 train baseline và M3 test pipeline |
-| **Tuần 3** | Feature engineering (RSI, MACD, FinBERT GPR score) | Huấn luyện 6 models (XGBoost, LightGBM...), tune Optuna | Thử nghiệm online learning với River trên gold return stream | **M1 $\rightarrow$ M2 & M3:** Xuất bản `features_point_in_time.parquet` chính thức |
+| **Tuần 3** | Feature engineering (RSI, MACD, GPR score) | Huấn luyện 6 models (XGBoost, LightGBM...), tune Optuna | Thử nghiệm online learning với River trên gold return stream | **M1 $\rightarrow$ M2 & M3:** Xuất bản `features_point_in_time.parquet` chính thức |
 | **Tuần 4** | Xây dựng Data Collection Agent chạy định kỳ tự động | Tích hợp Tree-SHAP, hoàn thành Context Engine v1 | Tích hợp 4 loại Drift Detectors (D1, D2, D3, D4) trên dữ liệu thật | **M2 $\rightarrow$ M3:** Gửi SHAP matrix để M3 đo lường Explanation Drift ($D_{JS}$); **M2 $\rightarrow$ M1:** Draft Explanation Object |
 | **Tuần 5** | Dựng khung LangGraph Agent (State, Tool definitions) | Hoàn thiện Explanation JSON & LLM Prompt Template | Hoàn thành pipeline Retraining: Trigger $\rightarrow$ Replay Buffer $\rightarrow$ Champion/Candidate | **M3 $\rightarrow$ M1:** Bàn giao draft `drift-status` API; **M2 $\rightarrow$ M1:** Bàn giao module `xai/` |
 | **Tuần 6** | Tích hợp toàn diện: LangGraph kết nối M2 & M3 APIs, dựng Streamlit UI | Triển khai Explanation API endpoint `POST /api/v1/xai/explain` | Hoàn thiện Continual Learning API: `drift-status` và `retrain` async endpoint | **MỐC TÍCH HỢP QUYẾT ĐỊNH:** Chạy toàn bộ pipeline End-to-End từ nạp dữ liệu đến hiển thị UI |

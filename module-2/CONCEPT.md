@@ -379,4 +379,5 @@ M3 (nếu có) ─────────────────────�
 | 2026-10-26 | M3 | Vòng 34: `module-3/experiments/module2_vs_current.py` — dựng lại bộ đặc trưng module-1 và chạy 6 mô hình module-2 với đúng tham số; cả 6 kém trung bình lịch sử và kém M2 của module-3 (2,3–21,7% MAE). Chẩn đoán: feature dạng mức, quá phức tạp, học nhiễu |
 | 2026-10-26 | M3 | Vòng 35: `module-3/experiments/module2_folds.py` — mọi cấu hình module-3 chạy trên 22 feature module-1 (bộ tạo feature đọc cột có sẵn) và 6 mô hình module-2, đánh giá theo từng mốc chia của TimeSeriesSplit |
 | 2026-11-03 | M3 | Thêm `module-3/feature.md`: chốt 8 feature của mô hình log return (công thức, nguồn, độ trễ, luồng sinh, thống kê, VIF, ablation, giới hạn) |
+| 2026-11-27 | M1 | M1 bỏ `news_evidence` và `get_top_news()` (không kéo tin tức nữa); feature `russia_us_conflict_intensity`, `news_sentiment_mean`, `news_volume` không còn tồn tại. M2 cần gỡ `news_volume`/`conflict_intensity` khỏi `config/concepts.yaml` và lấy `evidence` của Context Object từ giá trị feature. Chi tiết: `module-1/docs/CHANGELOG_M1.md` |
 | | | *(Thêm dòng mới khi có thay đổi)* |
