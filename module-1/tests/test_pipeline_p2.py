@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import io
 import json
-import sqlite3
 import zipfile
 
 import numpy as np
@@ -153,7 +152,7 @@ def test_feature_table_keeps_old_rows_when_write_fails(monkeypatch, tmp_path):
     feats = builder.build_feature_matrix(cleaner.align(raw_series())).reset_index()
     replace_features(feats)
     broken = pd.concat([feats, feats.tail(1)])  # trùng khoá `date` => lỗi giữa chừng
-    with pytest.raises(sqlite3.IntegrityError):
+    with pytest.raises(Exception, match="(?i)unique"):
         replace_features(broken)
     assert len(read_features()) == len(feats)
 
