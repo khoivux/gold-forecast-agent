@@ -69,3 +69,7 @@ python -m pytest final/tests -q -p no:faulthandler   # chống rò rỉ, canh gi
 Toàn bộ code của các vòng thí nghiệm 1–38 (CapyMOA, B0/B1/B2, STATIC, M1a/M1b/M2/M3, kết quả, hình). Cấu trúc bên
 trong giữ nguyên nên vẫn chạy được: `cd module-3/experiments` rồi chạy theo `experiments/README.md` (cần JDK 11+ cho
 CapyMOA).
+
+## Đọc từ PostgreSQL
+
+Nếu module-1 dùng `DATABASE_URL`, module-3 đọc `features_daily` và `raw_market_quotes` từ PostgreSQL (chỉ đọc, xem `final/m1_db.py`); cần `pip install "psycopg[binary]"`. `M1_DB_PATH` vẫn ép đọc một file SQLite cụ thể.

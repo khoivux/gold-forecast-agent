@@ -16,6 +16,8 @@ EXTERNAL_DIR = RAW_DIR / "external"
 PROCESSED_DIR = DATA_DIR / "processed"
 LOG_DIR = ROOT_DIR / "logs"
 SQLITE_PATH = RAW_DIR / "market_quotes_raw.sqlite"
+# Có DATABASE_URL (postgresql://...) thì mọi bảng nằm trong PostgreSQL; để trống thì dùng file SQLite ở trên.
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 FEATURE_STORE_PATH = PROCESSED_DIR / "features_point_in_time.parquet"
 CONCEPTS_FILE = ROOT_DIR / "config" / "concepts.yaml"  # danh sách + thứ tự 21 feature (chép từ module-3)
 

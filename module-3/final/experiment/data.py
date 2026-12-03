@@ -11,40 +11,30 @@ Quy ước (protocol mục 3.2, 3.4, D4, D5, D8, D12):
 
 from __future__ import annotations
 
-import os
-import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from final.data_pipeline.download_raw import FINAL, load_config as load_data_config
+from final import m1_db
+from final.data_pipeline.download_raw import load_config as load_data_config
 from final.data_pipeline.snapshot import load_snapshot
 from final.features.build_features import TARGET, feature_names
 
 
 def read_live(path: Path | str | None = None) -> pd.DataFrame:
-    """Dữ liệu "sống": bảng feature trong SQLite của module-1, mở ở chế độ chỉ đọc.
+    """Dữ liệu "sống": bảng feature trong database của module-1 (PostgreSQL hoặc SQLite), mở ở chế độ chỉ đọc.
 
     Trả về index ``timestamp`` (ngày phiên), cột ``gold_price``, 21 feature, ``target_return`` (NaN ở phiên cuối);
-    ``attrs["built_at"]`` là lúc M1 ghi bảng. Đường dẫn: tham số ``path``, rồi biến ``M1_DB_PATH``, rồi
-    ``data.live_db`` trong ``data.yaml``.
+    ``attrs["built_at"]`` là lúc M1 ghi bảng. Cách chọn nguồn: xem ``final.m1_db``.
     """
-    cfg = load_data_config()["data"]
-    path = Path(path or os.environ.get("M1_DB_PATH") or FINAL / cfg["live_db"]).resolve()
-    table = cfg["live_table"]
-    if not path.exists():
-        raise FileNotFoundError(f"không thấy database của module-1: {path} (chạy python -m scripts.backfill trong "
-                                "module-1, hoặc đặt M1_DB_PATH)")
-    connection = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
-    try:
-        found = connection.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,))
-        if found.fetchone() is None:
-            raise ValueError(f"{path} chưa có bảng {table}: cần module-1 dựng Feature Store")
-        rows = pd.read_sql_query(f'SELECT * FROM "{table}" ORDER BY date', connection)
-    finally:
-        connection.close()
+    table = load_data_config()["data"]["live_table"]
+    src = m1_db.source(path)
+    where = "PostgreSQL của module-1" if isinstance(src, str) else str(src)   # không in chuỗi kết nối (có mật khẩu)
+    rows = m1_db.read(src, table, f'SELECT * FROM "{table}" ORDER BY date')
+    if rows is None:
+        raise ValueError(f"{where} chưa có bảng {table}: cần module-1 dựng Feature Store")
     columns = ["gold_price", *feature_names(), TARGET]
     missing = [c for c in ["date", "built_at", *columns] if c not in rows.columns]
     if missing:

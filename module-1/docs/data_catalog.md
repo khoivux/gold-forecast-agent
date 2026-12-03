@@ -125,3 +125,15 @@ Công thức được **chép nguyên từ Module 3** (bộ đã đóng băng) v
    |`ret_1`| > 0,20, nguồn quá hạn ⇒ giữ Feature Store và file M3 cũ.
 7. Kiểm bằng `pytest`: `tests/test_leakage.py` (kiểm theo thời điểm công bố), `tests/test_features.py`
    (cắt dữ liệu, đổi dữ liệu tương lai, đối chiếu snapshot của M3).
+
+## PostgreSQL (từ 2026-12-03)
+
+Trong `module-1/.env`: `DATABASE_URL=postgresql://user:password@localhost:5432/goldai`. Có biến này thì module-1 ghi và module-3 đọc từ PostgreSQL; để trống thì cả hai dùng file SQLite `data/raw/market_quotes_raw.sqlite` như cũ.
+
+- Cài driver (cả hai venv): `pip install "psycopg[binary]"`.
+- Server portable trên máy này nằm ở `%LOCALAPPDATA%\PostgreSQL-portable`, chỉ nghe `localhost`. Sau khi khởi động máy, trong `module-1`: `powershell -ExecutionPolicy Bypass -File scripts\postgres.ps1` (`stop`, `status`).
+- Chuyển dữ liệu cũ (một lần): `python -m scripts.migrate_to_postgres` (không sửa file SQLite, không ghi đè bảng đã có dữ liệu).
+- Chạy test trên PostgreSQL: đặt `TEST_DATABASE_URL` trỏ tới database thử (`goldai_test`).
+- File SQLite cũ không còn được cập nhật khi đã đặt `DATABASE_URL`.
+
+Tên bảng và cột giữ nguyên như SQLite; cột số kiểu `DOUBLE PRECISION`, ngày và thời điểm vẫn là `TEXT`.

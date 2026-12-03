@@ -1,0 +1,150 @@
+# Hướng dẫn cài đặt và chạy project
+
+Viết cho Windows + PowerShell. Mọi lệnh chạy từ **thư mục gốc** của repo, trừ khi ghi khác.
+
+## 1. Cần có trước
+
+| Phần mềm | Dùng cho | Ghi chú |
+|---|---|---|
+| Git | lấy mã nguồn | |
+| Python 3.11 trở lên | cả hai module | đã chạy thử với 3.14.7 |
+| JDK 11 trở lên | CapyMOA (module-3) | đã chạy thử với JDK 22; `java -version` phải chạy được |
+| PostgreSQL | database (tuỳ chọn) | không cài thì project dùng SQLite, bỏ qua mục 3 |
+
+Cần mạng để tải dữ liệu (Yahoo Finance, FRED, U.S. Treasury, NY Fed, GPR, SPDR, CFTC).
+
+## 2. Tải mã nguồn và cài thư viện
+
+```powershell
+git clone <địa chỉ repo> DATN
+cd DATN
+
+python -m venv module-1\.venv
+module-1\.venv\Scripts\python.exe -m pip install -r module-1\requirements.txt
+
+python -m venv module-3\.venv
+module-3\.venv\Scripts\python.exe -m pip install -r module-3\requirements.txt
+
+Copy-Item module-1\.env.example module-1\.env
+```
+
+Mỗi module có `.venv` riêng. `module-2` không cần để chạy hệ thống.
+
+Mở `module-1\.env` và điền:
+
+```
+FRED_API_KEY=            # xoá giá trị mẫu; để trống thì dùng nguồn dự phòng U.S. Treasury
+M2_XAI_URL=http://127.0.0.1:8001
+M3_CONTINUAL_URL=http://127.0.0.1:8001
+DATABASE_URL=            # để trống = SQLite; PostgreSQL xem mục 3
+```
+
+Hai URL để trống thì chat Agent trả **số giả (mock)**. Không commit file `.env`.
+
+## 3. PostgreSQL (tuỳ chọn)
+
+Chọn một trong hai cách cài.
+
+### Cách A — bộ cài Windows
+
+Tải từ <https://www.postgresql.org/download/windows/> và cài (server tự bật cùng Windows). Sau đó mở **SQL Shell (psql)**, đăng nhập bằng `postgres`:
+
+```sql
+CREATE ROLE goldai LOGIN PASSWORD 'doi-mat-khau-nay';
+CREATE DATABASE goldai OWNER goldai;
+CREATE DATABASE goldai_test OWNER goldai;   -- chỉ cần nếu chạy test trên PostgreSQL
+```
+
+### Cách B — bản portable (không cần quyền admin)
+
+Tải file zip binary từ <https://www.enterprisedb.com/download-postgresql-binaries> (đã chạy thử 18.6), giải nén để có `%LOCALAPPDATA%\PostgreSQL-portable\pgsql\bin`, rồi:
+
+```powershell
+$pg = "$env:LOCALAPPDATA\PostgreSQL-portable"
+& "$pg\pgsql\bin\initdb.exe" -D "$pg\data" -U postgres -E UTF8 --locale=C --auth=scram-sha-256 -W   # hỏi mật khẩu postgres
+powershell -ExecutionPolicy Bypass -File module-1\scripts\postgres.ps1 start
+& "$pg\pgsql\bin\psql.exe" -h localhost -U postgres -c "CREATE ROLE goldai LOGIN PASSWORD 'doi-mat-khau-nay'" -c "CREATE DATABASE goldai OWNER goldai" -c "CREATE DATABASE goldai_test OWNER goldai"
+```
+
+Bản portable **không tự bật** sau khi khởi động máy: chạy lại lệnh `postgres.ps1` (`start`, `stop`, `status`).
+
+### Khai báo cho project
+
+Trong `module-1\.env` (module-3 đọc cùng chỗ này):
+
+```
+DATABASE_URL=postgresql://goldai:doi-mat-khau-nay@localhost:5432/goldai
+```
+
+Mật khẩu có ký tự đặc biệt (`@ : / # %`) thì phải mã hoá kiểu URL; đơn giản nhất là chỉ dùng chữ và số.
+
+Đã có dữ liệu trong SQLite từ trước thì chép sang (một lần, file SQLite không bị sửa):
+
+```powershell
+cd module-1
+.venv\Scripts\python.exe -m scripts.migrate_to_postgres
+cd ..
+```
+
+## 4. Chạy
+
+```powershell
+module-1\.venv\Scripts\python.exe run_project.py
+```
+
+1. Module-1: lần đầu tải lịch sử từ 2003 (vài phút), các lần sau chỉ cập nhật phiên mới.
+2. Module-3: học online + continual, dự báo phiên kế tiếp, giải thích (XAI).
+3. Mở web tại <http://127.0.0.1:8001/> (tài liệu API ở `/docs`). `Ctrl+C` để dừng.
+
+| Tuỳ chọn | Ý nghĩa |
+|---|---|
+| `--skip-data` | không tải dữ liệu |
+| `--serve-only` | chỉ mở web trên kết quả đã có |
+| `--no-serve` | chỉ cập nhật và dự báo (chạy theo lịch) |
+| `--rebuild` | học lại mô hình từ 2003 |
+| `--no-llm` | không gọi Claude |
+
+### Giao diện chat của module-1 (tuỳ chọn)
+
+Giữ web ở trên đang chạy, mở thêm terminal:
+
+```powershell
+cd module-1
+.venv\Scripts\python.exe -m streamlit run frontend\app.py                 # http://localhost:8501
+.venv\Scripts\python.exe -m uvicorn api.main:app --port 8000              # API, chạy ở terminal khác nếu cần
+```
+
+### Lời giải thích bằng Claude (tuỳ chọn, tốn phí API)
+
+Không có key thì giải thích được dựng theo mẫu cố định. Module-3 chỉ đọc key từ biến môi trường:
+
+```powershell
+$env:ANTHROPIC_API_KEY = "<key>"
+module-1\.venv\Scripts\python.exe run_project.py
+```
+
+Chat Agent của module-1 đọc `ANTHROPIC_API_KEY` trong `module-1\.env`.
+
+## 5. Kiểm tra sau khi cài
+
+```powershell
+cd module-1; .venv\Scripts\python.exe -m pytest -q; cd ..
+cd module-3; .venv\Scripts\python.exe -m pytest final\tests -q -p no:faulthandler; cd ..   # khoảng 15 phút
+```
+
+- Test mặc định không đụng vào database thật. Muốn chạy trên PostgreSQL: `$env:TEST_DATABASE_URL="postgresql://goldai:...@localhost:5432/goldai_test"`.
+- `final\tests\test_features.py` bị bỏ qua nếu chưa dựng dữ liệu riêng của module-3; đó là bình thường.
+
+## 6. Lỗi thường gặp
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| "Không mở được database của module-1" | Server PostgreSQL chưa bật, hoặc `DATABASE_URL` sai |
+| Lỗi CapyMOA / JVM | Cài JDK 11+, mở terminal mới, thử `java -version` |
+| Lỗi thiếu `torch` | `pip install torch torchvision` trong `module-3\.venv` |
+| Cổng 8001 đã dùng | `run_project.py --port 8011` (đổi cả hai URL trong `.env`) |
+| Chat trả số giả | Điền `M2_XAI_URL`, `M3_CONTINUAL_URL`, khởi động lại |
+| Quality Gate FAIL | Một nguồn dữ liệu lỗi hoặc quá hạn; Feature Store cũ được giữ nguyên, chạy lại sau |
+| Chữ tiếng Việt lỗi trong terminal | `$env:PYTHONIOENCODING = "utf-8"` |
+
+Tài liệu chi tiết: `module-1/README.md`, `module-1/docs/data_catalog.md`, `module-3/README.md`.

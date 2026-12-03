@@ -196,3 +196,10 @@ Nhãn đáo hạn theo **phiên** (thứ Sáu → thứ Hai), `y_true = close(ph
 - Khi GDELT Events nạp xong: bật `USE_NEWS_FEATURES=true`, rebuild, so sánh walk-forward có/không feature tin tức (feature tin tức mới ở trạng thái tuỳ chọn).
 - Chưa cài `graphify` trên máy nên chưa chạy `graphify update .`.
 - `data_catalog.md`: các bảng field chi tiết phía dưới khối cập nhật vẫn là bản 22 feature.
+
+## 2026-12-03 — Hỗ trợ PostgreSQL
+
+- **Gì đổi:** `data_agent/storage.py` dùng PostgreSQL khi có `DATABASE_URL`, không thì SQLite; thêm `has_table`, `scripts/migrate_to_postgres.py`, `scripts/postgres.ps1`; thêm `psycopg` vào requirements; test chạy được trên cả hai (`TEST_DATABASE_URL`).
+- **Vì sao:** chuyển sang database server theo yêu cầu của dự án; cho phép module khác đọc qua kết nối thay vì file.
+- **Ảnh hưởng M3:** đọc qua `final/m1_db.py` (lấy `DATABASE_URL` từ môi trường hoặc `module-1/.env`); cần cài `psycopg[binary]` trong venv của M3 nếu dùng PostgreSQL. `run_project.py` kiểm bảng qua M1.
+- **Ảnh hưởng M2:** không (vẫn đọc parquet).

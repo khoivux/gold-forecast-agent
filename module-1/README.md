@@ -163,3 +163,13 @@ module-1/
 1. 📊 [docs/data_catalog.md](docs/data_catalog.md): Nguồn dữ liệu, bảng SQLite, 21 feature kèm công thức, quy tắc chống rò rỉ.
 2. 🤝 [docs/m1_m2_collaboration_spec.md](docs/m1_m2_collaboration_spec.md): Hợp đồng giao tiếp, schema JSON và phân định trách nhiệm M1 ↔ M2 ↔ M3.
 3. 🗄️ [docs/archive/](docs/archive/): Đặc tả, kế hoạch 8 tuần và hướng dẫn nguồn ban đầu (lưu trữ, không còn cập nhật).
+
+## PostgreSQL (từ 2026-12-03)
+
+Trong `module-1/.env`: `DATABASE_URL=postgresql://user:password@localhost:5432/goldai`. Có biến này thì module-1 ghi và module-3 đọc từ PostgreSQL; để trống thì cả hai dùng file SQLite `data/raw/market_quotes_raw.sqlite` như cũ.
+
+- Cài driver (cả hai venv): `pip install "psycopg[binary]"`.
+- Server portable trên máy này nằm ở `%LOCALAPPDATA%\PostgreSQL-portable`, chỉ nghe `localhost`. Sau khi khởi động máy, trong `module-1`: `powershell -ExecutionPolicy Bypass -File scripts\postgres.ps1` (`stop`, `status`).
+- Chuyển dữ liệu cũ (một lần): `python -m scripts.migrate_to_postgres` (không sửa file SQLite, không ghi đè bảng đã có dữ liệu).
+- Chạy test trên PostgreSQL: đặt `TEST_DATABASE_URL` trỏ tới database thử (`goldai_test`).
+- File SQLite cũ không còn được cập nhật khi đã đặt `DATABASE_URL`.

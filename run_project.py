@@ -30,7 +30,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 M1 = ROOT / "module-1"
 M3 = ROOT / "module-3"
-M1_DB = M1 / "data" / "raw" / "market_quotes_raw.sqlite"
 
 
 def python_of(module_dir: Path) -> str:
@@ -52,19 +51,20 @@ def run(step: str, module_dir: Path, *args: str) -> None:
 
 
 def has_features() -> bool:
-    """Database của module-1 đã có bảng features_daily chưa."""
-    if not M1_DB.exists():
-        return False
-    import sqlite3
-    con = sqlite3.connect(M1_DB.as_uri() + "?mode=ro", uri=True)
-    try:
-        return con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='features_daily'").fetchone() is not None
-    finally:
-        con.close()
+    """Database của module-1 (PostgreSQL hoặc SQLite, theo ``module-1/.env``) đã có bảng features_daily chưa."""
+    code = ("import sys; from data_agent import storage; "
+            "sys.exit(0 if storage.has_table(storage.FEATURE_TABLE) else 3)")
+    result = subprocess.call([python_of(M1), "-c", code], cwd=M1, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    if result not in (0, 3):
+        sys.exit("Không mở được database của module-1. Nếu dùng PostgreSQL, bật server: "
+                 "powershell -ExecutionPolicy Bypass -File module-1/scripts/postgres.ps1")
+    return result == 0
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    for stream in (sys.stdout, sys.stderr):      # Windows: đầu ra chuyển vào file mặc định cp1252, không in được tiếng Việt
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    ap =argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--skip-data", action="store_true", help="không tải / cập nhật dữ liệu")
     ap.add_argument("--no-serve", action="store_true", help="không mở web sau khi dự báo")
     ap.add_argument("--serve-only", action="store_true", help="chỉ mở web trên kết quả đã có")
