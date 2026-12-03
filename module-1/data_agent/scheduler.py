@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import sys
 from datetime import datetime, timedelta, timezone
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -24,7 +25,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logger = logging.getLogger("scheduler")
 
 
-async def session_eod_pipeline() -> None:
+async def session_eod_pipeline() -> bool:
+    """True nếu Feature Store được publish; lỗi chỉ ghi log để scheduler chạy nền không dừng."""
     logger.info("🔔 Pipeline cuối phiên New York bắt đầu")  # chạy sau nửa đêm NY
     now = datetime.now(timezone.utc)
     start = (now - timedelta(days=10)).strftime("%Y-%m-%d")  # cửa sổ chồng lấn an toàn
@@ -35,10 +37,12 @@ async def session_eod_pipeline() -> None:
         feats = rebuild_feature_store()  # raise QualityGateError => giữ Feature Store cũ
         await process_matured_predictions()
         logger.info("✅ Pipeline hoàn tất – mốc mới nhất %s", feats.index[-1].date())
+        return True
     except QualityGateError as e:
         logger.error("⛔ Quality Gate chặn publish, Feature Store giữ bản cũ: %s", e)
     except Exception:
         logger.exception("❌ Pipeline lỗi")
+    return False
 
 
 async def _run_forever() -> None:
@@ -56,4 +60,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--once", action="store_true")
     args = ap.parse_args()
-    asyncio.run(session_eod_pipeline() if args.once else _run_forever())
+    if args.once:  # mã thoát khác 0 để run_project.py / Task Scheduler biết là thất bại
+        sys.exit(0 if asyncio.run(session_eod_pipeline()) else 1)
+    asyncio.run(_run_forever())

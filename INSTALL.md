@@ -147,4 +147,35 @@ cd module-3; .venv\Scripts\python.exe -m pytest final\tests -q -p no:faulthandle
 | Quality Gate FAIL | Một nguồn dữ liệu lỗi hoặc quá hạn; Feature Store cũ được giữ nguyên, chạy lại sau |
 | Chữ tiếng Việt lỗi trong terminal | `$env:PYTHONIOENCODING = "utf-8"` |
 
+## 7. Tự chạy hằng ngày
+
+Mỗi lần chạy: bật PostgreSQL portable (nếu dùng) → cập nhật dữ liệu → học và dự báo. Log ở `module-1\logs\daily_<ngày>.log`.
+
+Chọn cách hẹn giờ trong **`schedule.json`** (thư mục gốc):
+
+```json
+{ "method": "windows", ... }
+```
+
+| `method` | Ai canh giờ | Giờ tính theo | Cần giữ terminal mở |
+|---|---|---|---|
+| `windows` | Windows Task Scheduler | đồng hồ máy (`windows.time`) | không |
+| `python` | tiến trình Python | `python.timezone` (mặc định New York) | có |
+| `off` | không tự chạy | | |
+
+Sau **mỗi lần sửa** `schedule.json`:
+
+```powershell
+module-1\.venv\Scripts\python.exe scripts\daily.py apply     # cài hoặc gỡ tác vụ Windows
+module-1\.venv\Scripts\python.exe scripts\daily.py serve     # chỉ khi method = python; để cửa sổ này mở
+```
+
+Lệnh khác: `daily.py run` (chạy ngay một lần), `daily.py status` (lần chạy kế và kết quả lần trước, 0 = tốt).
+
+- `windows`: chỉ chạy khi bạn **đã đăng nhập Windows**; lỡ giờ thì chạy bù; lỗi thì thử lại 3 lần, cách 30 phút.
+- `python`: đóng terminal hoặc khởi động lại máy thì phải chạy `serve` lại; máy ngủ qua giờ hẹn thì chạy bù nếu trễ không quá 6 tiếng; không tự thử lại khi lỗi.
+- Đổi giờ trong `schedule.json` khi đang `serve` thì dừng rồi chạy lại.
+- Đổi chỗ thư mục repo thì `apply` lại.
+- Không cần `python -m data_agent.scheduler` (lệnh đó chỉ chạy module-1).
+
 Tài liệu chi tiết: `module-1/README.md`, `module-1/docs/data_catalog.md`, `module-3/README.md`.
