@@ -203,3 +203,9 @@ Nhãn đáo hạn theo **phiên** (thứ Sáu → thứ Hai), `y_true = close(ph
 - **Vì sao:** chuyển sang database server theo yêu cầu của dự án; cho phép module khác đọc qua kết nối thay vì file.
 - **Ảnh hưởng M3:** đọc qua `final/m1_db.py` (lấy `DATABASE_URL` từ môi trường hoặc `module-1/.env`); cần cài `psycopg[binary]` trong venv của M3 nếu dùng PostgreSQL. `run_project.py` kiểm bảng qua M1.
 - **Ảnh hưởng M2:** không (vẫn đọc parquet).
+
+## 2026-12-03 — Tự chạy hằng ngày
+
+- **Gì đổi:** `schedule.json` chọn cách hẹn giờ (`windows` / `python` / `off`), `scripts/daily.py`, `scripts/daily_task.ps1`; `data_agent.scheduler --once` trả mã thoát 1 khi thất bại.
+- **Vì sao:** chạy trọn vòng không cần gõ lệnh; trước đây lỗi vẫn được báo là thành công.
+- **Ảnh hưởng M3:** được gọi ngay sau M1; M1 lỗi thì M3 không chạy trong lần đó. `module-3/final/data_pipeline/run_daily_update.bat` không cần hẹn lịch nữa trên máy này.
