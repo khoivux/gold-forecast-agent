@@ -30,10 +30,10 @@ python run_project.py
 2. Module-3: `forecast_xai` học online + continual TĂNG DẦN từ trạng thái đã lưu (`forecast_state.pkl.gz`, dùng chung
    với `forecast.py`), dự báo phiên kế tiếp, XAI, lời giải thích (Claude nếu có `ANTHROPIC_API_KEY`, không thì bản
    mặc định dựng từ XAI + concept).
-3. Web `http://127.0.0.1:8001/`: một trang nền đen; bên trái biểu đồ nến GC=F (kéo xem các ngày, phóng to, nút 3T–Tất
+3. Web `http://127.0.0.1:8000/` (nay thuộc module-1): một trang nền đen; bên trái biểu đồ nến GC=F (kéo xem các ngày, phóng to, nút 3T–Tất
    cả) có đường dự báo phiên kế tiếp và khoảng 95%; bên phải dự đoán, đoạn giải thích, các concept (bấm để xem
-   evidence) và trạng thái drift. File: `final/web/index.html`, dữ liệu nến `final/web/candles.py`
-   (`GET /api/v1/candles`), mọi thứ còn lại `GET /api/v1/dashboard`.
+   evidence) và trạng thái drift. File: `module-1/frontend/web/index.html`; nến đọc từ database của M1
+   (`module-1/data_agent/candles.py`), dự báo + giải thích lấy từ `GET /api/v1/dashboard` của module-3.
 
 Tuỳ chọn: `--skip-data`, `--no-serve` (chạy theo lịch), `--serve-only`, `--rebuild`, `--no-llm`, `--port`.
 Mỗi module chạy bằng `.venv` riêng của nó (module-1: `requirements.txt`; module-3: như `README.md`, thêm `fastapi`,

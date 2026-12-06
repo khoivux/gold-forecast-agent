@@ -94,7 +94,7 @@ module-1\.venv\Scripts\python.exe run_project.py
 
 1. Module-1: lần đầu tải lịch sử từ 2003 (vài phút), các lần sau chỉ cập nhật phiên mới.
 2. Module-3: học online + continual, dự báo phiên kế tiếp, giải thích (XAI).
-3. Mở web tại <http://127.0.0.1:8001/> (tài liệu API ở `/docs`). `Ctrl+C` để dừng.
+3. Mở web tại <http://127.0.0.1:8000/> (module-1). API mô hình của module-3 ở <http://127.0.0.1:8001/docs>. `Ctrl+C` dừng cả hai.
 
 | Tuỳ chọn | Ý nghĩa |
 |---|---|
@@ -142,7 +142,7 @@ cd module-3; .venv\Scripts\python.exe -m pytest final\tests -q -p no:faulthandle
 | "Không mở được database của module-1" | Server PostgreSQL chưa bật, hoặc `DATABASE_URL` sai |
 | Lỗi CapyMOA / JVM | Cài JDK 11+, mở terminal mới, thử `java -version` |
 | Lỗi thiếu `torch` | `pip install torch torchvision` trong `module-3\.venv` |
-| Cổng 8001 đã dùng | `run_project.py --port 8011` (đổi cả hai URL trong `.env`) |
+| Cổng 8000 / 8001 đã dùng | `run_project.py --port 8010 --model-port 8011` (nếu dùng chat Agent, đổi cả hai URL trong `.env` sang cổng mô hình) |
 | Chat trả số giả | Điền `M2_XAI_URL`, `M3_CONTINUAL_URL`, khởi động lại |
 | Quality Gate FAIL | Một nguồn dữ liệu lỗi hoặc quá hạn; Feature Store cũ được giữ nguyên, chạy lại sau |
 | Chữ tiếng Việt lỗi trong terminal | `$env:PYTHONIOENCODING = "utf-8"` |

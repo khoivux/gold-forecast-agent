@@ -1,13 +1,23 @@
-"""FastAPI Gateway. Chạy: uvicorn api.main:app --reload --port 8000"""
+"""FastAPI Gateway + trang web. Chạy: uvicorn api.main:app --reload --port 8000
+
+Trang web (``frontend/web/index.html``) nằm ở ``/``; nến lấy từ database của module-1, dự báo + giải thích lấy từ
+API của module-3 (``MODEL_API_URL``, mặc định http://127.0.0.1:8001).
+"""
 from __future__ import annotations
 
+from pathlib import Path
+
+import httpx
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from agent import tools
 from agent.graph import ask
-from data_agent import config
+from data_agent import candles, config
+
+WEB_DIR = Path(__file__).resolve().parent.parent / "frontend" / "web"
 
 app = FastAPI(title="Gold AI Agent – Module 1 Gateway", version="0.1.0")
 
@@ -18,6 +28,35 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     answer: str
+
+
+@app.get("/", include_in_schema=False)
+def index() -> FileResponse:
+    return FileResponse(WEB_DIR / "index.html", media_type="text/html")
+
+
+@app.get("/api/v1/candles")
+def get_candles() -> dict:
+    try:
+        return candles.load_candles()
+    except ValueError as e:
+        raise HTTPException(503, str(e)) from e
+
+
+@app.get("/api/v1/dashboard")
+def dashboard() -> dict:
+    """Dự báo + giải thích do module-3 tính; gateway chỉ chuyển tiếp."""
+    url = f"{config.MODEL_API_URL}/api/v1/dashboard"
+    try:
+        reply = httpx.get(url, timeout=15)
+        reply.raise_for_status()
+    except httpx.HTTPStatusError as e:
+        detail = e.response.json().get("detail", "") if e.response.headers.get("content-type", "").startswith(
+            "application/json") else ""
+        raise HTTPException(502, f"module-3 trả lỗi {e.response.status_code} ({config.MODEL_API_URL}). {detail}") from e
+    except httpx.HTTPError as e:
+        raise HTTPException(502, f"Không gọi được module-3 ({config.MODEL_API_URL}); đã bật chưa? {e}") from e
+    return reply.json()
 
 
 @app.get("/health")

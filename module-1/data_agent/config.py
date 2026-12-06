@@ -18,6 +18,9 @@ LOG_DIR = ROOT_DIR / "logs"
 SQLITE_PATH = RAW_DIR / "market_quotes_raw.sqlite"
 # Có DATABASE_URL (postgresql://...) thì mọi bảng nằm trong PostgreSQL; để trống thì dùng file SQLite ở trên.
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+# Dự báo mới nhất của module-3 (module-1 lưu vào bảng forecast_history sau mỗi lần dự báo)
+M3_FORECAST_JSON = Path(os.getenv("M3_FORECAST_JSON", "").strip()
+                        or ROOT_DIR.parent / "module-3" / "final" / "data" / "processed" / "forecast_xai_latest.json")
 FEATURE_STORE_PATH = PROCESSED_DIR / "features_point_in_time.parquet"
 CONCEPTS_FILE = ROOT_DIR / "config" / "concepts.yaml"  # danh sách + thứ tự 21 feature (chép từ module-3)
 
@@ -32,6 +35,9 @@ FRED_API_KEY = os.getenv("FRED_API_KEY", "").strip()
 M2_XAI_URL = os.getenv("M2_XAI_URL", "").strip()
 M3_CONTINUAL_URL = os.getenv("M3_CONTINUAL_URL", "").strip()
 # LLM diễn đạt câu trả lời Agent (tùy chọn). Không có key => dùng template; có key vẫn phải qua guardrail số liệu.
+# Dịch vụ mô hình (module-3) mà trang web gọi để lấy dự báo + giải thích
+MODEL_API_URL = (os.getenv("MODEL_API_URL", "").strip() or M3_CONTINUAL_URL or M2_XAI_URL
+                 or "http://127.0.0.1:8001").rstrip("/")
 LLM_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
 LLM_MODEL = os.getenv("LLM_MODEL", "claude-haiku-5-5").strip()
 USE_LLM_SYNTH = os.getenv("USE_LLM_SYNTH", "true").strip().lower() in ("1", "true", "yes")
