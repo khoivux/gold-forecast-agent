@@ -28,7 +28,7 @@ module-3\.venv\Scripts\python.exe -m pip install -r module-3\requirements.txt
 Copy-Item module-1\.env.example module-1\.env
 ```
 
-Mỗi module có `.venv` riêng. `module-2` không cần để chạy hệ thống.
+Mỗi module có `.venv` riêng. Thư mục `module-2` đã bỏ (lưu ở tag `archive/module-2`).
 
 Mở `module-1\.env` và điền:
 

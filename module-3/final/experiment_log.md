@@ -555,7 +555,7 @@ dựng lại phần học online (chuẩn hoá đóng băng, chia σ20, trễ nh
   kiểm tra kỹ thuật (chạy lại tất định rồi so, như `run --extract-models`), không dùng để ra quyết định nào.
 - Đầu ra `final/data/processed/forecast_latest.json` (+ `forecast_log.csv`), không vào git; `run_daily_update.bat`
   chạy bước này ngay sau khi cập nhật dữ liệu. Các trường JSON và đề xuất endpoint cho M1: mục M3 trong
-  `module-2/CONCEPT.md`.
+  `experiments/docs/CONCEPT_module2.md`.
 - Lần chạy đầu trên dữ liệu sống (as_of 10/11/2026): P3 dự báo log return +0,00175 (P2 +0,00103); drift gần nhất
   03/06/2025 (relation + volatility), P3 không còn ở giai đoạn thích nghi sau drift.
 

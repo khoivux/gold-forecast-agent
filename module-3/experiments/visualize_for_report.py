@@ -347,7 +347,7 @@ def fig_explanation_drift():
     dates = pd.to_datetime(data["dates"])
 
     import yaml
-    concepts_file = ROOT.parent.parent / "module-2" / "config" / "concepts.yaml"
+    concepts_file = ROOT / "config" / "concepts_module2.yaml"
     if not concepts_file.exists():
         print("  Skip F07: concepts.yaml not found")
         return

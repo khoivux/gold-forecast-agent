@@ -15,8 +15,9 @@ Knowledge graph lives in `graphify-out/` (god nodes, communities, cross-file lin
 | Thư mục | Người | Hiện trạng |
 |---|---|---|
 | `module-1/` | **Member 1 (user)** | Data pipeline, Feature Store, database, LangGraph Agent, FastAPI, **trang web (cổng 8000)**, Streamlit |
-| `module-2/` | Member 2 | Model riêng đã bỏ; XAI + concept mapping chuyển sang `module-3/final/xai/`. Code còn lại **không nằm trong luồng chạy** |
 | `module-3/` | Member 3 | `final/`: online + continual learning (SGD, P3), drift, dự báo, XAI, API (cổng 8001, không còn trang web). `experiments/`: thí nghiệm cũ |
+
+`module-2/` đã xoá (XAI + concept mapping nay ở `module-3/final/xai/`; bản cũ lưu ở git tag `archive/module-2`).
 
 Luồng đang chạy: `Nguồn dữ liệu → M1 (21 feature, bảng features_daily) → M3 (học tăng dần, dự báo, XAI) → forecast_xai_latest.json → API M3 (8001) → web + Agent M1 (8000)`. Vòng học khép trong M3 qua nhãn trong `features_daily`.
 
@@ -74,6 +75,6 @@ Chạy lệnh từ `module-1/` bằng `.venv\Scripts\python.exe` (`pytest.ini`: 
 Feature `snake_case` tiếng Anh; **chỉ TimeSeriesSplit, không random k-fold**; concept mapping từ YAML, không hardcode; API FastAPI. Agent không được bịa số liệu — mọi con số/tin phải lấy từ tool.
 
 ## Tài liệu tham chiếu
-**Mọi thay đổi của M1 phải ghi vào `module-1/docs/CHANGELOG_M1.md`** (gì đổi → vì sao → ảnh hưởng M2/M3); thay đổi ảnh hưởng M2 thì thêm dòng trong `module-2/CONCEPT.md`.
+**Mọi thay đổi của M1 phải ghi vào `module-1/docs/CHANGELOG_M1.md`** (gì đổi → vì sao → ảnh hưởng M3).
 
 `INSTALL.md` (cài đặt, chạy, tự chạy hằng ngày). `module-1/docs/`: `data_catalog.md`, `m1_m2_collaboration_spec.md`, `CHANGELOG_M1.md`, `archive/` (lịch sử). `module-3/README.md`, `module-3/final/XAI_INTEGRATION.md`. `docs/`: đề cương, kiến trúc, `bao_cao/`, `sequence_tong_quan.puml`, `sequence_module1.puml`.
