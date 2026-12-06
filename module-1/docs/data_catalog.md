@@ -126,6 +126,10 @@ Công thức được **chép nguyên từ Module 3** (bộ đã đóng băng) v
 7. Kiểm bằng `pytest`: `tests/test_leakage.py` (kiểm theo thời điểm công bố), `tests/test_features.py`
    (cắt dữ liệu, đổi dữ liệu tương lai, đối chiếu snapshot của M3).
 
+## Lịch sử dự báo (`forecast_history`)
+
+Mỗi phiên một dòng, ghi sau mỗi lần module-3 dự báo (`python -m data_agent.forecast_history`, đã nằm trong `run_project.py`): `as_of`, `p1`/`p2`/`p3`, `expected_return`, `direction`, khoảng tin cậy 95%, `uncertainty`, `gold_price`, `implied_price`, `drift_detected`, `contexts` (JSON concept + bằng chứng), `natural_language`, `llm_used`, `origin` (`live` hoặc `log_import`) và `actual_return` (tự điền khi phiên kế tiếp có giá, lấy từ `features_daily.target_return`). Chạy lại cùng một phiên thì thay dòng, không mất `actual_return`. Dòng nhập từ `forecast_log.csv` (`--import-log`) chỉ có số, không có concept và lời giải thích.
+
 ## PostgreSQL (từ 2026-12-03)
 
 Trong `module-1/.env`: `DATABASE_URL=postgresql://user:password@localhost:5432/goldai`. Có biến này thì module-1 ghi và module-3 đọc từ PostgreSQL; để trống thì cả hai dùng file SQLite `data/raw/market_quotes_raw.sqlite` như cũ.

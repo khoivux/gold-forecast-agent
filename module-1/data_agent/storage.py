@@ -48,6 +48,19 @@ CREATE TABLE IF NOT EXISTS ingest_log (
     run_ts TEXT NOT NULL, source TEXT NOT NULL, table_name TEXT,
     rows INTEGER, ok INTEGER, error TEXT
 );
+CREATE TABLE IF NOT EXISTS forecast_history (
+    as_of TEXT PRIMARY KEY,          -- phiên làm mốc dự báo (dự báo cho phiên kế tiếp)
+    generated_at TEXT, model_version TEXT, direction TEXT,
+    expected_return REAL,            -- log return dự báo (P3)
+    p1 REAL, p2 REAL, p3 REAL, sigma20 REAL, gold_price REAL, implied_price REAL,
+    ci_low REAL, ci_high REAL, uncertainty REAL,
+    drift_detected INTEGER, last_drift TEXT,
+    contexts TEXT,                   -- JSON: concept, đóng góp, bằng chứng của phiên đó
+    natural_language TEXT, llm_used INTEGER, data_source TEXT,
+    origin TEXT,                     -- live | log_import (nhập từ forecast_log.csv, không có concept)
+    actual_return REAL,              -- log return thật, điền khi phiên kế tiếp đã có giá
+    saved_at TEXT
+);
 CREATE TABLE IF NOT EXISTS unmatured_predictions (
     prediction_id TEXT PRIMARY KEY,
     ts_prediction_utc TEXT NOT NULL,

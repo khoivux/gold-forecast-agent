@@ -209,3 +209,17 @@ Nhãn đáo hạn theo **phiên** (thứ Sáu → thứ Hai), `y_true = close(ph
 - **Gì đổi:** `schedule.json` chọn cách hẹn giờ (`windows` / `python` / `off`), `scripts/daily.py`, `scripts/daily_task.ps1`; `data_agent.scheduler --once` trả mã thoát 1 khi thất bại.
 - **Vì sao:** chạy trọn vòng không cần gõ lệnh; trước đây lỗi vẫn được báo là thành công.
 - **Ảnh hưởng M3:** được gọi ngay sau M1; M1 lỗi thì M3 không chạy trong lần đó. `module-3/final/data_pipeline/run_daily_update.bat` không cần hẹn lịch nữa trên máy này.
+
+## 2026-12-06 — Lưu lịch sử dự báo
+
+- **Gì đổi:** bảng `forecast_history`, `data_agent/forecast_history.py`, bước 3 mới trong `run_project.py` (cũng chạy theo lịch hằng ngày); `config.M3_FORECAST_JSON`.
+- **Vì sao:** `forecast_xai_latest.json` bị ghi đè mỗi lần chạy nên lời giải thích và dự báo các ngày cũ mất; cần dữ liệu cho màn hình lịch sử.
+- **Ảnh hưởng M3:** không sửa code M3; M1 chỉ đọc `forecast_xai_latest.json` (cấu trúc hiện tại) và `forecast_log.csv`. M3 đổi tên trường thì `record_from_payload` phải đổi theo.
+- **Ảnh hưởng M2:** không.
+
+## 2026-12-06 — Trang web chuyển từ module-3 sang module-1
+
+- **Gì đổi:** `module-3/final/web/` (trang `index.html`, `candles.py`) chuyển sang `module-1/frontend/web/` và `data_agent/candles.py`; `api/main.py` (cổng 8000) phục vụ trang, `/api/v1/candles` đọc nến từ database của M1, `/api/v1/dashboard` chuyển tiếp tới M3 (`config.MODEL_API_URL`, mặc định `M3_CONTINUAL_URL` hoặc `http://127.0.0.1:8001`). `run_project.py` bật cả hai máy chủ (`--port` 8000 web, `--model-port` 8001 mô hình). Test nến/trang chuyển từ `module-3/final/tests/test_xai.py` sang `tests/test_web.py`.
+- **Vì sao:** M1 là Agent + gateway nên giao diện thuộc M1; M3 chỉ còn là dịch vụ mô hình, không còn đọc chéo database để vẽ nến.
+- **Ảnh hưởng M3:** `final/experiment/api.py` bỏ route `/` và `/api/v1/candles`, `create_app(service)` không còn tham số `candles`, `--snapshot` không còn tác dụng với nến; xoá thư mục `final/web/`. **Cần báo Member 3.** API còn lại (xai, drift, retrain, dashboard) giữ nguyên.
+- **Ảnh hưởng M2:** không.

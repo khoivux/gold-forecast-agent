@@ -1,6 +1,6 @@
-"""API của module-3 cho web (M1): dự báo SGD + P3 kèm giải thích theo concept và lời giải thích của LLM.
+"""API của module-3 cho web và Agent (module-1): dự báo SGD + P3 kèm giải thích theo concept và lời giải thích của LLM.
 
-Luồng: web → API này → dự báo (học online + continual trên dữ liệu hằng ngày) → XAI (attribution → concept →
+Luồng: web (module-1) → API này → dự báo (học online + continual trên dữ liệu hằng ngày) → XAI (attribution → concept →
 evidence) → Claude diễn giải → trả về dự báo + giải thích.
 
 Chạy từ ``module-3/``::
@@ -45,14 +45,11 @@ from typing import Any, Callable
 try:
     from fastapi import BackgroundTasks, Body, FastAPI, HTTPException
     from fastapi.middleware.cors import CORSMiddleware
-    from fastapi.responses import FileResponse
 except ImportError as exc:  # pragma: no cover
     sys.exit(f"Thiếu dependency: {exc}\nCài bằng: pip install fastapi uvicorn")
 
 from final.experiment.forecast_xai import output_path, write_payload
 from final.xai.llm import explain_in_words
-
-WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 logger = logging.getLogger(__name__)
 
@@ -152,8 +149,8 @@ def explain_view(body: dict) -> dict:
             "llm_used": body.get("llm_used", False)}
 
 
-def create_app(service: ForecastService, candles: Callable[[], dict] | None = None) -> FastAPI:
-    """Dựng FastAPI app trên một ``ForecastService``; ``candles()`` trả dữ liệu nến cho trang web."""
+def create_app(service: ForecastService) -> FastAPI:
+    """Dựng FastAPI app trên một ``ForecastService``. Trang web nằm ở module-1, gọi ``/api/v1/dashboard``."""
     app = FastAPI(
         title="Module-3 Forecast + XAI API",
         description="Dự báo lợi suất vàng phiên kế tiếp (SGD + P3, online + continual) kèm giải thích theo concept "
@@ -161,16 +158,6 @@ def create_app(service: ForecastService, candles: Callable[[], dict] | None = No
         version="2.0.0",
     )
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"])
-
-    @app.get("/", include_in_schema=False)
-    def index():
-        return FileResponse(WEB_DIR / "index.html", media_type="text/html")
-
-    @app.get("/api/v1/candles")
-    def get_candles():
-        if candles is None:
-            raise HTTPException(501, "chưa cấu hình nguồn dữ liệu nến")
-        return candles()
 
     @app.get("/api/v1/dashboard")
     def dashboard():
@@ -256,14 +243,6 @@ def build_service(snapshot: bool = False, use_llm: bool = True, cache: Path | No
     return ForecastService(cache or output_path(snapshot), compute=compute, use_llm=use_llm)
 
 
-def candle_source(snapshot: bool = False) -> Callable[[], dict]:
-    """Nguồn nến cho web (đọc lại mỗi lần gọi: database của module-1 có thể vừa được cập nhật)."""
-    def load() -> dict:
-        from final.web.candles import load_candles
-        return load_candles(snapshot=snapshot)
-    return load
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--snapshot", action="store_true", help="dùng snapshot luận văn")
@@ -279,8 +258,8 @@ def main() -> None:
     service = build_service(snapshot=args.snapshot, use_llm=not args.no_llm)
     if args.recompute:
         service.refresh()
-    print(f"Web: http://{args.host}:{args.port}/   API docs: /docs   (cache: {service.cache})", flush=True)
-    uvicorn.run(create_app(service, candles=candle_source(args.snapshot)), host=args.host, port=args.port)
+    print(f"API: http://{args.host}:{args.port}/docs   (cache: {service.cache})", flush=True)
+    uvicorn.run(create_app(service), host=args.host, port=args.port)
 
 
 if __name__ == "__main__":
