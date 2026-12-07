@@ -17,12 +17,24 @@ from apscheduler.triggers.cron import CronTrigger
 from data_agent import config
 from data_agent.collector import collect_all_with_errors
 from data_agent.labels import process_matured_predictions
+from data_agent.model_client import trigger_retrain
 from data_agent.quality import QualityGateError
 from features.builder import rebuild_feature_store
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
                     handlers=[logging.StreamHandler(), logging.FileHandler(config.LOG_DIR / "data_agent.log", encoding="utf-8")])
 logger = logging.getLogger("scheduler")
+
+
+async def _notify_model() -> None:
+    """Báo module-3 học phiên mới, xong thì lưu lịch sử dự báo. Không bao giờ làm hỏng pipeline của M1."""
+    try:
+        task = await trigger_retrain()
+        if task and task["status"] == "SUCCESS":
+            from data_agent import forecast_history
+            await asyncio.to_thread(forecast_history.save_latest)
+    except Exception:  # noqa: BLE001 - phần báo module-3 là tuỳ chọn
+        logger.exception("Không báo/lưu được dự báo của module-3, bỏ qua")
 
 
 async def session_eod_pipeline() -> bool:
@@ -36,6 +48,7 @@ async def session_eod_pipeline() -> bool:
             logger.warning("Một số nguồn lỗi, dùng dữ liệu cũ (Quality Gate sẽ quyết định): %s", errors)
         feats = rebuild_feature_store()  # raise QualityGateError => giữ Feature Store cũ
         await process_matured_predictions()
+        await _notify_model()
         logger.info("✅ Pipeline hoàn tất – mốc mới nhất %s", feats.index[-1].date())
         return True
     except QualityGateError as e:
