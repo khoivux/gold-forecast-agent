@@ -1,0 +1,76 @@
+@startuml module_1
+title Sơ đồ tuần tự Module 1: Pipeline dữ liệu và AI Agent
+autonumber
+
+actor "Người dùng" as User
+participant "Bộ kích hoạt\n(Task Scheduler)" as Trigger
+box "Module 1"
+  participant "Pipeline\n(scheduler)" as Pipe
+  participant "Collector" as Col
+  participant "Feature Builder\n+ Cleaner" as Build
+  participant "Quality Gate" as QG
+  participant "Giao diện\nStreamlit / FastAPI" as UI
+  participant "Agent\n(LangGraph)" as Agent
+  participant "Tools" as Tools
+  participant "Guardrail" as Guard
+end box
+participant "Nguồn dữ liệu" as Source
+database "PostgreSQL" as DB
+collections "Feature Store\n(parquet)" as FS
+participant "API Module 3" as M3
+participant "Claude API" as LLM
+
+== Pipeline dữ liệu hằng ngày ==
+Trigger -> Pipe : Chạy một lần
+Pipe -> Col : Thu thập 10 ngày gần nhất
+loop Từng nguồn (lỗi được cô lập)
+  Col -> Source : Yêu cầu dữ liệu
+  Source --> Col : Dữ liệu hoặc lỗi
+  Col -> DB : Ghi dữ liệu thô và ingest_log
+end
+Pipe -> Build : Dựng lại Feature Store
+Build -> DB : Đọc dữ liệu thô
+DB --> Build : Chuỗi giá và vĩ mô
+Build -> Build : Căn chỉnh point-in-time (lùi độ trễ, chỉ ffill)
+Build -> Build : Tính 21 đặc trưng và target_return
+Build -> QG : Kiểm tra đặc trưng, độ cũ, đối chiếu giá vàng
+
+alt Đạt
+  QG --> Build : Cho phép publish
+  Build -> FS : Ghi parquet, manifest, phiên bản
+  Build -> DB : Thay features_daily (một giao dịch)
+  Build --> Pipe : Thành công (mã 0)
+else Không đạt
+  QG --> Build : Chặn, giữ bản cũ
+  Build --> Pipe : Thất bại (mã 1)
+end
+Pipe --> Trigger : Mã kết quả
+
+== Hỏi đáp với AI Agent ==
+User -> UI : Đặt câu hỏi
+UI -> Agent : ask(câu hỏi)
+Agent -> Agent : Nhận diện ý định bằng từ khoá
+loop Mỗi ý định (lỗi được ghi lại, không dừng)
+  Agent -> Tools : Gọi công cụ
+  alt Dữ liệu thị trường
+    Tools -> FS : Đọc phiên mới nhất
+    FS --> Tools : Giá và chỉ số
+  else Giải thích dự báo
+    Tools -> M3 : POST /api/v1/xai/explain
+    M3 --> Tools : Explanation Object
+  else Trạng thái drift
+    Tools -> M3 : GET /api/v1/continual/drift-status
+    M3 --> Tools : Trạng thái drift
+  end
+  Tools --> Agent : Kết quả
+end
+Agent -> Agent : Dựng câu trả lời theo mẫu
+opt Có API key
+  Agent -> LLM : Câu hỏi và dữ liệu từ công cụ
+  LLM --> Agent : Câu trả lời
+  Agent -> Guard : Đối chiếu số liệu và trích dẫn
+  Guard --> Agent : Đạt / không đạt (không đạt thì giữ mẫu)
+end
+Agent --> UI : Câu trả lời kèm lời miễn trừ
+UI --> User : Hiển thị
+@enduml

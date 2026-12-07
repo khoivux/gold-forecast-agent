@@ -1,6 +1,6 @@
-﻿"""API của module-3 cho web (M1): dự báo SGD + P3 kèm giải thích theo concept và lời giải thích của LLM.
+"""API của module-3 cho web và Agent (module-1): dự báo SGD + P3 kèm giải thích theo concept và lời giải thích của LLM.
 
-Luồng: web → API này → dự báo (học online + continual trên dữ liệu hằng ngày) → XAI (attribution → concept →
+Luồng: web (module-1) → API này → dự báo (học online + continual trên dữ liệu hằng ngày) → XAI (attribution → concept →
 evidence) → Claude diễn giải → trả về dự báo + giải thích.
 
 Chạy từ ``module-3/``::
@@ -150,7 +150,7 @@ def explain_view(body: dict) -> dict:
 
 
 def create_app(service: ForecastService) -> FastAPI:
-    """Dựng FastAPI app trên một ``ForecastService``."""
+    """Dựng FastAPI app trên một ``ForecastService``. Trang web nằm ở module-1, gọi ``/api/v1/dashboard``."""
     app = FastAPI(
         title="Module-3 Forecast + XAI API",
         description="Dự báo lợi suất vàng phiên kế tiếp (SGD + P3, online + continual) kèm giải thích theo concept "
@@ -158,6 +158,18 @@ def create_app(service: ForecastService) -> FastAPI:
         version="2.0.0",
     )
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"])
+
+    @app.get("/api/v1/dashboard")
+    def dashboard():
+        """Mọi thứ trang web cần trong một lần gọi: dự báo + giải thích (không gồm nến)."""
+        body = service.body()
+        exp = body["explanation"]
+        return {"as_of": body.get("as_of"), "generated_at": body.get("generated_at"),
+                "prediction": exp["prediction"], "uncertainty": exp.get("uncertainty"),
+                "contexts": exp["contexts"], "explanation_drift": exp.get("explanation_drift"),
+                "natural_language": body.get("natural_language"), "llm_used": body.get("llm_used", False),
+                "drift": drift_view(body), "forecasts": body.get("forecasts"),
+                "model": body.get("model"), "data": body.get("data"), "disclaimer": exp.get("disclaimer")}
 
     @app.get("/health")
     def health():
@@ -246,7 +258,7 @@ def main() -> None:
     service = build_service(snapshot=args.snapshot, use_llm=not args.no_llm)
     if args.recompute:
         service.refresh()
-    print(f"Module-3 API: http://{args.host}:{args.port}  (docs: /docs, cache: {service.cache})", flush=True)
+    print(f"API: http://{args.host}:{args.port}/docs   (cache: {service.cache})", flush=True)
     uvicorn.run(create_app(service), host=args.host, port=args.port)
 
 

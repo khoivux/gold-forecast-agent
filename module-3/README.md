@@ -23,8 +23,7 @@ module-3/
   drift, bộ phát hiện drift, continual learning, thước đo, kiểm định, thiết kế thí nghiệm, thuật ngữ, tài liệu.
 
 ```bash
-pip install pandas numpy pyyaml xlrd openpyxl pytest scikit-learn==1.9.1 capymoa==0.15.1   # CapyMOA cần JDK 11+
-python -m final.data_pipeline.update_daily     # chỉ cần khi dựng lại dữ liệu của M3 (chốt snapshot, test_features)
+pip install pandas numpy pyyaml pytest scikit-learn==1.9.1 capymoa==0.15.1   # CapyMOA cần JDK 11+
 python -m pytest final/tests -q -p no:faulthandler   # chống rò rỉ, canh giữ, kiểm tra trước khi chạy, dự báo, hình
 ```
 
@@ -51,21 +50,24 @@ python -m pytest final/tests -q -p no:faulthandler   # chống rò rỉ, canh gi
 - **Dự báo hằng ngày cho demo** (SGD + P3, bàn giao cho M1; không thuộc protocol, nhật ký mục 13):
   `python -m final.experiment.forecast` → `final/data/processed/forecast_latest.json` (+ `forecast_log.csv`);
   `--snapshot` để thử trên snapshot. Model được lưu (`forecast_state.pkl.gz`): mỗi lần chạy nạp lại, học các
-  phiên mới rồi dự báo; `--rebuild` để học lại từ 2003. Cần `.venv` (CapyMOA + Java); `run_daily_update.bat` chạy
-  bước này và `forecast_xai`. Các trường JSON và đề xuất endpoint cho M1: mục M3 trong `module-2/CONCEPT.md`.
+  phiên mới rồi dự báo; `--rebuild` để học lại từ 2003. Cần `.venv` (CapyMOA + Java); chạy hằng ngày bằng
+  `run_project.py` ở thư mục gốc (module-1 cập nhật dữ liệu trước). Các trường JSON và đề xuất endpoint cho M1: mục M3 trong `experiments/docs/CONCEPT_module2.md`.
 
 - **Dữ liệu cho luận văn:** `final/data/snapshot_2026-11-06/` — chốt đến phiên 06/11/2026, đọc qua
-  `final.data_pipeline.snapshot.load_snapshot()` (có kiểm tra SHA-256). Không tải thêm vào snapshot.
+  `final.snapshot.load_snapshot()` (có kiểm tra SHA-256). Không tải thêm vào snapshot.
 - **Dữ liệu "sống":** bảng `features_daily` trong database của module-1
   (`module-1/data/raw/market_quotes_raw.sqlite`; đổi bằng `data.live_db` trong `data.yaml` hoặc biến `M1_DB_PATH`).
-  M3 chỉ đọc. M1 cập nhật lúc 00:30 New York, thứ Ba–thứ Bảy, nên hẹn Task Scheduler gọi
-  `final/data_pipeline/run_daily_update.bat` sau mốc đó (từ 13:00 giờ Việt Nam). Kết quả dự báo ghi vào
+  M3 chỉ đọc. Module-3 không tải hay tính feature; lịch hằng ngày do module-1 giữ (`module-1/scripts/daily.py`). Kết quả dự báo ghi vào
   `final/data/processed/`, không vào git.
 - **Bộ 21 feature đã chốt 09/11/2026** (quy tắc L10): danh sách ở `final/config/concepts.yaml`, công thức ở
-  `final/features/build_features.py`, lý do và giới hạn dữ liệu ở `final/data/feature_shortlist.md`.
+  `module-1/features/formulas.py` (module-3 chỉ giữ danh sách và nhãn ở `final/features/schema.py`), lý do và giới hạn dữ liệu ở `final/data/feature_shortlist.md`.
 
 ## experiments/ — code cũ
 
 Toàn bộ code của các vòng thí nghiệm 1–38 (CapyMOA, B0/B1/B2, STATIC, M1a/M1b/M2/M3, kết quả, hình). Cấu trúc bên
 trong giữ nguyên nên vẫn chạy được: `cd module-3/experiments` rồi chạy theo `experiments/README.md` (cần JDK 11+ cho
 CapyMOA).
+
+## Đọc từ PostgreSQL
+
+Nếu module-1 dùng `DATABASE_URL`, module-3 đọc `features_daily` và `raw_market_quotes` từ PostgreSQL (chỉ đọc, xem `final/m1_db.py`); cần `pip install "psycopg[binary]"`. `M1_DB_PATH` vẫn ép đọc một file SQLite cụ thể.

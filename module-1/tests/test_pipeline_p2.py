@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import io
 import json
-import sqlite3
 import zipfile
 
 import numpy as np
@@ -153,7 +152,7 @@ def test_feature_table_keeps_old_rows_when_write_fails(monkeypatch, tmp_path):
     feats = builder.build_feature_matrix(cleaner.align(raw_series())).reset_index()
     replace_features(feats)
     broken = pd.concat([feats, feats.tail(1)])  # trùng khoá `date` => lỗi giữa chừng
-    with pytest.raises(sqlite3.IntegrityError):
+    with pytest.raises(Exception, match="(?i)unique"):
         replace_features(broken)
     assert len(read_features()) == len(feats)
 
@@ -170,3 +169,17 @@ def test_export_for_m3_format(tmp_path):
     assert not out[formulas.feature_names()].isna().any().any() and (out["vol_20"] > 0).all()
     assert np.isnan(out["target_return"].iloc[-1]) and out["target_return"].iloc[:-1].notna().all()
     assert paths["features"].name == "features_daily.csv" and paths["gold"].name == "gold_daily.csv"
+
+
+def test_scheduler_reports_failure(monkeypatch):
+    import asyncio
+
+    from data_agent import scheduler
+
+    def gate_fail():
+        raise scheduler.QualityGateError("stale")
+
+    monkeypatch.setattr(scheduler, "collect_all_with_errors", lambda start: ({}, {}))
+    monkeypatch.setattr(scheduler, "rebuild_feature_store", gate_fail)
+    assert asyncio.run(scheduler.session_eod_pipeline()) is False
+

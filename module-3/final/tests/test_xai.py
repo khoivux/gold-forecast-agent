@@ -17,7 +17,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from final.features.build_features import feature_names
+from final.features.schema import feature_names
 from final.xai.concepts import load_concepts, validate_mapping
 from final.xai.context_engine import STRENGTH_THRESHOLDS
 from final.xai.evidence import generate_evidence
@@ -210,3 +210,16 @@ def test_api_without_cache_or_compute_returns_503(tmp_path):
     client = TestClient(create_app(ForecastService(tmp_path / "missing.json")))
     assert client.get("/api/v1/xai/explain").status_code == 503
     assert client.post("/api/v1/continual/retrain").status_code == 501
+
+
+# ───────────────────────────────────────── dashboard (cho web của module-1) ──
+
+def test_dashboard_for_web(tmp_path):
+    from fastapi.testclient import TestClient
+    from final.experiment.api import ForecastService, create_app
+
+    service = ForecastService(tmp_path / "f.json", compute=_body, use_llm=False)
+    client = TestClient(create_app(service))
+    d = client.get("/api/v1/dashboard").json()
+    assert {"prediction", "contexts", "natural_language", "drift", "disclaimer"} <= set(d)
+    assert d["prediction"]["implied_price"] is not None

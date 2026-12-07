@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
+import uuid
 
 import numpy as np
 import pytest
 
-from final.data_pipeline.snapshot import load_snapshot
+from final.snapshot import load_snapshot
 from final.experiment.config import load_experiment
 from final.experiment.data import Dataset, read_live
 
@@ -55,3 +57,30 @@ def test_live_db_errors_are_explicit(tmp_path):
     sqlite3.connect(empty).close()
     with pytest.raises(ValueError, match="features_daily"):
         read_live(empty)
+
+
+@pytest.mark.skipif(not os.environ.get("TEST_DATABASE_URL"), reason="cần PostgreSQL: đặt TEST_DATABASE_URL")
+def test_live_db_postgres_matches_sqlite(config, tmp_path, monkeypatch):
+    import psycopg
+
+    path = tmp_path / "m1.sqlite"
+    _write_m1_db(path, config)
+    expected = read_live(path)
+    url, schema = os.environ["TEST_DATABASE_URL"], f"t_{uuid.uuid4().hex}"
+    columns = ["gold_price", *expected.columns.drop("gold_price")]
+    ddl = ", ".join(['"date" TEXT PRIMARY KEY', *[f'"{c}" DOUBLE PRECISION' for c in columns], '"built_at" TEXT'])
+    rows = [(str(day.date()), *[None if np.isnan(v) else float(v) for v in values], expected.attrs["built_at"])
+            for day, values in zip(expected.index, expected[columns].to_numpy())]
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute(f"CREATE SCHEMA {schema}")
+        try:
+            conn.execute(f"CREATE TABLE {schema}.features_daily ({ddl})")
+            with conn.cursor() as cur:
+                cur.executemany(f"INSERT INTO {schema}.features_daily VALUES ({', '.join(['%s'] * len(rows[0]))})", rows)
+            monkeypatch.delenv("M1_DB_PATH", raising=False)
+            monkeypatch.setenv("DATABASE_URL", f"{url}?options=-csearch_path%3D{schema}")
+            frame = read_live()
+            assert frame.index.equals(expected.index) and frame.attrs["built_at"] == expected.attrs["built_at"]
+            np.testing.assert_array_equal(frame[columns].to_numpy(), expected[columns].to_numpy())
+        finally:
+            conn.execute(f"DROP SCHEMA {schema} CASCADE")

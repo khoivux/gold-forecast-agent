@@ -17,7 +17,7 @@ import pytest
 from final.experiment.config import RESULTS_DIR
 from final.experiment.figures import (FIGURES, concept_weights, cumulative_gap, expected_sign, relative_forgetting,
                                       relative_to_history, render, vn)
-from final.features.build_features import load_concepts
+from final.features.schema import load_concepts
 
 HAVE_RESULTS = (RESULTS_DIR / "metrics_all_pipelines.csv").exists() and (RESULTS_DIR / "A" / "sgd" / "seed1").exists()
 

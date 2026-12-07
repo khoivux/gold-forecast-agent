@@ -1,0 +1,76 @@
+"""Trang web nằm trong module-1: trang chính, nến từ database của M1, dashboard lấy từ API của module-3."""
+from __future__ import annotations
+
+import httpx
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from api import main
+from data_agent import candles, storage
+from data_agent.storage import upsert_df
+
+
+def _quotes(rows):
+    upsert_df(pd.DataFrame(rows, columns=["date", "asset", "open", "high", "low", "close"]), "raw_market_quotes")
+
+
+def test_candles_from_own_database_fix_broken_bars_and_ignore_other_assets():
+    _quotes([("2026-11-05", "gold", 4000, 4050, 3990, 4040), ("2026-11-06", "gold", 0, 0, 0, 4070),
+             ("2026-11-06", "silver", 50, 51, 49, 50)])
+    rows = candles.read_ohlc()
+    assert [r["time"] for r in rows] == ["2026-11-05", "2026-11-06"]
+    assert rows[0] == {"time": "2026-11-05", "open": 4000, "high": 4050, "low": 3990, "close": 4040}
+    assert rows[1]["open"] == rows[1]["low"] == rows[1]["high"] == 4070      # OHLC hỏng → lấp bằng close
+
+
+def test_candles_from_close_only():
+    bars = candles.from_close(["2026-11-05", "2026-11-06"], [100.0, 98.0])
+    assert bars[1] == {"time": "2026-11-06", "open": 100.0, "high": 100.0, "low": 98.0, "close": 98.0}
+
+
+def test_candles_fall_back_to_feature_table_then_fail_clearly():
+    with pytest.raises(ValueError, match="backfill"):
+        candles.load_candles()
+    storage.replace_features(pd.DataFrame([
+        {"date": d, "timestamp": pd.Timestamp(d, tz="UTC"), "gold_price": p, "target_return": 0.0}
+        for d, p in [("2026-11-05", 100.0), ("2026-11-06", 98.0)]]))
+    out = candles.load_candles()
+    assert out["close_only"] is True and [c["close"] for c in out["candles"]] == [100.0, 98.0]
+
+
+def test_page_and_candle_endpoint():
+    client = TestClient(main.app)
+    page = client.get("/")
+    assert page.status_code == 200 and "lightweight-charts" in page.text and "/api/v1/dashboard" in page.text
+    assert client.get("/api/v1/candles").status_code == 503                  # chưa có dữ liệu giá
+    _quotes([("2026-11-06", "gold", 4000, 4050, 3990, 4040)])
+    body = client.get("/api/v1/candles").json()
+    assert body["close_only"] is False and body["candles"][0]["close"] == 4040
+
+
+def test_dashboard_is_forwarded_from_the_model_service(monkeypatch):
+    asked = []
+
+    def fake_get(url, timeout):
+        asked.append(url)
+        return httpx.Response(200, json={"prediction": {"direction": "bullish"}}, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(main.httpx, "get", fake_get)
+    monkeypatch.setattr(main.config, "MODEL_API_URL", "http://model:8001")
+    assert TestClient(main.app).get("/api/v1/dashboard").json() == {"prediction": {"direction": "bullish"}}
+    assert asked == ["http://model:8001/api/v1/dashboard"]
+
+
+@pytest.mark.parametrize("failure", [httpx.ConnectError("refused"),
+                                     httpx.Response(503, json={"detail": "Chưa có dự báo"},
+                                                    request=httpx.Request("GET", "http://model/api/v1/dashboard"))])
+def test_dashboard_reports_model_service_problems_as_502(monkeypatch, failure):
+    def fake_get(url, timeout):
+        if isinstance(failure, Exception):
+            raise failure
+        return failure
+
+    monkeypatch.setattr(main.httpx, "get", fake_get)
+    reply = TestClient(main.app).get("/api/v1/dashboard")
+    assert reply.status_code == 502 and "module-3" in reply.json()["detail"]

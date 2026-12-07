@@ -54,8 +54,8 @@ from features.online_features import OnlineFeatureBuilder          # noqa: E402
 from learners.base import BaseLearner                              # noqa: E402
 from learners.online import build_schema, make_learner, seed_linear_weights  # noqa: E402
 
-# ROOT = module-3/experiments (code cũ đã gom vào đây ngày 09/11/2026) → lên hai cấp mới tới gốc repo.
-CONCEPTS = ROOT.parent.parent / "module-2" / "config" / "concepts.yaml"
+# Bản chép của module-2/config/concepts.yaml (module-2 đã bỏ), để thí nghiệm cũ vẫn chạy được.
+CONCEPTS = ROOT / "config" / "concepts_module2.yaml"
 
 SURFACE, INK, INK2, MUTED = "#fcfcfb", "#0b0b0b", "#52514e", "#898781"
 # Sequential blue ramp from the dataviz reference palette, 100 -> 700.
