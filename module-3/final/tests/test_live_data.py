@@ -9,7 +9,7 @@ import uuid
 import numpy as np
 import pytest
 
-from final.data_pipeline.snapshot import load_snapshot
+from final.snapshot import load_snapshot
 from final.experiment.config import load_experiment
 from final.experiment.data import Dataset, read_live
 

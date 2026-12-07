@@ -17,7 +17,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from final.features.build_features import feature_names
+from final.features.schema import feature_names
 from final.xai.concepts import load_concepts, validate_mapping
 from final.xai.context_engine import STRENGTH_THRESHOLDS
 from final.xai.evidence import generate_evidence

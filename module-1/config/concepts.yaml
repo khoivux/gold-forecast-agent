@@ -15,7 +15,7 @@
 # File này cũng là DANH SÁCH FEATURE CHÍNH THỨC: module-1/features/formulas.py
 # chỉ xuất các feature có tên ở đây, theo đúng thứ tự ở đây, và báo lỗi nếu
 # một feature ở đây chưa có công thức trong code (hoặc ngược lại). Thêm / bớt
-# feature = sửa file này + công thức trong build_features.py, KHÔNG hardcode
+# feature = sửa file này + công thức trong features/formulas.py, KHÔNG hardcode
 # danh sách ở chỗ khác.
 #
 # expected_sign (thêm so với module-2): chiều tác động KỲ VỌNG theo lý thuyết

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from final.data_pipeline.download_raw import FINAL, load_config
+from final.data_config import FINAL, load_config
 
 M1_ENV = FINAL.parent.parent / "module-1" / ".env"
 

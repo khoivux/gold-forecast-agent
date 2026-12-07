@@ -43,13 +43,13 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Rectangle
 from matplotlib.ticker import FixedLocator, FuncFormatter, MultipleLocator, NullLocator
 
-from final.data_pipeline.snapshot import load_snapshot
+from final.snapshot import load_snapshot
 from final.experiment.config import RESULTS_DIR, load_experiment
 from final.experiment.report import MODEL
 from final.experiment.run import MODELS, run_dir
 from final.experiment.tables import BEST, DEMO, DESIGNS, PIPELINES
 from final.experiment.variants import NAMES, VARIANTS
-from final.features.build_features import load_concepts
+from final.features.schema import load_concepts
 
 OUT_DIR = RESULTS_DIR / "figures"
 DPI = 200

@@ -15,7 +15,7 @@ Knowledge graph lives in `graphify-out/` (god nodes, communities, cross-file lin
 | Thư mục | Người | Hiện trạng |
 |---|---|---|
 | `module-1/` | **Member 1 (user)** | Data pipeline, Feature Store, database, LangGraph Agent, FastAPI, **trang web (cổng 8000)**, Streamlit |
-| `module-3/` | Member 3 | `final/`: online + continual learning (SGD, P3), drift, dự báo, XAI, API (cổng 8001, không còn trang web). `experiments/`: thí nghiệm cũ |
+| `module-3/` | Member 3 | `final/`: online + continual learning (SGD, P3), drift, dự báo, XAI, API (cổng 8001). Không còn trang web, không tự tải dữ liệu hay tính feature (chỉ đọc `features_daily`; `final/features/schema.py` giữ danh sách feature + nhãn). `experiments/`: thí nghiệm cũ |
 
 `module-2/` đã xoá (XAI + concept mapping nay ở `module-3/final/xai/`; bản cũ lưu ở git tag `archive/module-2`).
 
@@ -34,7 +34,7 @@ Chạy lệnh từ `module-1/` bằng `.venv\Scripts\python.exe` (`pytest.ini`: 
 
 ### Cấu trúc
 - `data_agent/` — `collector.py` (yfinance, FRED + dự phòng U.S. Treasury, NY Fed EFFR, SPDR GLD, CFTC, GPR, CPI vintage, lịch sự kiện), `cleaner.py` (căn chỉnh giống M3), `quality.py`, `storage.py` (PostgreSQL/SQLite; câu lệnh dùng `?` cho cả hai), `scheduler.py` (`--once` trả mã 1 khi thất bại), `labels.py`, `config.py` (`PANEL_SOURCES` = lag từng chuỗi, `SOURCE_MAX_STALE_DAYS`, `DATABASE_URL`)
-- `features/` — `formulas.py` (21 công thức chép nguyên từ `module-3/final`, **không sửa**; danh sách ở `config/concepts.yaml`), `builder.py`, `export.py`
+- `features/` — `formulas.py` (21 công thức, nguồn duy nhất sau khi M3 bỏ phần tính feature, chép nguyên bản của M3, **không sửa**; danh sách ở `config/concepts.yaml`), `builder.py`, `export.py`
 - `agent/` — `graph.py` (`intent_analyzer` (từ khoá) → `gather` → `synthesizer`), `tools.py`, `guardrails.py`, `llm.py`
 - `scripts/` — `backfill.py`, `export_for_m3.py`, `ingest_gdelt_events.py` (chỉ lưu thô), `migrate_to_postgres.py`, `postgres.ps1`
 - `api/main.py` (FastAPI 8000), `frontend/app.py` (Streamlit 8501: biểu đồ đường + concept | chat Agent)
@@ -55,7 +55,7 @@ Chạy lệnh từ `module-1/` bằng `.venv\Scripts\python.exe` (`pytest.ini`: 
 
 ### Feature Store
 - **21 feature của Module 3** (10 concept, chốt 2026-11-27). Cột: `date`, `timestamp`, `gold_price`, 21 feature, `target_return` = ln(P_{t+1}/P_t); từ 18/02/2003. Danh sách cột train: `features_manifest.json` (`model_features`).
-- Công thức tồn tại ở cả M1 và M3: sửa một bên phải sửa bên kia.
+- Công thức chỉ còn ở M1 (M3 đã bỏ `build_features.py`); danh sách và thứ tự feature nằm ở `module-3/final/config/concepts.yaml` và `config/concepts.yaml` của M1, hai file phải giống nhau.
 - **Vấn đề đã biết (kế thừa từ M3):** `silver_ret_5` ~ `gold_silver_ratio_chg_5` |r| ≈ 0,87.
 
 ## Giao diện với Module 3
