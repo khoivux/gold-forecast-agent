@@ -231,3 +231,10 @@ Nhãn đáo hạn theo **phiên** (thứ Sáu → thứ Hai), `y_true = close(ph
 - **Kiểm chứng:** test M3 65 đạt (1 bỏ qua); dự báo thật phiên 2026-12-04 giữ nguyên (log return −0,000165); test M1 79 đạt. Công thức, chống nhìn trước và nhãn nay chỉ do test M1 kiểm tra (đối chiếu snapshot 06/11, giữ nguyên).
 - **Ảnh hưởng M3:** **cần báo Member 3.** Không còn `final.data_pipeline.*` và `final.features.build_features`; import đổi sang `final.snapshot`, `final.data_config`, `final.features.schema`. Chốt snapshot mới không còn lệnh trong M3.
 - **Ảnh hưởng M2:** không (module-2 đã xoá).
+
+## 2026-12-07 — M1 báo module-3 học phiên mới (phương án A)
+
+- **Gì đổi:** `data_agent/model_client.py` (mới): sau khi publish Feature Store, `scheduler.session_eod_pipeline` gọi `POST /api/v1/continual/retrain` của M3 (`config.MODEL_API_URL`), đợi `SUCCESS`, rồi lưu `forecast_history`. Server M3 không chạy hoặc lỗi thì chỉ ghi cảnh báo, không làm hỏng lần chạy của M1. Tắt bằng `M3_RETRAIN_ON_UPDATE=0`. `tests/conftest.py` tắt cuộc gọi này trong test.
+- **Vì sao:** M3 không tự biết có dữ liệu mới; trước đây chỉ `run_project.py` chạy M3 như lệnh riêng.
+- **Ảnh hưởng M3:** **cần báo Member 3.** `ForecastService.refresh(force)` trả `(nội dung, đã tính lại)`; `POST /retrain` nhận `?force=true`, chưa có phiên mới (so ngày `as_of` với phiên cuối của `features_daily`) thì trả `skipped: true` và không học, không gọi LLM; thêm `forecast_xai.cache_is_current` và cờ `--force` cho lệnh `forecast_xai` (mặc định cũng bỏ qua khi chưa có phiên mới).
+- **Ảnh hưởng M2:** không.

@@ -72,6 +72,21 @@ def combine(base: dict, explanation: dict, words: dict) -> dict:
     }
 
 
+def cache_is_current(body: dict | None) -> bool:
+    """Bản dự báo đã ghi đã dựa trên phiên cuối của ``features_daily`` (so ngày, như trạng thái học tăng dần).
+
+    True => chưa có phiên mới để học, tính lại chỉ tốn thời gian (và phí LLM) mà ra kết quả cũ.
+    """
+    if not body:
+        return False
+    from final.experiment.data import read_live
+
+    try:
+        return body.get("as_of") == str(read_live().index[-1].date())
+    except Exception:  # noqa: BLE001 - không đọc được database: để lần tính lại báo lỗi rõ ràng
+        return False
+
+
 def compute_payload(snapshot: bool = False, use_llm: bool = True, rebuild: bool = False) -> tuple[dict, object]:
     """Chạy dự báo + XAI + LLM; trả (nội dung JSON, dataset). Cần CapyMOA (bộ phát hiện drift của P3).
 
@@ -117,9 +132,15 @@ def main() -> None:
     parser.add_argument("--snapshot", action="store_true", help="chạy trên snapshot của luận văn")
     parser.add_argument("--no-llm", action="store_true", help="không gọi Claude, chỉ dùng template")
     parser.add_argument("--rebuild", action="store_true", help="bỏ trạng thái đã lưu, học lại từ 2003")
+    parser.add_argument("--force", action="store_true", help="tính lại dù chưa có phiên mới")
     parser.add_argument("--out", type=Path, default=OUT_DIR)
     args = parser.parse_args()
 
+    if not (args.snapshot or args.rebuild or args.force):
+        cache = output_path(False, args.out)
+        if cache.exists() and cache_is_current(json.loads(cache.read_text(encoding="utf-8"))):
+            print(f"Chưa có phiên mới sau {cache.name}, giữ nguyên (dùng --force để tính lại)", flush=True)
+            return
     body, dataset = compute_payload(snapshot=args.snapshot, use_llm=not args.no_llm, rebuild=args.rebuild)
     target = write_payload(body, output_path(args.snapshot, args.out))
     if not args.snapshot:

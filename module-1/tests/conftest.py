@@ -13,6 +13,14 @@ from data_agent import storage
 
 
 @pytest.fixture(autouse=True)
+def _no_model_call(monkeypatch):
+    """Test không được gọi server module-3 đang chạy trên máy (bật lại trong test của ``model_client``)."""
+    from data_agent import config
+
+    monkeypatch.setattr(config, "MODEL_RETRAIN_ON_UPDATE", False)
+
+
+@pytest.fixture(autouse=True)
 def _isolated_db(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "SQLITE_PATH", tmp_path / "test.sqlite")
     url = os.getenv("TEST_DATABASE_URL", "").strip()

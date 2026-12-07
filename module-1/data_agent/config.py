@@ -38,6 +38,8 @@ M3_CONTINUAL_URL = os.getenv("M3_CONTINUAL_URL", "").strip()
 # Dịch vụ mô hình (module-3) mà trang web gọi để lấy dự báo + giải thích
 MODEL_API_URL = (os.getenv("MODEL_API_URL", "").strip() or M3_CONTINUAL_URL or M2_XAI_URL
                  or "http://127.0.0.1:8001").rstrip("/")
+# Sau khi publish Feature Store, gọi module-3 học phiên mới (tắt: M3_RETRAIN_ON_UPDATE=0)
+MODEL_RETRAIN_ON_UPDATE = os.getenv("M3_RETRAIN_ON_UPDATE", "1").strip().lower() not in ("0", "false", "no", "off")
 LLM_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
 LLM_MODEL = os.getenv("LLM_MODEL", "claude-haiku-5-5").strip()
 USE_LLM_SYNTH = os.getenv("USE_LLM_SYNTH", "true").strip().lower() in ("1", "true", "yes")
