@@ -223,3 +223,11 @@ Nhãn đáo hạn theo **phiên** (thứ Sáu → thứ Hai), `y_true = close(ph
 - **Vì sao:** M1 là Agent + gateway nên giao diện thuộc M1; M3 chỉ còn là dịch vụ mô hình, không còn đọc chéo database để vẽ nến.
 - **Ảnh hưởng M3:** `final/experiment/api.py` bỏ route `/` và `/api/v1/candles`, `create_app(service)` không còn tham số `candles`, `--snapshot` không còn tác dụng với nến; xoá thư mục `final/web/`. **Cần báo Member 3.** API còn lại (xai, drift, retrain, dashboard) giữ nguyên.
 - **Ảnh hưởng M2:** không.
+
+## 2026-12-06 — Module-3 bỏ phần tải dữ liệu và tính feature
+
+- **Gì đổi:** xoá `module-3/final/data_pipeline/` (tải nguồn, dựng `gold_daily`, `update_daily`, `run_daily_update.bat`, tạo snapshot) và `final/features/build_features.py`. Thêm `final/features/schema.py` (danh sách feature theo `concepts.yaml`, `TARGET`, `load_concepts`), `final/data_config.py` (`FINAL`, `load_config`) và `final/snapshot.py` (chỉ `load_snapshot`, kiểm tra SHA-256). `data.yaml` rút còn `start`, `snapshot`, `live_db`, `live_table`. `final/tests/test_features.py` chỉ còn kiểm tra hợp đồng feature.
+- **Vì sao:** M1 là nơi duy nhất kéo dữ liệu và tính feature; bản của M3 trùng lặp và phải sửa song song.
+- **Kiểm chứng:** test M3 65 đạt (1 bỏ qua); dự báo thật phiên 2026-12-04 giữ nguyên (log return −0,000165); test M1 79 đạt. Công thức, chống nhìn trước và nhãn nay chỉ do test M1 kiểm tra (đối chiếu snapshot 06/11, giữ nguyên).
+- **Ảnh hưởng M3:** **cần báo Member 3.** Không còn `final.data_pipeline.*` và `final.features.build_features`; import đổi sang `final.snapshot`, `final.data_config`, `final.features.schema`. Chốt snapshot mới không còn lệnh trong M3.
+- **Ảnh hưởng M2:** không (module-2 đã xoá).

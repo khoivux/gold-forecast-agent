@@ -18,9 +18,9 @@ import numpy as np
 import pandas as pd
 
 from final import m1_db
-from final.data_pipeline.download_raw import load_config as load_data_config
-from final.data_pipeline.snapshot import load_snapshot
-from final.features.build_features import TARGET, feature_names
+from final.data_config import load_config as load_data_config
+from final.features.schema import TARGET, feature_names
+from final.snapshot import load_snapshot
 
 
 def read_live(path: Path | str | None = None) -> pd.DataFrame:

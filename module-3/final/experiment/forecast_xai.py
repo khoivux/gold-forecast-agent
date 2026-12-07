@@ -79,7 +79,7 @@ def compute_payload(snapshot: bool = False, use_llm: bool = True, rebuild: bool 
     ``forecast.py``), nên mỗi lần chạy chỉ học các phiên mới: đúng vòng đời online + continual. Snapshot: chạy một
     lượt đầy đủ, không đụng trạng thái.
     """
-    from final.data_pipeline.snapshot import load_snapshot
+    from final.snapshot import load_snapshot
     from final.experiment.data import Dataset, read_live
     from final.experiment.forecast import _json_safe, forecast_live, payload, run_forecast
 

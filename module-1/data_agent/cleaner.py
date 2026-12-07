@@ -1,6 +1,6 @@
 """Căn chỉnh point-in-time: dữ liệu thô -> bảng mức thô theo phiên vàng (đúng 14 cột gold_daily.csv của M3).
 
-Quy tắc (giống `module-3/final/data_pipeline/build_processed.py`):
+Quy tắc (giống `build_processed.py` cũ của module-3, nay đã xoá):
 1. Lịch phiên vàng là lịch chuẩn; bỏ các phiên sàn không chốt giá (`config.DROP_SESSIONS`).
 2. Giá trị ghi ngày d chỉ dùng được từ phiên >= d + lag (ngày lịch). Mọi chuỗi trừ vàng có lag >= 1 vì chúng
    chốt hoặc công bố sau giá chốt vàng COMEX.

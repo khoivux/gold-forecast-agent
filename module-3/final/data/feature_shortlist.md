@@ -3,6 +3,8 @@
 > **Trạng thái: ĐÃ CHỐT ngày 09/11/2026** — dữ liệu chốt đến phiên 06/11/2026 (snapshot `final/data/snapshot_2026-11-06/`)
 > và bộ **21 feature** ở mục 3, không thêm / bớt (quy tắc L10). Phần dưới giữ lại lịch sử quyết định.
 >
+> **Cập nhật 2026-12-06:** module-3 không còn tự tải dữ liệu hay tính feature (`final/data_pipeline/`, `build_features.py` đã xoá); module-1 làm việc đó. Các mục 4 trở đi mô tả quy trình cũ, giữ để tham khảo.
+>
 > Ghi lần đầu ngày 09/11/2026. Đây là các chuỗi thô KhanhDQ muốn giữ để cân nhắc
 > tiếp; sẽ còn hỏi thêm và bổ sung feature khác. Bộ 8 feature đang chạy trong code vẫn là `core_set`
 > ([`module-3/experiments/feature.md`](../../experiments/feature.md)) — file này **chưa** thay đổi gì trong config hay code.
