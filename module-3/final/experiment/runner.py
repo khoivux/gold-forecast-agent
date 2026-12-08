@@ -214,14 +214,16 @@ class Setup:
     tuned: dict                   # tuned.yaml
     detectors: dict               # detectors.yaml
     prepared: Prepared
+    data: str | None = None       # dataset thử nghiệm phụ (None = dataset chính)
 
     @classmethod
-    def load(cls, design: str, dataset: Dataset | None = None) -> "Setup":
-        """Đọc ba file cấu hình và chuẩn bị thiết kế ``design`` trên ``dataset`` (mặc định: snapshot)."""
+    def load(cls, design: str, dataset: Dataset | None = None, data: str | None = None) -> "Setup":
+        """Đọc ba file cấu hình và chuẩn bị thiết kế ``design`` trên ``dataset`` (mặc định: snapshot, hoặc dataset
+        thử nghiệm phụ ``data`` cùng ``tuned_<data>.yaml`` của nó)."""
         config = load_experiment()
-        dataset = Dataset.load(config) if dataset is None else dataset
-        return cls(config, load_tuned(), load_detectors(),
-                   prepare(dataset, Design.from_config(design, config), config))
+        dataset = Dataset.load(config, data) if dataset is None else dataset
+        return cls(config, load_tuned(data), load_detectors(),
+                   prepare(dataset, Design.from_config(design, config), config), data)
 
     def params(self, model: str) -> dict:
         """Tham số đầy đủ của ``model``: phần cố định trong experiment.yaml + phần đã tune."""

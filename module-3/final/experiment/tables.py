@@ -6,19 +6,24 @@ mọi lợi suất đã biết trước phiên dự báo).
 
 Mọi bảng dùng seed 1 (kết quả chính, protocol mục 5.5). Ô "—" là lượt chưa chạy. Ghi ``final/results/metrics_all_pipelines.md`` và ``metrics_all_pipelines.csv``.
 
+Dataset thử nghiệm phụ (``datasets.py``): ``--data <tên>`` đọc ``results/data_<tên>/`` và ghi bảng vào đó; bỏ phần
+"Kết luận" và ghi chú tổ hợp đã chốt (chỉ đúng cho dataset chính). ``--designs`` chọn thiết kế (mặc định A, B).
+
 Chạy từ ``module-3/``::
 
     python -m final.experiment.tables
+    python -m final.experiment.tables --data f5 --designs A
 """
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from final.experiment.config import DESIGNS, MODELS, RESULTS_DIR, load_experiment
+from final.experiment.config import DESIGNS, MODELS, RESULTS_DIR, load_experiment, results_dir
 from final.experiment.data import Dataset, Design, prepare
 from final.experiment.metrics import point_metrics
 from final.experiment.report import MODEL, NAMES, POST_HOC, count, number, signed
@@ -30,16 +35,19 @@ METRICS = (("MAE", 100, 4, False), ("DA", 100, 2, True), ("MSE", 1e4, 4, False),
 OUT = RESULTS_DIR / "metrics_all_pipelines"
 BEST = ("sgd", "p2")          # chốt 12/11/2026 (KhanhDQ): tổ hợp tốt nhất trong các pipeline chốt trước
 DEMO = ("sgd", "p3")          # chốt 12/11/2026 (KhanhDQ): demo dùng P3 vì đề tài là online + continual learning
-RANKING_NOTE = (f"Xếp hạng {4 * len(PIPELINES)} tổ hợp **trong từng thiết kế** (hạng 1 = MAE thấp nhất; với 4 thước đo: "
-                f"MAE, MSE, RMSE thấp nhất, DA cao nhất), rồi lấy trung bình qua {len(DESIGNS)} thiết kế. \"So với trung bình "
-                f"lịch sử\" = trung bình qua {len(DESIGNS)} "
-                "thiết kế của (MAE của tổ hợp ÷ MAE của trung bình lịch sử cùng thiết kế − 1); âm là tốt hơn. Phải xếp "
-                "hạng trong từng thiết kế vì MAE giữa các thiết kế không cộng trực tiếp được.")
 
 
-def forecasts(design: str, model: str, seed: int) -> pd.DataFrame | None:
+def ranking_note(n_combos: int, n_designs: int) -> str:
+    return (f"Xếp hạng {n_combos} tổ hợp **trong từng thiết kế** (hạng 1 = MAE thấp nhất; với 4 thước đo: "
+            f"MAE, MSE, RMSE thấp nhất, DA cao nhất), rồi lấy trung bình qua {n_designs} thiết kế. \"So với trung bình "
+            f"lịch sử\" = trung bình qua {n_designs} "
+            "thiết kế của (MAE của tổ hợp ÷ MAE của trung bình lịch sử cùng thiết kế − 1); âm là tốt hơn. Phải xếp "
+            "hạng trong từng thiết kế vì MAE giữa các thiết kế không cộng trực tiếp được.")
+
+
+def forecasts(design: str, model: str, seed: int, data: str | None = None) -> pd.DataFrame | None:
     """Dự báo của một lượt: y và cột của từng pipeline."""
-    path = run_dir(design, model, seed) / "predictions.csv"
+    path = run_dir(design, model, seed, data) / "predictions.csv"
     return pd.read_csv(path, index_col="timestamp", parse_dates=True) if path.exists() else None
 
 
@@ -53,11 +61,11 @@ def benchmarks(design: str, config: dict, data: Dataset) -> pd.DataFrame:
                         index=pd.Index(prepared.dates[test], name="timestamp"))
 
 
-def table(design: str, seeds: tuple[int, ...], bench: pd.DataFrame) -> pd.DataFrame:
+def table(design: str, seeds: tuple[int, ...], bench: pd.DataFrame, data: str | None = None) -> pd.DataFrame:
     """Thước đo (trung bình qua ``seeds``) của từng model × pipeline, cộng hai mốc ngây thơ."""
     rows = []
     for model in MODELS:
-        frames = [f for f in (forecasts(design, model, s) for s in seeds) if f is not None]
+        frames = [f for f in (forecasts(design, model, s, data) for s in seeds) if f is not None]
         for frame in frames:
             if not (frame.index.equals(bench.index) and np.allclose(frame["y"], bench["y"])):
                 raise RuntimeError(f"{design}/{model}: phiên test không khớp dữ liệu")
@@ -111,47 +119,56 @@ def design_block(title: str, frame: pd.DataFrame) -> list[str]:
 
 def overview(tables: dict[str, pd.DataFrame]) -> list[str]:
     """MAE (%) của mọi model × pipeline ở mọi thiết kế (seed 1) trong một bảng."""
-    lines = ["| Model | Pipeline | " + " | ".join(DESIGNS) + " |", "|---|---|" + "---|" * len(DESIGNS)]
+    designs = list(tables)
+    lines = ["| Model | Pipeline | " + " | ".join(designs) + " |", "|---|---|" + "---|" * len(designs)]
     for model in MODELS:
         for i, pipeline in enumerate(PIPELINES):
             cells = []
-            for design in DESIGNS:
+            for design in designs:
                 part = tables[design][tables[design].model == model]
                 value = part.loc[part.pipeline == pipeline, "MAE"].iloc[0] if "MAE" in part else np.nan
                 cells.append(_cell(value, 100, 4, value == _best(part, "MAE", False)))
             lines.append(f"| {MODEL[model] if i == 0 else ''} | {NAMES[pipeline]} | " + " | ".join(cells) + " |")
     for key, name in BENCHMARKS.items():
         cells = []
-        for design in DESIGNS:
+        for design in designs:
             frame = tables[design]
             cells.append(number(100 * frame.loc[(frame.model == "benchmark") & (frame.pipeline == key), "MAE"].iloc[0], 4))
         lines.append(f"| Mốc | {name} | " + " | ".join(cells) + " |")
     return lines
 
 
-def header(config: dict, bench: dict[str, pd.DataFrame]) -> list[str]:
+def header(config: dict, bench: dict[str, pd.DataFrame], data: Dataset, name: str | None = None) -> list[str]:
     """Phần đầu: cách đọc và mốc thời gian của các thiết kế."""
-    lines = [f"# Kết quả: 4 thước đo × 4 model × {len(PIPELINES)} pipeline × {len(DESIGNS)} thiết kế", "",
-             "> Sinh bởi `python -m final.experiment.tables` (chạy từ `module-3/`). Số liệu đầy đủ: "
-             "`metrics_all_pipelines.csv`.", "",
-             "- **Pipeline.** P1 (offline, đóng băng), P2 (online), P3 (online + continual) là thử nghiệm chính theo "
-             "protocol. **P3 không replay** (k = 0, giữ phát hiện và phản ứng khi drift) là biến thể đối chiếu, làm sau "
-             "khi đã có kết quả.",
-             "- **Thước đo.** **MAE (%), thước đo chính**; DA = tỉ lệ đúng chiều (%, bỏ phiên y = 0); MSE (%²); RMSE (%). "
-             "Số **đậm** = tốt nhất trong 4 pipeline của model đó (MAE, MSE, RMSE: thấp nhất; DA: cao nhất).",
-             "- **Seed.** Mọi bảng dùng seed 1 (kết quả chính).",
-             "- **Mốc ngây thơ.** Dự báo 0; trung bình lịch sử = trung bình mọi lợi suất đã biết trước phiên dự báo (từ "
-             "18/02/2003).",
-             "- **MAE giữa các thiết kế không so trực tiếp được:** mỗi thiết kế chấm trên một đoạn thời gian có độ biến "
-             "động khác nhau (xem dòng \"Dự báo 0\"). So các pipeline và model **trong cùng một thiết kế**.", "",
-             "| Thiết kế | Đoạn test | Số phiên | P1 học trên | P2, P3 và biến thể |", "|---|---|---|---|---|"]
-    for design in DESIGNS:
+    designs = list(bench)
+    title = f"# Kết quả: 4 thước đo × 4 model × {len(PIPELINES)} pipeline × {len(designs)} thiết kế"
+    command = "python -m final.experiment.tables"
+    if name is not None:
+        title += f" — dataset {name}"
+        command += f" --data {name} --designs {' '.join(designs)}"
+    lines = [title, "",
+             f"> Sinh bởi `{command}` (chạy từ `module-3/`). Số liệu đầy đủ: `metrics_all_pipelines.csv`.", ""]
+    if name is not None:
+        lines += [f"- **Dataset {name}** ({len(data.feature_names)} feature): {', '.join(data.feature_names)}."]
+    lines += [
+        "- **Pipeline.** P1 (offline, đóng băng), P2 (online), P3 (online + continual) là thử nghiệm chính theo "
+        "protocol. **P3 không replay** (k = 0, giữ phát hiện và phản ứng khi drift) là biến thể đối chiếu, làm sau "
+        "khi đã có kết quả.",
+        "- **Thước đo.** **MAE (%), thước đo chính**; DA = tỉ lệ đúng chiều (%, bỏ phiên y = 0); MSE (%²); RMSE (%). "
+        "Số **đậm** = tốt nhất trong 4 pipeline của model đó (MAE, MSE, RMSE: thấp nhất; DA: cao nhất).",
+        "- **Seed.** Mọi bảng dùng seed 1 (kết quả chính).",
+        "- **Mốc ngây thơ.** Dự báo 0; trung bình lịch sử = trung bình mọi lợi suất đã biết trước phiên dự báo (từ "
+        f"{data.dates[0]:%d/%m/%Y}).",
+        "- **MAE giữa các thiết kế không so trực tiếp được:** mỗi thiết kế chấm trên một đoạn thời gian có độ biến "
+        "động khác nhau (xem dòng \"Dự báo 0\"). So các pipeline và model **trong cùng một thiết kế**.", "",
+        "| Thiết kế | Đoạn test | Số phiên | P1 học trên | P2, P3 và biến thể |", "|---|---|---|---|---|"]
+    for design in designs:
         dates = bench[design].index
         offline_end = pd.Timestamp(config["designs"][design]["offline_end"]).year
         online = ("học online từ 2009, chấm từ đầu đoạn test" if design == "A"
                   else "học online từ 2009, không chấm đến hết " + str(offline_end))
         lines.append(f"| {design} | {dates[0]:%d/%m/%Y} → {dates[-1]:%d/%m/%Y} | {count(len(dates))} | "
-                     f"2003–{offline_end} | {online} |")
+                     f"{data.dates[0].year}–{offline_end} | {online} |")
     return lines
 
 
@@ -159,7 +176,7 @@ def ranking(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """Xếp hạng gộp các tổ hợp model × pipeline: hạng trong từng thiết kế, rồi trung bình qua các thiết kế."""
     parts = []
     for design, frame in tables.items():
-        combos = frame[frame.model != "benchmark"].copy()
+        combos = frame[(frame.model != "benchmark") & frame["MAE"].notna()].copy()     # bỏ lượt chưa chạy
         history = frame.loc[(frame.model == "benchmark") & (frame.pipeline == "hist"), "MAE"].iloc[0]
         for metric, _, _, higher in METRICS:
             combos[f"rank_{metric}"] = combos[metric].rank(ascending=not higher)
@@ -176,9 +193,9 @@ def ranking(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     return rank.reset_index().sort_values(["rank_MAE", "rank_all"], ignore_index=True)
 
 
-def ranking_block(rank: pd.DataFrame) -> list[str]:
-    """Bảng xếp hạng gộp; đánh dấu tổ hợp tốt nhất đã chốt và tổ hợp dùng cho demo."""
-    notes = {BEST: "**Tốt nhất (chốt)**", DEMO: "Dùng cho demo"}
+def ranking_block(rank: pd.DataFrame, chosen: bool = True) -> list[str]:
+    """Bảng xếp hạng gộp; đánh dấu tổ hợp tốt nhất đã chốt và tổ hợp dùng cho demo (``chosen``: dataset chính)."""
+    notes = {BEST: "**Tốt nhất (chốt)**", DEMO: "Dùng cho demo"} if chosen else {}
     lines = ["| Hạng | Model | Pipeline | Hạng TB theo MAE | Hạng TB theo 4 thước đo | So với trung bình lịch sử (MAE) | "
              "Số thiết kế hơn trung bình lịch sử | Ghi chú |", "|---|---|---|---|---|---|---|---|"]
     for i, r in rank.iterrows():
@@ -229,30 +246,43 @@ def conclusion(rank: pd.DataFrame, tables: dict[str, pd.DataFrame]) -> list[str]
     ]
 
 
-def main(out_dir: Path = RESULTS_DIR) -> None:
-    """Ghi ``metrics_all_pipelines.md``, ``.csv`` và ``metrics_all_pipelines_ranking.csv`` vào ``out_dir``."""
+def main(out_dir: Path | None = None, data: str | None = None, designs: tuple[str, ...] = DESIGNS) -> None:
+    """Ghi ``metrics_all_pipelines.md``, ``.csv`` và ``metrics_all_pipelines_ranking.csv`` vào ``out_dir``
+    (mặc định ``results/``, hoặc ``results/data_<data>/`` cho dataset thử nghiệm phụ)."""
+    out_dir = results_dir(data) if out_dir is None else out_dir
     out = out_dir / OUT.name
     config = load_experiment()
-    data = Dataset.load(config)
-    bench = {design: benchmarks(design, config, data) for design in DESIGNS}
-    tables = {design: table(design, (1,), bench[design]) for design in DESIGNS}
+    dataset = Dataset.load(config, data)
+    bench = {design: benchmarks(design, config, dataset) for design in designs}
+    tables = {design: table(design, (1,), bench[design], data) for design in designs}
 
     rank = ranking(tables)
-    lines = (header(config, bench) + ["", "## Kết luận", ""] + conclusion(rank, tables)
-             + ["", f"## Xếp hạng gộp {len(rank)} tổ hợp model × pipeline (seed 1)", "", RANKING_NOTE, ""] + ranking_block(rank)
-             + ["", "## Tổng quan MAE (%), seed 1", ""] + overview(tables))
-    for design in DESIGNS:
+    lines = header(config, bench, dataset, data)
+    if data is None:
+        lines += ["", "## Kết luận", ""] + conclusion(rank, tables)
+    lines += (["", f"## Xếp hạng gộp {len(rank)} tổ hợp model × pipeline (seed 1)", "", ranking_note(len(rank), len(designs)), ""]
+              + ranking_block(rank, chosen=data is None) + ["", "## Tổng quan MAE (%), seed 1", ""] + overview(tables))
+    for design in designs:
         dates = bench[design].index
         title = (f"## Thiết kế {design} — test {dates[0]:%d/%m/%Y} → {dates[-1]:%d/%m/%Y}, {count(len(dates))} phiên, "
                  "seed 1")
         lines += [""] + design_block(title, tables[design])
+    out_dir.mkdir(parents=True, exist_ok=True)
     out.with_suffix(".md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    frames = [tables[d].assign(design=d, seed="1") for d in DESIGNS]
+    frames = [tables[d].assign(design=d, seed="1") for d in designs]
     pd.concat(frames, ignore_index=True).to_csv(out.with_suffix(".csv"), index=False, float_format="%.10g")
     rank.to_csv(out_dir / "metrics_all_pipelines_ranking.csv", index=False, float_format="%.10g")
     print(f"→ {out.with_suffix('.md')}")
 
 
+def cli(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--data", help="dataset thử nghiệm phụ (datasets.py); bỏ trống = dataset chính")
+    parser.add_argument("--designs", nargs="+", default=list(DESIGNS))
+    args = parser.parse_args(argv)
+    main(data=args.data, designs=tuple(args.designs))
+
+
 if __name__ == "__main__":
-    main()
+    cli()

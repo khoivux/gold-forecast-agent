@@ -18,22 +18,24 @@ Quy tắc chọn: nhỏ nhất; chênh dưới ``tie_tolerance`` (0,1%) coi như
 Chạy từ ``module-3/``::
 
     python -m final.experiment.tune
+    python -m final.experiment.tune --data f5     # dataset thử nghiệm phụ → config/tuned_f5.yaml, results/data_f5/tuning/
 """
 
 from __future__ import annotations
 
+import argparse
 import itertools
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from final.experiment.config import RESULTS_DIR, SEED, TUNED_FILE, load_detectors, load_experiment, write_yaml
+from final.experiment.config import FINAL, SEED, load_detectors, load_experiment, results_dir, tuned_file, write_yaml
 from final.experiment.continual import ContinualConfig, DetectorConfig
 from final.experiment.data import Dataset, Design, Prepared, prepare
 from final.experiment.models import model_params
 from final.experiment.runner import run
 
-OUT_DIR = RESULTS_DIR / "tuning"
 COLUMN = {"shape": "MAE_p1", "speed": "MAE_p2", "continual": "MAE_p3"}
 
 
@@ -52,10 +54,11 @@ def pick(values: list[float], tolerance: float) -> int:
 class Tuner:
     """Giữ các lựa chọn đã chốt qua từng bước và bộ nhớ đệm kết quả chạy."""
 
-    def __init__(self, config: dict, prepared: Prepared, detectors: DetectorConfig):
+    def __init__(self, config: dict, prepared: Prepared, detectors: DetectorConfig, out_dir: Path):
         self.config = config
         self.prepared = prepared
         self.detectors = detectors
+        self.out_dir = out_dir
         self.tolerance = config["tie_tolerance"]
         self.models = list(config["models"])
         self.chosen: dict[str, dict] = {m: {} for m in self.models}
@@ -128,27 +131,32 @@ class Tuner:
             for models, shared_space in self.groups(step):
                 print(f"[{step}] {'+'.join(models)} — theo {COLUMN[step]}", flush=True)
                 table = self.tune_group(step, models, shared_space)
-                table.to_csv(OUT_DIR / f"{step}_{'+'.join(models)}.csv", index=False)
+                table.to_csv(self.out_dir / f"{step}_{'+'.join(models)}.csv", index=False)
 
 
-def main() -> None:
-    """Tune mọi model và ghi ``config/tuned.yaml``."""
+def main(argv: list[str] | None = None) -> None:
+    """Tune mọi model và ghi ``config/tuned.yaml`` (dataset phụ: ``tuned_<tên>.yaml``)."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--data", help="dataset thử nghiệm phụ (datasets.py); bỏ trống = dataset chính")
+    args = parser.parse_args(argv)
     config = load_experiment()
     design = Design.from_config("tune", config)
-    prepared = prepare(Dataset.load(config), design, config)
+    prepared = prepare(Dataset.load(config, args.data), design, config)
     if prepared.dates.max() > design.data_end:
         raise RuntimeError("tune đọc phải dữ liệu sau 2008")
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    for old in OUT_DIR.glob("*.csv"):
+    out_dir, target = results_dir(args.data) / "tuning", tuned_file(args.data)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for old in out_dir.glob("*.csv"):
         old.unlink()
 
-    tuner = Tuner(config, prepared, DetectorConfig.from_dict(load_detectors()))
+    tuner = Tuner(config, prepared, DetectorConfig.from_dict(load_detectors()), out_dir)
     tuner.tune()
-    write_yaml(TUNED_FILE, {"models": tuner.chosen, "continual": tuner.continual}, header="""
-Sinh bởi python -m final.experiment.tune — KHÔNG sửa tay. D3: học 2003–2006, thi thử 2007–2008; hình dạng theo MAE
+    source = "" if args.data is None else f" --data {args.data}"
+    write_yaml(target, {"models": tuner.chosen, "continual": tuner.continual}, header=f"""
+Sinh bởi python -m final.experiment.tune{source} — KHÔNG sửa tay. D3: học 2003–2006, thi thử 2007–2008; hình dạng theo MAE
 của P1, tốc độ cập nhật theo MAE của P2, k/m/N theo MAE của P3; tham số dùng chung (khối shared) cùng một giá trị cho
-mọi model có nó; chênh < 0,1% lấy bộ đứng trước trong lưới. Bảng đầy đủ: final/results/tuning/<bước>_<nhóm>.csv.""")
-    print(f"→ {TUNED_FILE}")
+mọi model có nó; chênh < 0,1% lấy bộ đứng trước trong lưới. Bảng đầy đủ: final/{out_dir.relative_to(FINAL).as_posix()}/<bước>_<nhóm>.csv.""")
+    print(f"→ {target}")
 
 
 if __name__ == "__main__":

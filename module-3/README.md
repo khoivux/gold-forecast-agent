@@ -37,6 +37,12 @@ python -m pytest final/tests -q -p no:faulthandler   # chống rò rỉ, canh gi
 - **Bảng tổng hợp** 4 thước đo × 4 model × 4 pipeline (P1, P2, P3, P3-NR) × 2 thiết kế (A, B), kèm dự báo 0
   và trung bình lịch sử: `python -m final.experiment.tables` → `final/results/metrics_all_pipelines.md`.
 
+- **Dataset thử nghiệm phụ** (so MAE, DA, MSE, RMSE trên bộ feature khác; dự báo hằng ngày, web, XAI vẫn dùng
+  snapshot): `python -m final.experiment.datasets add <file.csv> --name <tên> [--features ...]` rồi
+  `run --data <tên> --design A`, `tables --data <tên> --designs A` (tuỳ chọn `tune --data <tên>`,
+  `reproduce --data <tên>`). Dữ liệu ở `final/data/datasets/<tên>/`, kết quả ở `final/results/data_<tên>/`; CSV cần
+  cột ngày, các feature, và `target_return` + `vol_20` hoặc `gold_price` để tự tính. Xem `experiment/datasets.py`.
+
 - **Hình cho chương kết quả** (vẽ lại từ file kết quả đã có, không chạy lại thí nghiệm):
   `python -m final.experiment.figures` → hình 6 (thiết kế A so với trung bình lịch sử);
   `python -m final.experiment.drift_figure` → hình 8 (mốc drift P3 tự phát hiện); hình 7 do

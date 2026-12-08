@@ -18,6 +18,7 @@ Chạy từ ``module-3/``::
     python -m final.experiment.reproduce                    # mọi phần (vài phút, ARF/SGBR chậm nhất)
     python -m final.experiment.reproduce --only tables figures
     python -m final.experiment.reproduce --only runs --designs A --models sgd
+    python -m final.experiment.reproduce --data f5        # dataset thử nghiệm phụ: chỉ runs và tables
 
 Thoát mã 1 nếu có file lệch.
 """
@@ -35,7 +36,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from final.experiment.config import MODELS, RESULTS_DIR
+from final.experiment.config import DESIGNS, MODELS, RESULTS_DIR, results_dir
 from final.experiment.run import drift_file
 from final.experiment.runner import RunResult, Setup
 
@@ -83,13 +84,13 @@ def compare_run(result: RunResult, folder: Path) -> list[str]:
     return bad
 
 
-def check_runs(designs: list[str], models: list[str]) -> dict[str, list[str]]:
+def check_runs(designs: list[str], models: list[str], data: str | None = None) -> dict[str, list[str]]:
     report = {}
     for design in designs:
-        folders = [f for m in models for f in sorted((RESULTS_DIR / design / m).glob("seed*"))]
+        folders = [f for m in models for f in sorted((results_dir(data) / design / m).glob("seed*"))]
         if not folders:
             continue
-        setup = Setup.load(design)
+        setup = Setup.load(design, data=data)
         for folder in folders:
             model, seed = folder.parent.name, int(folder.name.removeprefix("seed"))
             key = f"{design}/{model}/seed{seed}"
@@ -106,11 +107,13 @@ def check_files(names: tuple[str, ...], new_dir: Path, saved_dir: Path, label: s
     return {label: bad}
 
 
-def check_tables(tmp: Path) -> dict[str, list[str]]:
+def check_tables(tmp: Path, data: str | None = None) -> dict[str, list[str]]:
     from final.experiment import tables
 
-    tables.main(tmp)
-    return check_files(TABLE_FILES, tmp, RESULTS_DIR, "bảng")
+    saved = results_dir(data)
+    designs = DESIGNS if data is None else tuple(d for d in DESIGNS if (saved / d).exists())
+    tables.main(tmp, data, designs)
+    return check_files(TABLE_FILES, tmp, saved, "bảng")
 
 
 def check_storage(tmp: Path) -> dict[str, list[str]]:
@@ -147,7 +150,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--only", nargs="+", choices=PARTS, default=list(PARTS))
     parser.add_argument("--designs", nargs="+", choices=RUN_DESIGNS, default=list(RUN_DESIGNS), help="cho phần runs")
     parser.add_argument("--models", nargs="+", choices=MODELS, default=list(MODELS), help="cho phần runs")
+    parser.add_argument("--data", help="dataset thử nghiệm phụ (datasets.py): chỉ kiểm runs và tables")
     args = parser.parse_args(argv)
+    if args.data is not None:
+        args.only = [p for p in args.only if p in ("runs", "tables")]
 
     report: dict[str, list[str]] = {}
     with tempfile.TemporaryDirectory(prefix="reproduce_") as tmp_name:
@@ -155,10 +161,13 @@ def main(argv: list[str] | None = None) -> int:
         for part in args.only:
             print(f"[{part}]", flush=True)
             if part == "runs":
-                report |= check_runs(args.designs, args.models)
+                report |= check_runs(args.designs, args.models, args.data)
+            elif part == "tables":
+                (tmp / part).mkdir()
+                report |= check_tables(tmp / part, args.data)
             else:
                 (tmp / part).mkdir()
-                report |= {"tables": check_tables, "storage": check_storage, "figures": check_figures}[part](tmp / part)
+                report |= {"storage": check_storage, "figures": check_figures}[part](tmp / part)
     bad = {k: v for k, v in report.items() if v}
     print(f"{len(report) - len(bad)}/{len(report)} mục trùng từng byte" + ("" if not bad else f"; LỆCH: {bad}"))
     return 1 if bad else 0

@@ -17,6 +17,7 @@ Chạy từ ``module-3/``::
 
     python -m final.experiment.run --design A                       # 4 model, seed 1
     python -m final.experiment.run --design A --extract-models      # lấy model cho lượt đã chạy
+    python -m final.experiment.run --data f5 --design A             # dataset thử nghiệm phụ (xem datasets.py)
 """
 
 from __future__ import annotations
@@ -32,7 +33,8 @@ import numpy as np
 import pandas as pd
 
 from final.snapshot import load_snapshot
-from final.experiment.config import MODELS, RESULTS_DIR, SEED
+from final.experiment import datasets
+from final.experiment.config import MODELS, SEED, results_dir
 from final.experiment.continual import ContinualConfig
 from final.experiment.models import save_model
 from final.experiment.runner import CONTINUAL, RunResult, Setup
@@ -40,19 +42,24 @@ from final.experiment.runner import CONTINUAL, RunResult, Setup
 PACKAGES = ("numpy", "pandas", "scikit-learn", "scipy", "capymoa")
 
 
-def run_dir(design: str, model: str, seed: int) -> Path:
-    """Thư mục kết quả của một lượt chạy."""
-    return RESULTS_DIR / design / model / f"seed{seed}"
+def run_dir(design: str, model: str, seed: int, data: str | None = None) -> Path:
+    """Thư mục kết quả của một lượt chạy (``data``: dataset thử nghiệm phụ)."""
+    return results_dir(data) / design / model / f"seed{seed}"
 
 
-def provenance(config: dict, params: dict, continual: ContinualConfig, detectors: dict, seed: int) -> dict:
-    """Thông tin để tái lập: commit, phiên bản thư viện, SHA-256 snapshot, mọi tham số."""
+def provenance(config: dict, params: dict, continual: ContinualConfig, detectors: dict, seed: int,
+               data: str | None = None) -> dict:
+    """Thông tin để tái lập: commit, phiên bản thư viện, SHA-256 dữ liệu, mọi tham số."""
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     dirty = bool(subprocess.run(["git", "status", "--porcelain", "final"], capture_output=True, text=True).stdout)
-    _, _, manifest = load_snapshot(config["data"]["snapshot"])
+    if data is None:
+        _, _, manifest = load_snapshot(config["data"]["snapshot"])
+        source = {"snapshot": manifest["tag"], "snapshot_sha256": manifest["sha256"]}
+    else:
+        _, manifest = datasets.load(data)
+        source = {"dataset": data, "dataset_sha256": manifest["sha256"], "features": manifest["features"]}
     return {"git_commit": commit, "git_dirty": dirty, "python": platform.python_version(),
-            "packages": {p: version(p) for p in PACKAGES}, "snapshot": manifest["tag"],
-            "snapshot_sha256": manifest["sha256"], "seed": seed, "model_params": params,
+            "packages": {p: version(p) for p in PACKAGES}, **source, "seed": seed, "model_params": params,
             "continual": continual.__dict__, "detectors": detectors}
 
 
@@ -98,7 +105,7 @@ def save(result: RunResult, folder: Path, info: dict) -> None:
 
 def run_one(setup: Setup, model: str, seed: int, extract: bool = False) -> None:
     """Một lượt (model, seed) của thiết kế đã chuẩn bị. ``extract``: chỉ lấy model cho lượt đã chạy."""
-    folder = run_dir(setup.prepared.design.name, model, seed)
+    folder = run_dir(setup.prepared.design.name, model, seed, setup.data)
     if extract and (not folder.exists() or (folder / "models").exists()):
         print(f"bỏ qua {folder} — chưa chạy hoặc đã có model")
         return
@@ -111,7 +118,7 @@ def run_one(setup: Setup, model: str, seed: int, extract: bool = False) -> None:
         save_models(result, folder)
         print(f"đã lấy model (trùng kết quả cũ) {folder}", flush=True)
         return
-    save(result, folder, provenance(setup.config, setup.params(model), setup.continual, setup.detectors, seed))
+    save(result, folder, provenance(setup.config, setup.params(model), setup.continual, setup.detectors, seed, setup.data))
     print(f"xong {folder}  {result.cost}", flush=True)
 
 
@@ -122,11 +129,12 @@ def main() -> None:
     parser.add_argument("--models", nargs="+", default=list(MODELS), choices=MODELS)
     parser.add_argument("--seeds", nargs="+", type=int, default=[SEED])
     parser.add_argument("--extract-models", action="store_true", help="lấy model cho lượt đã chạy (có kiểm tra)")
+    parser.add_argument("--data", help="dataset thử nghiệm phụ (datasets.py); bỏ trống = dataset chính")
     args = parser.parse_args()
     if args.design == "tune":
         parser.error("thiết kế tune chạy bằng python -m final.experiment.tune")
 
-    setup = Setup.load(args.design)
+    setup = Setup.load(args.design, data=args.data)
     for model in args.models:
         for seed in args.seeds:
             run_one(setup, model, seed, args.extract_models)

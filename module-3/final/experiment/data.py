@@ -87,17 +87,27 @@ class Dataset:
     y: np.ndarray           # target_return gốc (NaN ở phiên cuối, chưa có nhãn)
 
     @classmethod
-    def load(cls, config: dict) -> "Dataset":
-        """Đọc snapshot (có kiểm tra SHA-256) và lấy 21 feature theo thứ tự trong ``concepts.yaml``."""
-        _, frame, _ = load_snapshot(config["data"]["snapshot"])
-        return cls.from_frame(frame, config, "snapshot")
+    def load(cls, config: dict, data: str | None = None) -> "Dataset":
+        """Đọc snapshot (có kiểm tra SHA-256) và lấy 21 feature theo thứ tự trong ``concepts.yaml``.
+
+        ``data``: dataset thử nghiệm phụ (``datasets.py``) — feature, cột σ và ngày bắt đầu lấy từ manifest của nó."""
+        if data is None:
+            _, frame, _ = load_snapshot(config["data"]["snapshot"])
+            return cls.from_frame(frame, config, "snapshot")
+        from final.experiment import datasets
+
+        frame, manifest = datasets.load(data)
+        return cls.from_frame(frame, config, f"dataset {data}", names=manifest["features"],
+                              sigma_column=manifest["sigma_column"], start=manifest["start"])
 
     @classmethod
-    def from_frame(cls, frame: pd.DataFrame, config: dict, source: str) -> "Dataset":
-        """Lấy 21 feature theo thứ tự trong ``concepts.yaml`` từ bảng ``features_daily``, kể từ ``data.start``."""
-        frame = frame.loc[pd.Timestamp(config["data"]["start"]):]
-        names = feature_names()
-        sigma = frame[config["data"]["sigma_column"]].to_numpy(float)
+    def from_frame(cls, frame: pd.DataFrame, config: dict, source: str, names: list[str] | None = None,
+                   sigma_column: str | None = None, start: str | None = None) -> "Dataset":
+        """Lấy feature ``names`` (mặc định: 21 feature theo thứ tự trong ``concepts.yaml``) kể từ ``start``
+        (mặc định ``data.start``); σ chia nhãn là cột ``sigma_column`` (mặc định ``data.sigma_column``)."""
+        frame = frame.loc[pd.Timestamp(start or config["data"]["start"]):]
+        names = feature_names() if names is None else list(names)
+        sigma = frame[sigma_column or config["data"]["sigma_column"]].to_numpy(float)
         if (sigma <= 0).any() or np.isnan(frame[names].to_numpy()).any():
             raise ValueError(f"{source} có σ20 ≤ 0 hoặc feature thiếu sau phiên bắt đầu")
         return cls(dates=frame.index, feature_names=tuple(names), X_raw=frame[names].to_numpy(float),

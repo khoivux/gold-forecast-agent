@@ -236,6 +236,42 @@ def test_reproduce_detects_changed_bytes(prepared, config, tmp_path):
     assert compare_run(result, folder) == ["predictions.csv", "drift_events_p3_k0.csv"]
 
 
+def test_second_dataset(dataset, prepared, config, tmp_path, monkeypatch):
+    """Dataset thử nghiệm phụ (``datasets.py``): ít feature, σ và nhãn tự tính từ gold_price trùng ``vol_20`` và
+    ``target_return`` của snapshot; chạy được cùng ``runner.run``; file bị sửa thì bị chặn; kết quả để riêng."""
+    from final.experiment import datasets
+    from final.experiment.config import RESULTS_DIR, TUNED_FILE, results_dir, tuned_file
+    from final.snapshot import snapshot_dir
+
+    monkeypatch.setattr(datasets, "DATA_DIR", tmp_path / "datasets")
+    folder = snapshot_dir(config["data"]["snapshot"])
+    gold = pd.read_csv(folder / "gold_daily.csv", index_col=0, parse_dates=True)[["gold_price"]]
+    feats = pd.read_csv(folder / "features_daily.csv", index_col=0, parse_dates=True)
+    names = ["ret_1", "mom_5", "dxy_ret_5"]
+    csv = tmp_path / "three.csv"
+    gold.join(feats[names], how="inner").loc[:"2008-12-31"].to_csv(csv)
+    manifest = datasets.add(csv, "three")
+    assert manifest["features"] == names and manifest["sigma_column"] == datasets.COMPUTED_SIGMA
+
+    small = Dataset.load(config, "three")
+    assert small.feature_names == tuple(names)
+    common = dataset.dates.intersection(small.dates)
+    assert len(common) == len(small.dates) > 1000
+    pos, pos_small = dataset.dates.get_indexer(common), small.dates.get_indexer(common)
+    np.testing.assert_allclose(small.sigma[pos_small], dataset.sigma[pos], rtol=1e-9)
+    np.testing.assert_allclose(small.y[pos_small][:-1], dataset.y[pos][:-1], rtol=1e-9)   # phiên cuối 2008 có nhãn ở snapshot
+
+    result = run(prepare(small, prepared.design, config), "sgd", params_of("sgd", config), continual(config), SENSITIVE, 1)
+    assert result.predictions[["p1", "p2", "p3"]].notna().all().all()
+
+    path = datasets.folder("three") / datasets.FILE
+    path.write_text(path.read_text(encoding="utf-8").replace(",0.", ",1.", 1), encoding="utf-8")
+    with pytest.raises(ValueError, match="SHA-256"):
+        datasets.load("three")
+    assert results_dir() == RESULTS_DIR and tuned_file() == TUNED_FILE
+    assert results_dir("three") == RESULTS_DIR / "data_three" and tuned_file("three").name == "tuned_three.yaml"
+
+
 def test_weight_trajectory_matches_forecasts(prepared, config):
     """Đường đi trọng số (M-SGD) tái tạo đúng dự báo của P2 ở mọi phiên test."""
     result = run_model(prepared, config, "sgd")

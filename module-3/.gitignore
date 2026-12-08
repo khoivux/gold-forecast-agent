@@ -22,3 +22,6 @@ final/results/*/sgbr/*/models/
 
 # moi truong ao rieng cua module-3 (CapyMOA + Java), tao lai bang python -m venv .venv
 .venv/
+# dataset thử nghiệm phụ (experiment/datasets.py): model cây cũng chỉ giữ trên máy
+final/results/data_*/*/arf/*/models/
+final/results/data_*/*/sgbr/*/models/
