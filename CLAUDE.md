@@ -14,16 +14,16 @@ Knowledge graph lives in `graphify-out/` (god nodes, communities, cross-file lin
 
 | Thư mục | Người | Hiện trạng |
 |---|---|---|
-| `module-1/` | **Member 1 (user)** | Data pipeline, Feature Store, database, LangGraph Agent, FastAPI, **trang web (cổng 8000)**, Streamlit |
-| `module-3/` | Member 3 | `final/`: online + continual learning (SGD, P3), drift, dự báo, XAI, API (cổng 8001). Không còn trang web, không tự tải dữ liệu hay tính feature (chỉ đọc `features_daily`; `final/features/schema.py` giữ danh sách feature + nhãn). `experiments/`: thí nghiệm cũ |
+| `module-1/` | **Member 1 (user)** | Data pipeline, Feature Store, database, LangGraph Agent, FastAPI, **trang web (cổng 3333)**, Streamlit |
+| `module-3/` | Member 3 | `final/`: online + continual learning (SGD, P3), drift, dự báo, XAI, API (cổng 3334). Không còn trang web, không tự tải dữ liệu hay tính feature (chỉ đọc `features_daily`; `final/features/schema.py` giữ danh sách feature + nhãn). `experiments/`: thí nghiệm cũ |
 
 `module-2/` đã xoá (XAI + concept mapping nay ở `module-3/final/xai/`; bản cũ lưu ở git tag `archive/module-2`).
 
-Luồng đang chạy: `Nguồn dữ liệu → M1 (21 feature, bảng features_daily) → M3 (học tăng dần, dự báo, XAI) → forecast_xai_latest.json → API M3 (8001) → web + Agent M1 (8000)`. Vòng học khép trong M3 qua nhãn trong `features_daily`.
+Luồng đang chạy: `Nguồn dữ liệu → M1 (21 feature, bảng features_daily) → M3 (học tăng dần, dự báo, XAI) → forecast_xai_latest.json → API M3 (3334) → web + Agent M1 (3333)`. Vòng học khép trong M3 qua nhãn trong `features_daily`.
 
 ## Chạy hệ thống (từ thư mục gốc; chi tiết ở `INSTALL.md`)
 
-- `module-1\.venv\Scripts\python.exe run_project.py` — M1 cập nhật → M3 dự báo → lưu lịch sử → web 8000 + API M3 8001 (`--skip-data`, `--serve-only`, `--no-serve`, `--rebuild`, `--no-llm`).
+- `module-1\.venv\Scripts\python.exe run_project.py` — M1 cập nhật → M3 dự báo → lưu lịch sử → web 3333 + API M3 3334 (`--skip-data`, `--serve-only`, `--no-serve`, `--rebuild`, `--no-llm`).
 - PostgreSQL portable **không tự bật**: `powershell -ExecutionPolicy Bypass -File module-1\scripts\postgres.ps1 [start|stop|status]`.
 - Tự chạy hằng ngày: `schedule.json` (`method`: `windows` đang dùng / `python` / `off`) + `scripts/daily.py apply|run|serve|status`. Log: `module-1/logs/daily_<ngày>.log`.
 - Mỗi module có `.venv` riêng; M3 cần JDK 11+ (CapyMOA). Server chạy nền qua Claude Code có thể bị tắt khi máy thiếu RAM.
@@ -37,7 +37,7 @@ Chạy lệnh từ `module-1/` bằng `.venv\Scripts\python.exe` (`pytest.ini`: 
 - `features/` — `formulas.py` (21 công thức, nguồn duy nhất sau khi M3 bỏ phần tính feature, chép nguyên bản của M3, **không sửa**; danh sách ở `config/concepts.yaml`), `builder.py`, `export.py`
 - `agent/` — `graph.py` (`intent_analyzer` (từ khoá) → `gather` → `synthesizer`), `tools.py`, `guardrails.py`, `llm.py`
 - `scripts/` — `backfill.py`, `export_for_m3.py`, `ingest_gdelt_events.py` (chỉ lưu thô), `migrate_to_postgres.py`, `postgres.ps1`
-- `api/main.py` (FastAPI 8000), `frontend/app.py` (Streamlit 8501: biểu đồ đường + concept | chat Agent)
+- `api/main.py` (FastAPI 3333), `frontend/app.py` (Streamlit 3335: biểu đồ đường + concept | chat Agent)
 
 ### Lưu trữ
 - `module-1/.env` có `DATABASE_URL` → PostgreSQL; để trống → SQLite `data/raw/market_quotes_raw.sqlite`. Cùng tên bảng. Khi dùng PostgreSQL, file SQLite cũ không còn được cập nhật. `.env` không commit.
@@ -45,7 +45,7 @@ Chạy lệnh từ `module-1/` bằng `.venv\Scripts\python.exe` (`pytest.ini`: 
 - File: `data/processed/features_point_in_time.{parquet,csv}`, `features_manifest.json`, `versions/`, `m3/*.csv` (M3 không đọc).
 
 ### Agent
-`M2_XAI_URL` và `M3_CONTINUAL_URL` phải trỏ `http://127.0.0.1:8001` (tên `M2_*` là tên cũ); **để trống thì dự báo/giải thích/drift là số mock**. `tools.py` có 5 tool nhưng đồ thị chỉ gọi 3 (`get_latest_market_data`, `get_xai_explanation`, `check_drift_status`); `get_gold_prediction` và `trigger_retrain_task` chưa được gọi. LLM tuỳ chọn qua `ANTHROPIC_API_KEY`, câu trả lời phải qua guardrail (số + trích dẫn), không đạt thì dùng mẫu câu.
+`M2_XAI_URL` và `M3_CONTINUAL_URL` phải trỏ `http://127.0.0.1:3334` (tên `M2_*` là tên cũ); **để trống thì dự báo/giải thích/drift là số mock**. `tools.py` có 5 tool nhưng đồ thị chỉ gọi 3 (`get_latest_market_data`, `get_xai_explanation`, `check_drift_status`); `get_gold_prediction` và `trigger_retrain_task` chưa được gọi. LLM tuỳ chọn qua `ANTHROPIC_API_KEY`, câu trả lời phải qua guardrail (số + trích dẫn), không đạt thì dùng mẫu câu.
 
 ### Nguyên tắc dữ liệu (bắt buộc)
 - **Zero data leakage / point-in-time**: mọi chuỗi trừ giá vàng lùi ≥ 1 ngày (CFTC 7), GPR gộp max cuối tuần; **chỉ ffill, KHÔNG bfill**; nguồn quá hạn bị Quality Gate chặn (7 ngày, GPR 14, CFTC 16); `test_leakage.py` và `test_features.py` phải pass 100%.
@@ -60,7 +60,7 @@ Chạy lệnh từ `module-1/` bằng `.venv\Scripts\python.exe` (`pytest.ini`: 
 
 ## Giao diện với Module 3
 - M3 đọc **chỉ đọc** `features_daily` và `raw_market_quotes` qua `module-3/final/m1_db.py` (`M1_DB_PATH` → `DATABASE_URL` → `module-1/.env` → SQLite trong `data.yaml`).
-- API `module-3/final/experiment/api.py`: `/api/v1/xai/explain`, `/api/v1/continual/drift-status`, `/api/v1/continual/retrain`, `/api/v1/dashboard`. Trang web `module-1/frontend/web/index.html` do `api/main.py` (8000) phục vụ, nến lấy từ database của M1 (`data_agent/candles.py`), `/api/v1/dashboard` chuyển tiếp tới M3 (`MODEL_API_URL`). **Chưa có xác thực**, chỉ nghe `127.0.0.1`.
+- API `module-3/final/experiment/api.py`: `/api/v1/xai/explain`, `/api/v1/continual/drift-status`, `/api/v1/continual/retrain`, `/api/v1/dashboard`. Trang web `module-1/frontend/web/index.html` do `api/main.py` (3333) phục vụ, nến lấy từ database của M1 (`data_agent/candles.py`), `/api/v1/dashboard` chuyển tiếp tới M3 (`MODEL_API_URL`). **Chưa có xác thực**, chỉ nghe `127.0.0.1`.
 - Sau khi publish `features_daily`, scheduler M1 gọi `POST /api/v1/continual/retrain` (`data_agent/model_client.py`, `M3_RETRAIN_ON_UPDATE=0` để tắt) rồi lưu `forecast_history`. M3 chỉ học các phiên mới và **bỏ qua** (`skipped: true`) khi chưa có; `?force=true` để ép. Lệnh `forecast_xai` cũng bỏ qua trừ khi `--force`/`--rebuild`.
 - Đầu ra `module-3/final/data/processed/` (không vào git): `forecast_xai_latest.json`, `forecast_state.pkl.gz`, `forecast_log.csv` (mỗi phiên một dòng, `actual` tự điền).
 - M3 là phần của Member 3: báo họ khi sửa.

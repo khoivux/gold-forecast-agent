@@ -7,8 +7,8 @@
        tính XAI (attribution → concept → evidence) và lời giải thích (Claude nếu có ``ANTHROPIC_API_KEY``,
        không thì bản mặc định dựng từ XAI + concept).
     3. Lịch sử (module-1): ``data_agent.forecast_history`` lưu dự báo vào bảng ``forecast_history``.
-    4. Web (module-1, ``http://127.0.0.1:8000/``): nến + lịch sử từ database, dự báo + giải thích từ API của
-       module-3 (``final.experiment.api``, cổng 8001, cũng là nơi Agent hỏi dự báo, XAI và drift).
+    4. Web (module-1, ``http://127.0.0.1:3333/``): nến + lịch sử từ database, dự báo + giải thích từ API của
+       module-3 (``final.experiment.api``, cổng 3334, cũng là nơi Agent hỏi dự báo, XAI và drift).
 
 Chạy từ thư mục gốc (Python bất kỳ, chỉ dùng thư viện chuẩn; mỗi module chạy bằng ``.venv`` của nó nếu có)::
 
@@ -72,8 +72,8 @@ def main() -> None:
     ap.add_argument("--serve-only", action="store_true", help="chỉ mở web trên kết quả đã có")
     ap.add_argument("--rebuild", action="store_true", help="học lại mô hình từ đầu")
     ap.add_argument("--no-llm", action="store_true", help="không gọi Claude, dùng giải thích mặc định")
-    ap.add_argument("--port", type=int, default=8000, help="cổng trang web (module-1)")
-    ap.add_argument("--model-port", type=int, default=8001, help="cổng API mô hình (module-3)")
+    ap.add_argument("--port", type=int, default=3333, help="cổng trang web (module-1)")
+    ap.add_argument("--model-port", type=int, default=3334, help="cổng API mô hình (module-3)")
     ap.add_argument("--no-browser", action="store_true")
     args = ap.parse_args()
 

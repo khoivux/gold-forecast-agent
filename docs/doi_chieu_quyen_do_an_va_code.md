@@ -94,15 +94,15 @@ File gồm ba phần:
 
 | File | Làm gì |
 |---|---|
-| `config.py` | Đọc `experiment.yaml`, `tuned.yaml`, `detectors.yaml`. |
+| `config.py` | Đọc `experiment.yaml`, `tuned.yaml`, `detectors.yaml`; hằng số chung `MODELS`, `SEED`, `DESIGNS`. |
 | `data.py` | Snapshot → mảng numpy cho từng thiết kế: chuẩn hoá z-score đóng băng trên đoạn trước test, kẹp ±3σ; nhãn học là `y / vol_20`; chia đoạn pretrain / online / test; đánh dấu phiên đề thi. |
 | `models.py` | Bốn model cùng một giao diện (`fit`, `train`, `predict`, `end_session`, `reset_average`, `clone`): SGD và PA (scikit-learn, có trung bình Polyak), ARF và SGBR (CapyMOA, đã tắt bộ phát hiện drift bên trong cây). |
 | `continual.py` | Lớp học liên tục của P3: bộ nhớ replay chia đoạn (reservoir), ba nhóm bộ phát hiện drift (ADWIN, Page-Hinkley), quy tắc xác nhận drift, phản ứng khi drift. |
-| `runner.py` | Chạy P1, P2, P3 của một model trong cùng một lượt theo thời gian (prequential, test-then-train). |
-| `run.py` | Chạy thực nghiệm chính 4 model × 3 pipeline cho một thiết kế, ghi `results/<thiết kế>/<model>/seed<k>/`, không ghi đè kết quả cũ. |
+| `runner.py` | Chạy P1, P2, P3, P3-NR của một model trong cùng một lượt theo thời gian (prequential, test-then-train); `Setup` đọc cấu hình và chuẩn bị dữ liệu cho mọi script. |
+| `run.py` | Chạy thực nghiệm chính 4 model × 4 pipeline cho một thiết kế, ghi `results/<thiết kế>/<model>/seed<k>/`, không ghi đè kết quả cũ. |
 | `tune.py` | Chọn siêu tham số trên 2003–2008 (học 2003–2006, thi thử 2007–2008), ghi `tuned.yaml`. |
 | `calibrate_detectors.py` | Chọn ngưỡng bộ phát hiện trên dữ liệu giả lập Student-t(4), ghi `detectors.yaml`. |
-| `variants.py` | Biến thể đối chiếu của P3: `p3_k0` (không replay, tức P3-NR trong báo cáo). |
+| `reproduce.py` | Chạy lại mọi lượt, bảng, hình, `min_storage` và so từng byte với `results/`. |
 
 **Đánh giá, bảng, hình**
 
@@ -147,7 +147,7 @@ File gồm ba phần:
 
 | Yêu cầu | Code thực hiện |
 |---|---|
-| Thích nghi theo thời gian | P2 và P3 học mỗi phiên một mẫu: hàm `learn` trong `run` ([runner.py:45](../module-3/final/experiment/runner.py#L45)); dự báo sống học tiếp từ trạng thái đã lưu: `step_forecast`, `forecast_live` ([forecast.py:237](../module-3/final/experiment/forecast.py#L237), [:240](../module-3/final/experiment/forecast.py#L240)). |
+| Thích nghi theo thời gian | P2 và P3 học mỗi phiên một mẫu: hàm `learn` trong `run` ([runner.py:180](../module-3/final/experiment/runner.py#L180)); dự báo sống học tiếp từ trạng thái đã lưu: `step_forecast`, `forecast_live` ([forecast.py:199](../module-3/final/experiment/forecast.py#L199), [:202](../module-3/final/experiment/forecast.py#L202)). |
 | Hạn chế quên tri thức | `ReplayMemory` ([continual.py:38](../module-3/final/experiment/continual.py#L38)). Code không đo quên: ma trận quên 8 × 8 đã bỏ ngày 08/12/2026, báo cáo cũng không có số đo quên. |
 | Phát hiện thay đổi | `DriftDetectors` ([continual.py:110](../module-3/final/experiment/continual.py#L110)). |
 | Không rò rỉ dữ liệu | Lùi chuỗi theo độ trễ công bố và chỉ điền tiến: `lag_ffill`, `lag_max`, `align` ([cleaner.py:45](../module-1/data_agent/cleaner.py#L45)); chuẩn hoá chỉ tính trên đoạn trước test: `Scaler`, `prepare` ([data.py:115](../module-3/final/experiment/data.py#L115), [:183](../module-3/final/experiment/data.py#L183)); thứ tự dự báo trước, học sau trong `run`; test `module-1/tests/test_leakage.py`. |
@@ -168,7 +168,7 @@ File gồm ba phần:
 
 | Nội dung trong báo cáo | Code |
 |---|---|
-| Cùng một thuật toán từ pretrain đến online | Giao diện `Model` ([models.py:30](../module-3/final/experiment/models.py#L30)); `pretrain` gọi `fit`, online gọi `train` trên cùng đối tượng ([runner.py:38](../module-3/final/experiment/runner.py#L38)). |
+| Cùng một thuật toán từ pretrain đến online | Giao diện `Model` ([models.py:30](../module-3/final/experiment/models.py#L30)); `pretrain` gọi `fit`, online gọi `train` trên cùng đối tượng ([runner.py:35](../module-3/final/experiment/runner.py#L35)). |
 | SGD Regressor, hàm Huber, bước hằng η, phạt L2 | `_linear` ([models.py:178](../module-3/final/experiment/models.py#L178)) dựng `SGDRegressor(loss="huber", learning_rate="constant", penalty="l2")`; giá trị ở `experiment.yaml` (`models.sgd`) và `tuned.yaml`. |
 | Trung bình Polyak | `LinearModel.end_session` cập nhật w̄ = d·w̄ + (1 − d)·w mỗi phiên, `predict` dùng w̄ ([models.py:84](../module-3/final/experiment/models.py#L84), [:79](../module-3/final/experiment/models.py#L79)); d = 0,95 ở `tuned.yaml`. |
 | Passive-Aggressive (PA-I), hàm không nhạy ε, trần C | Cũng `_linear`, với `loss="epsilon_insensitive"`, `learning_rate="pa1"`; C chính là `eta0`. |
@@ -180,7 +180,7 @@ File gồm ba phần:
 
 | Nội dung | Code |
 |---|---|
-| Prequential, test-then-train | Vòng lặp trong `run` ([runner.py:45](../module-3/final/experiment/runner.py#L45)). Mỗi phiên t: (1) học nhãn của phiên t − 1 vừa biết; (2) cả ba pipeline dự báo phiên t. |
+| Prequential, test-then-train | Vòng lặp trong `run` ([runner.py:180](../module-3/final/experiment/runner.py#L180)). Mỗi phiên t: (1) học nhãn của phiên t − 1 vừa biết; (2) cả ba pipeline dự báo phiên t. |
 | Cập nhật θ ← θ − η∇J trên một mẫu | `LinearModel.train` gọi `partial_fit` trên đúng một mẫu ([models.py:71](../module-3/final/experiment/models.py#L71)); với cây là `MoaModel.train`. |
 | P2 chỉ học mẫu mới, 1 lần | Hàm `learn` trong `run`: `p2.train(X[t], ys[t])` rồi `p2.end_session()`. |
 | So sánh với mô hình đóng băng (P1) | P1 tạo từ cùng ảnh chụp sau pretrain và không bao giờ gọi `train` (`run`). |
@@ -229,7 +229,7 @@ File gồm ba phần:
 | Bước 2: trích xuất đặc trưng | `formulas.compute` ([formulas.py:222](../module-1/features/formulas.py#L222)), `builder.rebuild_feature_store` ([builder.py:115](../module-1/features/builder.py#L115)) → bảng `features_daily`. |
 | Bước 3: Online và Continual Learning | Thực nghiệm: `runner.run` + `continual.py`. Chạy hằng ngày: `forecast.forecast_live`. |
 | Bước 4: XAI | `forecast_xai.compute_payload` ([forecast_xai.py:90](../module-3/final/experiment/forecast_xai.py#L90)) gọi các hàm trong `xai/`. |
-| Kết quả đầu ra (log return dự báo, giá quy đổi, giải thích) | `forecast.payload` ([forecast.py:340](../module-3/final/experiment/forecast.py#L340)) và `forecast_xai.combine` → `forecast_xai_latest.json` → API 8001 → web 8000. |
+| Kết quả đầu ra (log return dự báo, giá quy đổi, giải thích) | `forecast.payload` ([forecast.py:302](../module-3/final/experiment/forecast.py#L302)) và `forecast_xai.combine` → `forecast_xai_latest.json` → API 8001 → web 8000. |
 
 **Xây dựng bộ dữ liệu.** Mục này trong quyển đang trống; code tương ứng:
 
@@ -241,7 +241,7 @@ File gồm ba phần:
 **Cấu hình phần cứng và phần mềm**
 
 - Phiên bản thư viện trong `.venv` của module-3 khớp bảng: Python 3.11.9, NumPy 2.4.6, pandas 2.3.3, SciPy 1.17.1, scikit-learn 1.9.1, CapyMOA 0.15.1.
-- Phiên bản thư viện của mỗi lượt chạy được ghi trong `run_info.json` của lượt đó (`provenance`, [run.py:49](../module-3/final/experiment/run.py#L49)).
+- Phiên bản thư viện của mỗi lượt chạy được ghi trong `run_info.json` của lượt đó (`provenance`, [run.py:48](../module-3/final/experiment/run.py#L48)).
 
 **Đánh giá các phương pháp huấn luyện: P1, P2, P3, B1, B2**
 
@@ -250,9 +250,9 @@ File gồm ba phần:
 | P1: pretrain rồi đóng băng | `run`: `p1 = base.clone()`, chỉ `predict`. |
 | P2: Online learning | `run`: `p2.train` + `p2.end_session` mỗi phiên. |
 | P3: Online Continual learning | `run`: `ContinualLearner.learn` ([continual.py:218](../module-3/final/experiment/continual.py#L218)). |
-| Pretrain trên giai đoạn ban đầu (thiết kế A: 2003–2008, test từ 2009) | `designs.A` trong `experiment.yaml`; `pretrain` ([runner.py:38](../module-3/final/experiment/runner.py#L38)). |
-| B1 (dự báo 0), B2 (trung bình lịch sử) | `benchmarks` ([tables.py:58](../module-3/final/experiment/tables.py#L58)). |
-| P3-NR (P3 không replay) | Biến thể `p3_k0` (k = 0) trong [variants.py](../module-3/final/experiment/variants.py); kết quả ở `results/variants/A/p3_k0/`. |
+| Pretrain trên giai đoạn ban đầu (thiết kế A: 2003–2008, test từ 2009) | `designs.A` trong `experiment.yaml`; `pretrain` ([runner.py:35](../module-3/final/experiment/runner.py#L35)). |
+| B1 (dự báo 0), B2 (trung bình lịch sử) | `benchmarks` ([tables.py:46](../module-3/final/experiment/tables.py#L46)). |
+| P3-NR (P3 không replay) | Pipeline `p3_k0` (k = 0) trong `Pipelines.build` (runner.py); cột `p3_k0` của `results/A/<model>/seed1/predictions.csv`. |
 
 **Cấu hình các siêu tham số (bảng siêu tham số)**
 
@@ -268,25 +268,24 @@ File gồm ba phần:
 
 | Trong báo cáo | Code |
 |---|---|
-| e_t = y_t − ŷ_t; MAE, MSE, RMSE | `point_metrics` ([metrics.py:24](../module-3/final/experiment/metrics.py#L24)). |
-| DA; dự báo bằng 0 tính là sai | `direction_hits` ([metrics.py:17](../module-3/final/experiment/metrics.py#L17)); phiên có y = 0 bị bỏ khỏi DA. |
-| Thời gian cập nhật T | `cost.online` (P2, P3, P3-NR (`p3_k0`): bấm giờ từng lần học) và `cost.retrain` (P1-R: train lại từ đầu) ([cost.py:106](../module-3/final/experiment/cost.py#L106), [:194](../module-3/final/experiment/cost.py#L194)). |
+| e_t = y_t − ŷ_t; MAE, MSE, RMSE | `point_metrics` ([metrics.py:20](../module-3/final/experiment/metrics.py#L20)). |
+| DA; dự báo bằng 0 tính là sai | `direction_hits` ([metrics.py:13](../module-3/final/experiment/metrics.py#L13)); phiên có y = 0 bị bỏ khỏi DA. |
+| Thời gian cập nhật T | `cost.online` (P2, P3, P3-NR (`p3_k0`): bấm giờ từng lần học) và `cost.retrain` (P1-R: train lại từ đầu) ([cost.py:92](../module-3/final/experiment/cost.py#L92), [:152](../module-3/final/experiment/cost.py#L152)). |
 | Dung lượng dữ liệu tối thiểu | [min_storage.py](../module-3/final/experiment/min_storage.py). |
 | Đánh giá kết quả XAI | Mục trong quyển đang trống. Code có `check_with_shap` (attribution khớp SHAP), `validate_output` (lời giải thích không bịa số), test `tests/test_xai.py`. |
 
 **Kết quả thử nghiệm: độ chính xác (bảng 4 mô hình trên các pipeline)**
 
-- Lượt chạy: `python -m final.experiment.run --design A`, `python -m final.experiment.variants --variant p3_k0 --design A`.
-- Dự báo từng phiên: `results/A/<model>/seed1/predictions.csv`; P3-NR: `results/variants/A/p3_k0/<model>/seed1/predictions.csv`.
+- Lượt chạy: `python -m final.experiment.run --design A` (cả 4 pipeline); kiểm tái lập: `python -m final.experiment.reproduce`.
+- Dự báo từng phiên: `results/A/<model>/seed1/predictions.csv` (cột `p1`, `p2`, `p3`, `p3_k0`).
 - Bảng số: `tables.py` → `results/metrics_all_pipelines.md`, phần thiết kế A, seed 1. Số của SGD trong báo cáo khớp file này (ví dụ P2: MAE 0,7761, DA 52,96).
-- Hình so sánh với B2: `figure_hist_mean_A` ([figures.py:179](../module-3/final/experiment/figures.py#L179)) → `results/figures/fig6_A_vs_hist_mean.png`.
+- Hình so sánh với B2: `figure_hist_mean_A` ([figures.py:173](../module-3/final/experiment/figures.py#L173)) → `results/figures/fig6_A_vs_hist_mean.png`.
 
 **Kết quả thử nghiệm: hiệu năng và tài nguyên**
 
 - Thời gian cập nhật (thiết kế A, cùng thiết kế với Bảng 3-4): `python -m final.experiment.cost` → `results/cost/A/summary.csv` (P2, P3, P3-NR) và `results/cost/A/retrain.csv` (P1).
 - Dữ liệu phải lưu: `python -m final.experiment.min_storage` → `results/cost/A/min_storage.csv`.
 - Hình cột: [fig7_pipeline_cost.py](../module-3/final/results/cost/fig7_pipeline_cost.py) → `results/figures/fig7_pipeline_cost.png`.
-- Diễn giải: [pipeline_cost.md](../module-3/final/pipeline_cost.md).
 
 **Phát hiện drift**
 

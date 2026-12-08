@@ -1,4 +1,4 @@
-"""Lớp continual của P3 (protocol mục 3.6): P3 = P2 + replay luôn bật + phản ứng khi drift.
+"""Lớp continual của P3: P3 = P2 + replay luôn bật + phản ứng khi drift.
 
 Lớp này chỉ tác động lên model qua **lời gọi ``train`` thêm** (ôn mẫu cũ, học mẫu mới nhiều lần) và
 ``reset_average`` (Polyak), không sửa bên trong model — nên cùng một lớp, cùng tham số áp được cho cả 4 model.

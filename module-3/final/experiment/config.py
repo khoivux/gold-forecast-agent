@@ -19,6 +19,10 @@ EXPERIMENT_FILE = CONFIG_DIR / "experiment.yaml"
 DETECTORS_FILE = CONFIG_DIR / "detectors.yaml"
 TUNED_FILE = CONFIG_DIR / "tuned.yaml"
 
+MODELS = ("sgd", "pa", "arf", "sgbr")
+SEED = 1                       # seed của kết quả chính
+DESIGNS = ("A", "B")           # thiết kế đánh giá có trong bảng kết quả (A_noexam, tune chỉ chạy riêng)
+
 
 def _read(path: Path) -> dict:
     """Đọc một file YAML; báo lỗi rõ ràng nếu file chưa được sinh ra."""

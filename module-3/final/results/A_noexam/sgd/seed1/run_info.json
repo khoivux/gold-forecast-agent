@@ -1,5 +1,5 @@
 {
-  "git_commit": "7fe55ff7fb6d91c2f9bc4c194fa59fca8697d50c",
+  "git_commit": "e17c7d21bcf85f1e4055770257373791fdcec318",
   "git_dirty": true,
   "python": "3.11.9",
   "packages": {
@@ -55,7 +55,9 @@
     "sessions_learned": 4487,
     "train_calls_p2": 4487,
     "train_calls_p3": 13611,
-    "seconds_p2": 1.037,
-    "seconds_p3": 4.872
+    "train_calls_p3_k0": 4637,
+    "seconds_p2": 2.336,
+    "seconds_p3": 8.768,
+    "seconds_p3_k0": 3.302
   }
 }

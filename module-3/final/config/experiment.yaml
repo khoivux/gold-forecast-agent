@@ -1,4 +1,4 @@
-# Cấu hình thử nghiệm 3 pipeline × 4 model — theo final/experiment_protocol.md (đăng ký trước 10–11/11/2026).
+# Cấu hình thử nghiệm 4 pipeline × 4 model (chốt trước khi chạy, 10–11/11/2026).
 # Giá trị siêu tham số đã tune nằm ở tuned.yaml (do final/experiment/tune.py sinh ra), ngưỡng bộ phát hiện
 # drift của lớp continual nằm ở detectors.yaml (do final/experiment/calibrate_detectors.py sinh ra).
 

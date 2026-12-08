@@ -1,7 +1,7 @@
 """Bảng tổng hợp: 4 thước đo (MAE, DA, MSE, RMSE) × 4 model × 4 pipeline × 2 thiết kế (A, B).
 
-Pipeline: P1, P2, P3 (thử nghiệm chính theo protocol) và biến thể đối chiếu làm sau khi đã có kết quả
-(``variants.py``): P3 không replay (P3-NR). Thêm hai mốc ngây thơ để đọc số: dự báo 0 và trung bình lịch sử (trung bình
+Pipeline: P1, P2, P3 (thử nghiệm chính theo protocol) và P3 không replay (P3-NR, ``p3_k0``), thêm sau khi đã có kết
+quả để đối chiếu; cả bốn nằm trong cùng ``predictions.csv`` của mỗi lượt. Thêm hai mốc ngây thơ để đọc số: dự báo 0 và trung bình lịch sử (trung bình
 mọi lợi suất đã biết trước phiên dự báo).
 
 Mọi bảng dùng seed 1 (kết quả chính, protocol mục 5.5). Ô "—" là lượt chưa chạy. Ghi ``final/results/metrics_all_pipelines.md`` và ``metrics_all_pipelines.csv``.
@@ -13,18 +13,18 @@ Chạy từ ``module-3/``::
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
-from final.experiment.config import RESULTS_DIR, load_experiment
+from final.experiment.config import DESIGNS, MODELS, RESULTS_DIR, load_experiment
 from final.experiment.data import Dataset, Design, prepare
 from final.experiment.metrics import point_metrics
-from final.experiment.report import MODEL, number
-from final.experiment.run import MODELS, run_dir
-from final.experiment.variants import NAMES, VARIANTS, variant_dir
+from final.experiment.report import MODEL, NAMES, POST_HOC, count, number, signed
+from final.experiment.run import run_dir
+from final.experiment.runner import PIPELINES
 
-DESIGNS = ("A", "B")          # S2012/S2016/S2020 đã bỏ 08/12/2026
-PIPELINES = ("p1", "p2", "p3", "p3_k0")
 BENCHMARKS = {"zero": "Dự báo 0", "hist": "Trung bình lịch sử"}
 METRICS = (("MAE", 100, 4, False), ("DA", 100, 2, True), ("MSE", 1e4, 4, False), ("RMSE", 100, 4, False))
 OUT = RESULTS_DIR / "metrics_all_pipelines"
@@ -36,23 +36,11 @@ RANKING_NOTE = (f"Xếp hạng {4 * len(PIPELINES)} tổ hợp **trong từng th
                 "thiết kế của (MAE của tổ hợp ÷ MAE của trung bình lịch sử cùng thiết kế − 1); âm là tốt hơn. Phải xếp "
                 "hạng trong từng thiết kế vì MAE giữa các thiết kế không cộng trực tiếp được.")
 
-assert set(PIPELINES[3:]) <= set(VARIANTS), "PIPELINES phải khớp các biến thể trong variants.py"
-
 
 def forecasts(design: str, model: str, seed: int) -> pd.DataFrame | None:
-    """Dự báo của một lượt: y, P1, P2, P3 (lượt chính) và cột của các biến thể đã chạy."""
+    """Dự báo của một lượt: y và cột của từng pipeline."""
     path = run_dir(design, model, seed) / "predictions.csv"
-    if not path.exists():
-        return None
-    frame = pd.read_csv(path, index_col="timestamp", parse_dates=True)
-    for variant in VARIANTS:
-        extra = variant_dir(design, variant, model, seed) / "predictions.csv"
-        if extra.exists():
-            column = pd.read_csv(extra, index_col="timestamp", parse_dates=True)[variant]
-            if not column.index.equals(frame.index):
-                raise RuntimeError(f"{extra}: lệch phiên so với lượt chính")
-            frame[variant] = column
-    return frame
+    return pd.read_csv(path, index_col="timestamp", parse_dates=True) if path.exists() else None
 
 
 def benchmarks(design: str, config: dict, data: Dataset) -> pd.DataFrame:
@@ -148,7 +136,7 @@ def header(config: dict, bench: dict[str, pd.DataFrame]) -> list[str]:
              "`metrics_all_pipelines.csv`.", "",
              "- **Pipeline.** P1 (offline, đóng băng), P2 (online), P3 (online + continual) là thử nghiệm chính theo "
              "protocol. **P3 không replay** (k = 0, giữ phát hiện và phản ứng khi drift) là biến thể đối chiếu, làm sau "
-             "khi đã có kết quả (nhật ký mục 9–11).",
+             "khi đã có kết quả.",
              "- **Thước đo.** **MAE (%), thước đo chính**; DA = tỉ lệ đúng chiều (%, bỏ phiên y = 0); MSE (%²); RMSE (%). "
              "Số **đậm** = tốt nhất trong 4 pipeline của model đó (MAE, MSE, RMSE: thấp nhất; DA: cao nhất).",
              "- **Seed.** Mọi bảng dùng seed 1 (kết quả chính).",
@@ -162,19 +150,9 @@ def header(config: dict, bench: dict[str, pd.DataFrame]) -> list[str]:
         offline_end = pd.Timestamp(config["designs"][design]["offline_end"]).year
         online = ("học online từ 2009, chấm từ đầu đoạn test" if design == "A"
                   else "học online từ 2009, không chấm đến hết " + str(offline_end))
-        lines.append(f"| {design} | {dates[0]:%d/%m/%Y} → {dates[-1]:%d/%m/%Y} | {_count(len(dates))} | "
+        lines.append(f"| {design} | {dates[0]:%d/%m/%Y} → {dates[-1]:%d/%m/%Y} | {count(len(dates))} | "
                      f"2003–{offline_end} | {online} |")
     return lines
-
-
-def _count(n: int) -> str:
-    """Số nguyên kiểu Việt Nam (dấu chấm phân nghìn)."""
-    return f"{n:,}".replace(",", ".")
-
-
-def _signed(x: float, digits: int = 2) -> str:
-    """Số có dấu kiểu Việt Nam (+0,26 / -0,20)."""
-    return ("+" if x > 0 else "") + number(x, digits)
 
 
 def ranking(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
@@ -205,7 +183,7 @@ def ranking_block(rank: pd.DataFrame) -> list[str]:
              "Số thiết kế hơn trung bình lịch sử | Ghi chú |", "|---|---|---|---|---|---|---|---|"]
     for i, r in rank.iterrows():
         lines.append(f"| {i + 1} | {MODEL[r.model]} | {NAMES[r.pipeline]} | {number(r.rank_MAE, 1)} | "
-                     f"{number(r.rank_all, 1)} | {_signed(r.vs_hist_pct)}% | {r.wins_vs_hist}/{r.designs} | "
+                     f"{number(r.rank_all, 1)} | {signed(r.vs_hist_pct)}% | {r.wins_vs_hist}/{r.designs} | "
                      f"{notes.get((r.model, r.pipeline), '')} |")
     return lines
 
@@ -242,17 +220,18 @@ def conclusion(rank: pd.DataFrame, tables: dict[str, pd.DataFrame]) -> list[str]
         f"{MODEL[model]} + P1 nhỉnh hơn một chút (hạng {number(p1.rank_MAE, 1)} so với {number(best.rank_MAE, 1)}). "
         + ((f"{MODEL[top.model]} + {NAMES[top.pipeline]} đứng hạng 1 theo số nhưng là biến thể làm sau khi đã có kết "
             "quả" + (", chỉ khác P2 ở phần phản ứng khi drift." if top.pipeline == "p3_k0" else "."))
-           if top.pipeline in VARIANTS else ""),
+           if top.pipeline in POST_HOC else ""),
         f"- **Không tổ hợp nào hơn rõ rệt cách dự báo ngây thơ:** {name} hơn trung bình lịch sử trung bình "
         f"{number(-best.vs_hist_pct, 2)}% MAE" + (f" và thua ở thiết kế {', '.join(lost)}." if lost else "."),
         f"- **Demo dùng {demo}** (chốt 12/11/2026): đề tài là online + continual learning nên demo cần đủ lớp continual "
         f"(phát hiện drift, replay, phản ứng khi drift). {demo} không phải tổ hợp tốt nhất; tổ hợp tốt nhất vẫn là "
-        f"{name}. Khi trình diễn, báo động drift của P3 nên ghi đúng là đợt biến động tăng (nhật ký mục 7.2).",
+        f"{name}. Khi trình diễn, báo động drift của P3 nên ghi đúng là đợt biến động tăng.",
     ]
 
 
-def main() -> None:
-    """Ghi ``results/metrics_all_pipelines.md`` và ``.csv``."""
+def main(out_dir: Path = RESULTS_DIR) -> None:
+    """Ghi ``metrics_all_pipelines.md``, ``.csv`` và ``metrics_all_pipelines_ranking.csv`` vào ``out_dir``."""
+    out = out_dir / OUT.name
     config = load_experiment()
     data = Dataset.load(config)
     bench = {design: benchmarks(design, config, data) for design in DESIGNS}
@@ -264,15 +243,15 @@ def main() -> None:
              + ["", "## Tổng quan MAE (%), seed 1", ""] + overview(tables))
     for design in DESIGNS:
         dates = bench[design].index
-        title = (f"## Thiết kế {design} — test {dates[0]:%d/%m/%Y} → {dates[-1]:%d/%m/%Y}, {_count(len(dates))} phiên, "
+        title = (f"## Thiết kế {design} — test {dates[0]:%d/%m/%Y} → {dates[-1]:%d/%m/%Y}, {count(len(dates))} phiên, "
                  "seed 1")
         lines += [""] + design_block(title, tables[design])
-    OUT.with_suffix(".md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    out.with_suffix(".md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     frames = [tables[d].assign(design=d, seed="1") for d in DESIGNS]
-    pd.concat(frames, ignore_index=True).to_csv(OUT.with_suffix(".csv"), index=False, float_format="%.10g")
-    rank.to_csv(RESULTS_DIR / "metrics_all_pipelines_ranking.csv", index=False, float_format="%.10g")
-    print(f"→ {OUT.with_suffix('.md')}")
+    pd.concat(frames, ignore_index=True).to_csv(out.with_suffix(".csv"), index=False, float_format="%.10g")
+    rank.to_csv(out_dir / "metrics_all_pipelines_ranking.csv", index=False, float_format="%.10g")
+    print(f"→ {out.with_suffix('.md')}")
 
 
 if __name__ == "__main__":

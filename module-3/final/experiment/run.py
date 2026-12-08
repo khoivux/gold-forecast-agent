@@ -1,7 +1,8 @@
-"""Chạy thử nghiệm chính: 4 model × 3 pipeline trên một thiết kế đánh giá (protocol mục 3.5, 5, 6).
+"""Chạy thử nghiệm chính: 4 model × 4 pipeline trên một thiết kế đánh giá.
 
-Mỗi (thiết kế, model, seed) là **một lượt** chạy P1/P2/P3 chung. Kết quả ghi vào
-``final/results/<thiết kế>/<model>/seed<k>/``. Script **không ghi đè** kết quả đã có: protocol chỉ cho chạy đoạn
+Mỗi (thiết kế, model, seed) là **một lượt** chạy P1/P2/P3/P3-NR chung (``runner.run``). Kết quả ghi vào
+``final/results/<thiết kế>/<model>/seed<k>/``: ``predictions.csv`` (y và dự báo của 4 pipeline),
+``drift_events.csv`` (P3), ``drift_events_p3_k0.csv`` (P3-NR), ``run_info.json``. Script **không ghi đè** kết quả đã có: protocol chỉ cho chạy đoạn
 test một lần (mục 6.4–6.5); muốn chạy lại phải xoá thư mục kết quả bằng tay và ghi rõ lý do.
 
 Model được lưu trong ``models/`` của mỗi lượt (đọc lại bằng ``final.experiment.models.load_model``):
@@ -31,13 +32,11 @@ import numpy as np
 import pandas as pd
 
 from final.snapshot import load_snapshot
-from final.experiment.config import RESULTS_DIR, load_detectors, load_experiment, load_tuned
-from final.experiment.continual import ContinualConfig, DetectorConfig
-from final.experiment.data import Dataset, Design, Prepared, prepare
-from final.experiment.models import model_params, save_model
-from final.experiment.runner import RunResult, run
+from final.experiment.config import MODELS, RESULTS_DIR, SEED
+from final.experiment.continual import ContinualConfig
+from final.experiment.models import save_model
+from final.experiment.runner import CONTINUAL, RunResult, Setup
 
-MODELS = ("sgd", "pa", "arf", "sgbr")
 PACKAGES = ("numpy", "pandas", "scikit-learn", "scipy", "capymoa")
 
 
@@ -67,15 +66,21 @@ def save_models(result: RunResult, folder: Path) -> None:
         frame.to_csv(folder / f"weights_{pipeline}.csv", float_format="%.10g")
 
 
+def drift_file(pipeline: str) -> str:
+    """Tên file mốc drift của một pipeline có lớp continual."""
+    return "drift_events.csv" if pipeline == "p3" else f"drift_events_{pipeline}.csv"
+
+
 def verify_same(result: RunResult, folder: Path) -> None:
     """Dự báo và mốc drift của lần chạy lại phải trùng kết quả đã lưu (sai khác chỉ do làm tròn CSV)."""
     saved = pd.read_csv(folder / "predictions.csv", index_col="timestamp", parse_dates=True)
     new = result.predictions
-    same = (saved.index.equals(new.index)
-            and all(np.allclose(saved[p], new[p], rtol=1e-8, atol=1e-14) for p in ("p1", "p2", "p3")))
-    drift = pd.read_csv(folder / "drift_events.csv", parse_dates=["timestamp"])
-    same &= (drift["timestamp"].tolist() == result.drift_events["timestamp"].tolist()
-             and drift["kinds"].tolist() == result.drift_events["kinds"].tolist())
+    same = (saved.index.equals(new.index) and list(saved.columns) == list(new.columns)
+            and all(np.allclose(saved[p], new[p], rtol=1e-8, atol=1e-14) for p in new.columns if p != "exam"))
+    for pipeline in CONTINUAL:
+        drift = pd.read_csv(folder / drift_file(pipeline), parse_dates=["timestamp"])
+        same &= (drift["timestamp"].tolist() == result.drift[pipeline]["timestamp"].tolist()
+                 and drift["kinds"].tolist() == result.drift[pipeline]["kinds"].tolist())
     if not same:
         raise RuntimeError(f"{folder}: chạy lại KHÔNG trùng kết quả đã lưu — không ghi model")
 
@@ -84,31 +89,29 @@ def save(result: RunResult, folder: Path, info: dict) -> None:
     """Ghi kết quả một lượt chạy (kể cả model)."""
     folder.mkdir(parents=True)
     result.predictions.to_csv(folder / "predictions.csv", float_format="%.10g")
-    result.drift_events.to_csv(folder / "drift_events.csv", index=False)
+    for pipeline, events in result.drift.items():
+        events.to_csv(folder / drift_file(pipeline), index=False)
     (folder / "run_info.json").write_text(json.dumps({**info, "cost": result.cost}, indent=2, ensure_ascii=False,
                                                      default=str), encoding="utf-8")
     save_models(result, folder)
 
 
-def run_one(prepared: Prepared, config: dict, tuned: dict, detectors: dict, model: str, seed: int,
-            extract: bool = False) -> None:
+def run_one(setup: Setup, model: str, seed: int, extract: bool = False) -> None:
     """Một lượt (model, seed) của thiết kế đã chuẩn bị. ``extract``: chỉ lấy model cho lượt đã chạy."""
-    folder = run_dir(prepared.design.name, model, seed)
+    folder = run_dir(setup.prepared.design.name, model, seed)
     if extract and (not folder.exists() or (folder / "models").exists()):
         print(f"bỏ qua {folder} — chưa chạy hoặc đã có model")
         return
     if folder.exists() and not extract:
         print(f"bỏ qua {folder} — đã có kết quả (không ghi đè)")
         return
-    params = model_params(config["models"][model], tuned["models"][model])
-    continual = ContinualConfig.build(config["continual"], **tuned["continual"])   # chung cho 4 model
-    result = run(prepared, model, params, continual, DetectorConfig.from_dict(detectors), seed)
+    result = setup.run(model, seed)
     if extract:
         verify_same(result, folder)
         save_models(result, folder)
         print(f"đã lấy model (trùng kết quả cũ) {folder}", flush=True)
         return
-    save(result, folder, provenance(config, params, continual, detectors, seed))
+    save(result, folder, provenance(setup.config, setup.params(model), setup.continual, setup.detectors, seed))
     print(f"xong {folder}  {result.cost}", flush=True)
 
 
@@ -117,18 +120,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--design", required=True, help="A, B, A_noexam")
     parser.add_argument("--models", nargs="+", default=list(MODELS), choices=MODELS)
-    parser.add_argument("--seeds", nargs="+", type=int, default=[1])
+    parser.add_argument("--seeds", nargs="+", type=int, default=[SEED])
     parser.add_argument("--extract-models", action="store_true", help="lấy model cho lượt đã chạy (có kiểm tra)")
     args = parser.parse_args()
     if args.design == "tune":
         parser.error("thiết kế tune chạy bằng python -m final.experiment.tune")
 
-    config = load_experiment()
-    prepared = prepare(Dataset.load(config), Design.from_config(args.design, config), config)
-    tuned, detectors = load_tuned(), load_detectors()
+    setup = Setup.load(args.design)
     for model in args.models:
         for seed in args.seeds:
-            run_one(prepared, config, tuned, detectors, model, seed, args.extract_models)
+            run_one(setup, model, seed, args.extract_models)
 
 
 if __name__ == "__main__":

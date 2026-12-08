@@ -14,35 +14,32 @@ Chạy từ ``module-3/``::
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import matplotlib
 
 matplotlib.use("Agg")
-import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator  # noqa: E402
 
-from final.experiment.config import load_detectors, load_experiment, load_tuned  # noqa: E402
-from final.experiment.continual import ContinualConfig, DetectorConfig  # noqa: E402
-from final.experiment.data import Dataset, Design, prepare  # noqa: E402
-from final.experiment.figures import (BLUE, DPI, INK2, ORANGE, OUT_DIR, SURFACE, WIDTH, count,  # noqa: E402
+from final.experiment.config import SEED  # noqa: E402
+from final.experiment.figures import (BLUE, DPI, INK2, ORANGE, OUT_DIR, SURFACE, WIDTH,  # noqa: E402
                                       decimal_axis, drift_events, style, year_axis)
-from final.experiment.models import model_params  # noqa: E402
-from final.experiment.runner import run  # noqa: E402
+from final.experiment.report import count  # noqa: E402
+from final.experiment.runner import Setup  # noqa: E402
 from final.snapshot import load_snapshot  # noqa: E402
 
-DESIGN, MODEL, SEED = "A", "sgd", 1
+DESIGN, MODEL = "A", "sgd"
 OUT = OUT_DIR / "fig8_drift_detected_A_sgd.png"
 
 
 def detected() -> tuple[pd.DataFrame, pd.DatetimeIndex]:
     """Chạy lại P3 và trả về (các lần bộ phát hiện xác nhận drift, các phiên của đoạn test)."""
-    config, tuned, detectors = load_experiment(), load_tuned(), load_detectors()
-    prepared = prepare(Dataset.load(config), Design.from_config(DESIGN, config), config)
-    params = model_params(config["models"][MODEL], tuned["models"][MODEL])
-    continual = ContinualConfig.build(config["continual"], **tuned["continual"])
-    result = run(prepared, MODEL, params, continual, DetectorConfig.from_dict(detectors), SEED)
+    setup = Setup.load(DESIGN)
+    prepared = setup.prepared
+    result = setup.run(MODEL, SEED, with_k0=False)
     events = result.drift_events
     saved = drift_events(DESIGN, MODEL, SEED)
     if not (events["timestamp"].reset_index(drop=True).equals(saved["timestamp"])
@@ -89,13 +86,13 @@ def figure(events: pd.DataFrame, dates: pd.DatetimeIndex) -> Figure:
     return fig
 
 
-def main() -> None:
+def main(out: Path = OUT) -> None:
     matplotlib.rcParams.update(style())
     events, dates = detected()
     print("P3 phát hiện drift (chạy lại, trùng drift_events.csv):")
     print(events.to_string(index=False))
-    figure(events, dates).savefig(OUT, dpi=DPI)
-    print("ghi", OUT)
+    figure(events, dates).savefig(out, dpi=DPI)
+    print("ghi", out)
 
 
 if __name__ == "__main__":

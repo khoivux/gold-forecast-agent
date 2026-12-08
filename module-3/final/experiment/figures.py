@@ -36,16 +36,15 @@ from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
 from matplotlib.ticker import FuncFormatter
 
-from final.experiment.config import RESULTS_DIR
-from final.experiment.report import MODEL
-from final.experiment.run import MODELS, run_dir
+from final.experiment.config import MODELS, RESULTS_DIR, SEED
+from final.experiment.report import MODEL, NAMES, count
+from final.experiment.run import run_dir
 from final.experiment.tables import BEST
-from final.experiment.variants import NAMES
 
 OUT_DIR = RESULTS_DIR / "figures"
 DPI = 200
 WIDTH = 6.8                                  # inch, vừa khổ chữ A4 của luận văn
-DESIGN, MODEL_KEY, SEED = "A", BEST[0], 1    # thiết kế chính, SGD (model tốt nhất, cũng là model demo), seed chính
+DESIGN, MODEL_KEY = "A", BEST[0]             # thiết kế chính, SGD (model tốt nhất, cũng là model demo)
 SCALE = 1.0                                  # hình 6: thang màu cắt ở ±1% (các ô SGBR vượt thang, đọc số trong ô)
 
 # Bảng màu tham chiếu (skill dataviz, chế độ sáng): ô màu 1–2 cho chuỗi, xám cho khung; cặp phân kỳ xanh ↔ đỏ.
@@ -64,11 +63,6 @@ def vn(x: float, digits: int = 2, sign: bool = False) -> str:
         x = 0.0
     text = f"{x:+.{digits}f}" if sign and x != 0 else f"{x:.{digits}f}"
     return text.replace("-", MINUS).replace(".", ",")
-
-
-def count(n: int) -> str:
-    """Số nguyên kiểu Việt Nam (dấu chấm phân nghìn)."""
-    return f"{n:,}".replace(",", ".")
 
 
 def _fonts() -> list[str]:
@@ -239,7 +233,7 @@ def figure_hist_mean_A(bare: bool = False) -> Figure:
     note = (f"Trung bình lịch sử trên thiết kế A ({count(int(hist.n))} phiên, seed 1): MAE {vn(100 * hist.MAE, 4)}%, "
             f"MSE {vn(1e4 * hist.MSE, 4)} %², RMSE {vn(100 * hist.RMSE, 4)}%, DA {vn(100 * hist.DA, 2)}%.\n"
             f"{source(path)} P3 không replay làm sau khi đã có kết quả. So với trung bình lịch sử và P3 không replay: "
-            f"{POST_HOC.lower()} (protocol mục 4.1 không dùng mốc tham chiếu). Không có kiểm định.")
+            f"{POST_HOC.lower()}. Không có kiểm định.")
     titles(fig, "Thiết kế A — 4 model × 4 pipeline so với trung bình lịch sử",
            "MAE, MSE, RMSE: ô = (giá trị ÷ giá trị của trung bình lịch sử − 1) × 100, âm là tốt hơn. DA: ô = DA − DA "
            "của trung bình lịch sử (điểm %), dương là tốt hơn; dự báo 0 không có chiều nên không có DA. Màu luôn theo "

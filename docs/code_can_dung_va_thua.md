@@ -35,7 +35,7 @@ Mỗi phần được xếp vào một trong bốn nhóm:
 | Trong báo cáo | File kết quả | Code sinh ra |
 |---|---|---|
 | Bảng 3‑2: siêu tham số | `config/experiment.yaml`, `config/tuned.yaml`, `config/detectors.yaml` | `tune.py`, `calibrate_detectors.py` |
-| Bảng 3‑4: 4 mô hình × P1, P2, P3, P3‑NR + B1, B2 (thiết kế A, seed 1) | `results/A/<model>/seed1/predictions.csv`, `results/variants/A/p3_k0/<model>/seed1/predictions.csv` → `results/metrics_all_pipelines.{csv,md}` | `run.py` → `runner.py` + `continual.py` + `models.py` + `data.py`; `variants.py` (biến thể `p3_k0`); `tables.py`; `metrics.point_metrics` |
+| Bảng 3‑4: 4 mô hình × P1, P2, P3, P3‑NR + B1, B2 (thiết kế A, seed 1) | `results/A/<model>/seed1/predictions.csv` (cột `p1`, `p2`, `p3`, `p3_k0`) → `results/metrics_all_pipelines.{csv,md}` | `run.py` → `runner.py` + `continual.py` + `models.py` + `data.py`; `tables.py`; `metrics.point_metrics` |
 | Hình 3‑2 (`fig6`): so với trung bình lịch sử | `results/figures/fig6_A_vs_hist_mean.png` | `figures.figure_hist_mean_A`, đọc `metrics_all_pipelines.csv` |
 | Bảng 3‑5 và Hình 3‑3 (`fig7`): thời gian cập nhật, dữ liệu phải lưu | `results/cost/A/summary.csv`, `retrain.csv`, `min_storage.csv` | `cost.py`, `min_storage.py` (cả hai đo trên **thiết kế A** từ 08/12/2026), `results/cost/fig7_pipeline_cost.py` |
 | Hình 3‑4 (`fig8`): mốc drift | `results/A/sgd/seed1/drift_events.csv` | `drift_figure.py` |
@@ -52,11 +52,14 @@ Mỗi phần được xếp vào một trong bốn nhóm:
 Mọi file dưới đây nằm trong `module-3/final/`.
 
 - **Cấu hình:** `config/experiment.yaml` (thiết kế A), `config/tuned.yaml`, `config/detectors.yaml`.
-- **Lõi (`experiment/`):** `config.py`, `data.py`, `models.py`, `continual.py`, `runner.py` (`run`, `pretrain`), `run.py`.
+- **Lõi (`experiment/`):** `config.py` (cả `MODELS`, `SEED`, `DESIGNS`), `data.py`, `models.py`, `continual.py`,
+  `runner.py` (`Pipelines`, `run`, `pretrain`, `Setup`), `run.py`.
+- **Kiểm tra tái lập:** `reproduce.py` chạy lại mọi lượt, bảng, hình, `min_storage` và so từng byte với `results/`.
 - **Chọn tham số:** `tune.py`, `calibrate_detectors.py`.
-- **P3‑NR (P3 không replay):** `variants.py` chạy biến thể `p3_k0`: giống hệt P3 (bộ phát hiện drift, tăng cường
-  sau drift) nhưng k = 0, không ôn mẫu cũ. Kết quả ở `results/variants/A/p3_k0/`. Trong `cost.py` và `min_storage.py`
-  pipeline này cũng mang tên `p3_k0` / `P3-k0`.
+- **P3‑NR (P3 không replay):** pipeline thứ tư `p3_k0` trong `runner.Pipelines`, chạy chung lượt với P1, P2, P3:
+  giống hệt P3 (bộ phát hiện drift, tăng cường sau drift) nhưng k = 0, không ôn mẫu cũ. Model, bộ phát hiện và RNG
+  riêng nên P3 không đổi. Kết quả ở cột `p3_k0` của `predictions.csv` và `drift_events_p3_k0.csv`. Trong
+  `min_storage.py` pipeline này mang tên `P3-k0`.
 - **Bảng và thước đo:** `metrics.py` (`point_metrics`, `direction_hits`), `tables.py` (bảng thiết kế A, `benchmarks`).
 - **Hình:** `figures.py` (`figure_hist_mean_A` và các hàm trợ giúp vẽ mà `drift_figure.py` cũng dùng), `drift_figure.py`.
 - **Chi phí:** `cost.py` (`online`, `retrain`, `summarize`), `min_storage.py`, `results/cost/fig7_pipeline_cost.py`.
@@ -66,11 +69,10 @@ Mọi file dưới đây nằm trong `module-3/final/`.
 | Phần | Vì sao phải giữ |
 |---|---|
 | Phiên đề thi D5 (`exam_mask` trong `data.py`, `exams: true` của thiết kế A) | Cứ 10 phiên test có 1 phiên chỉ chấm, không ai học. Bỏ đi thì P2, P3 học thêm các phiên đó và **mọi số trong Bảng 3‑4 và 3‑5 đổi**. |
-| `report.py` | Chỉ còn `MODEL`, `number`; `tables.py`, `figures.py`, `variants.py` import. |
-| `run.provenance`, `run.run_dir`, `run.MODELS` | `tables.py`, `figures.py`, `variants.py` đều import. |
-| `metrics.compare_pairs` | `variants.py` import để viết bảng so sánh biến thể. Bỏ thì `variants.py` lỗi, và không chạy lại được P3‑NR của Bảng 3‑4. |
+| `report.py` | Tên hiển thị (`MODEL`, `NAMES`, `POST_HOC`) và định dạng số (`number`, `signed`, `count`); `tables.py`, `figures.py`, `drift_figure.py` import. |
+| `run.run_dir`, `run.drift_file` | `tables.py`, `figures.py`, `reproduce.py` import. |
 | `results/tuning/`, `results/calibration/` | Bằng chứng cho cách chọn các giá trị trong Bảng 3‑2. |
-| `results/A/<model>/seed1/predictions.csv`, `results/variants/A/p3_k0/` | `cost.check_same` so với chúng để chắc vòng đo thời gian đúng là pipeline thật. |
+| `results/A/<model>/seed1/predictions.csv` | `cost.check_same` so với nó để chắc vòng đo thời gian đúng là pipeline thật. |
 
 ### 2.3. Hệ thống chạy thật
 
@@ -78,7 +80,7 @@ Mọi file dưới đây nằm trong `module-3/final/`.
 |---|---|
 | `experiment/forecast.py` | Dự báo hằng ngày bằng SGD + P3 trên thiết kế B. `forecast_xai.py` và `api.py` (phần XAI) import `MODEL`, `PIPELINE`, `RECENT`, `forecast_live`, `payload`, `run_forecast`, `log_record`, `update_log`, `_json_safe`. **Đổi tên hay chữ ký các hàm này phải báo Xuân.** |
 | Thiết kế B (`designs.B` trong `experiment.yaml`) | `forecast.py` chạy thiết kế này. |
-| CSV kết quả của B (`results/B/<model>/seed*/`, `results/variants/B/`, 6,5 MB, trong git) | `tests/test_forecast.py` đối chiếu `sgd/seed1`; `tables.py`, `report.py` đọc để sinh `metrics_all_pipelines.csv` (nguồn Bảng 3‑4) và `summary_tables.md`. Bỏ được cùng lúc với bảng 5 thiết kế (mục 3.2). |
+| CSV kết quả của B (`results/B/<model>/seed*/`, trong git) | `tests/test_forecast.py` đối chiếu `sgd/seed1`; `tables.py` đọc để sinh các dòng B của `metrics_all_pipelines.csv`; `reproduce.py` chạy lại để kiểm. |
 | `tests/test_experiment.py`, `tests/test_forecast.py`, `tests/test_figures.py` | Test phần mô hình. |
 
 ### 2.4. Chỗ phần mô hình phụ thuộc vào phần của thành viên khác
@@ -106,6 +108,7 @@ Không sửa các file này; nếu cần đổi thì báo người phụ trách.
 | Biến thể P3‑D8 (`RegimeDrift`, `regime_drift`, `p3_d8`, `results/variants/*/p3_d8`) | Đã xoá. Bảng tổng hợp còn 4 pipeline, xếp hạng gộp còn 16 tổ hợp (thứ tự không đổi). |
 | Ma trận quên D5 (ảnh chụp model, `_forgetting_matrix`, `forgetting_summary`, `forgetting_*.csv`, `models/regime*`, `fig5`) | Đã xoá. Phiên đề thi D5 vẫn giữ (mục 2.2). |
 | Thiết kế S2012, S2016, S2020 (`experiment.yaml`, `results/S20xx`, `results/variants/S20xx`, khoảng 515 MB) | Đã xoá. `tables.py`, `report.py`, `fig4` còn A và B; xếp hạng gộp lấy trung bình qua 2 thiết kế. |
+| `variants.py`, `results/variants/`, `metrics.compare_pairs` | Đã xoá: P3‑NR thành pipeline thứ tư trong `runner.py` (nhật ký mục 26). Dự báo và mốc drift của P3‑NR trùng từng byte bản `variants` cũ. |
 | Mốc sự kiện D9 (`drift_events`, `event_hit_window`; `metrics.drift_hits`, `event_damage`; `drift_hits.csv`) | Đã xoá. Số "trễ 36 và 33 phiên, bỏ sót 2013" trong quyển kiểm lại bằng tay được (xem `doi_chieu`, mục Phát hiện drift). |
 | Phiên roll GC=F (`roll` trong yaml, `data.roll_mask`, cột `roll`, `metrics_no_roll.csv`) | Đã xoá; cột `roll` được cắt khỏi `predictions.csv` đã lưu. |
 | Train lại offline mỗi 63 phiên (`runner.run_offline_retrain`, `run.py --retrain`, `offline_retrain_every`, `p1_retrain.csv`) | Đã xoá. P1‑R của Bảng 3‑5 do `cost.retrain` đo, không đổi. |
@@ -116,7 +119,7 @@ Không sửa các file này; nếu cần đổi thì báo người phụ trách.
 Sau đợt dọn thứ nhất (kiểm định, offline theo lô), `metrics_all_pipelines.{csv,md}`, `results/cost/A/summary.csv`,
 `min_storage*`, `fig6`, `fig7`, `fig8` giống hệt từng byte bản trước. Sau đợt thứ hai (seed 2–5, D8), runner chạy
 lại SGD trên A ra `predictions.csv` trùng từng byte; `metrics_all_pipelines.csv` chỉ mất dòng P3‑D8 và dòng trung bình
-5 seed; `fig2`, `fig6`, `fig7`, `fig8` không đổi (nhật ký mục 22).
+5 seed; `fig2`, `fig6`, `fig7`, `fig8` không đổi.
 
 ### 3.2. Chưa dọn
 
@@ -148,7 +151,6 @@ nhầm một số mục là "bỏ được ngay"; bảng dưới đã sửa theo
 ## 5. Bảng 3‑5 đo lại trên thiết kế A (08/12/2026)
 
 Chạy `cost.py` và `min_storage.py` (mặc định thiết kế A), dự báo của vòng đo trùng hệt kết quả đã lưu ở cả 4 model.
-Chi tiết ở mục 0 của `module-3/final/pipeline_cost.md`.
 
 | Tiêu chí | P1 | P2 | P3 | P3‑NR | Trong quyển hiện tại (B) |
 |---|---|---|---|---|---|

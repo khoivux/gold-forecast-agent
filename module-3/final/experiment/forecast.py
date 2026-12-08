@@ -55,22 +55,20 @@ import numpy as np
 import pandas as pd
 
 from final.snapshot import load_snapshot
-from final.experiment.config import FINAL, load_detectors, load_experiment, load_tuned
-from final.experiment.continual import ContinualConfig, ContinualLearner, DetectorConfig
+from final.experiment.config import FINAL, SEED, load_detectors, load_experiment, load_tuned
 from final.experiment.data import Dataset, Design, Prepared, Scaler, prepare, read_live
 from final.experiment.metrics import point_metrics
-from final.experiment.models import Model, model_params
-from final.experiment.runner import PIPELINES, RunResult, run
+from final.experiment.runner import Pipelines, RunResult, Setup, result_of
 
 DESIGN = "B"           # P2/P3 học online liên tục từ 2009, không có phiên đề thi
 MODEL = "sgd"
 PIPELINE = "p3"        # tổ hợp dùng cho demo
-SEED = 1
+PIPELINES = ("p1", "p2", "p3")   # pipeline có trong JSON; demo không chạy P3-NR
 RECENT = 60            # số phiên đã có nhãn gần nhất để tính MAE / DA
 RECENT_EVENTS = 5      # số lần drift gần nhất ghi vào JSON
 OUT_DIR = FINAL / "data" / "processed"
 STATE_FILE = OUT_DIR / "forecast_state.pkl.gz"
-STATE_VERSION = 3      # 2: dữ liệu sống đọc từ database module-1; 3: P3 bỏ cảnh báo KS. Đổi thì phải dựng lại
+STATE_VERSION = 4      # 2: đọc database module-1; 3: bỏ cảnh báo KS; 4: lưu runner.Pipelines. Đổi thì phải dựng lại
 SCHEMA_VERSION = 1
 LOG_COLUMNS = ["as_of", "generated_at", "p1", "p2", "p3", "sigma20", "gold_price", "drift_detected",
                "last_drift", "actual"]
@@ -110,12 +108,11 @@ def run_forecast(dataset: Dataset, config: dict, tuned: dict, detectors: dict, m
     row = len(dataset.dates) - 1
     if not np.isnan(dataset.y[row]):
         raise ValueError("phiên cuối đã có nhãn: dữ liệu phải kết thúc ở phiên chưa biết lợi suất kế tiếp")
-    prepared = prepare(dataset, Design.from_config(DESIGN, config), config)
-    params = model_params(config["models"][model], tuned["models"][model])
-    continual = ContinualConfig.build(config["continual"], **tuned["continual"])
-    result = run(prepared, model, params, continual, DetectorConfig.from_dict(detectors), seed)
-    x, sigma = prepared.X[row], prepared.sigma[row]
-    forecasts = {p: float(result.models[p].predict(x) * sigma) for p in PIPELINES}
+    setup = Setup(config, tuned, detectors, prepare(dataset, Design.from_config(DESIGN, config), config))
+    prepared, continual = setup.prepared, setup.continual
+    result = setup.run(model, seed, with_k0=False)
+    result.pipes.predict(prepared, row)
+    forecasts = {p: float(result.pipes.forecasts[p][row]) for p in PIPELINES}
     return Forecast(prepared, result, row, forecasts, continual.boost_n)
 
 
@@ -133,11 +130,8 @@ class LiveState:
     fingerprint: str                         # cấu hình + phiên bản thư viện lúc dựng; khác thì dựng lại
     dates: pd.DatetimeIndex                  # các phiên đã đi qua; vị trí trong đây là chỉ số phiên model đã dùng
     scaler: Scaler                           # chuẩn hoá đóng băng (2003–2023) lúc dựng
-    p1: Model
-    p2: Model
-    p3: ContinualLearner                     # model + bộ nhớ replay + bộ phát hiện drift + bộ sinh số ngẫu nhiên
-    forecasts: dict[str, dict[int, float]]   # pipeline → {chỉ số phiên: dự báo thang gốc}
-    learned: int                             # số phiên P2/P3 đã học online
+    pipes: Pipelines                         # P1, P2, P3 (model + bộ nhớ replay + bộ phát hiện drift + bộ sinh số
+                                             # ngẫu nhiên) và các dự báo đã đưa ra, đúng như sau ``runner.run``
     saved_at: str = ""
 
 
@@ -153,13 +147,8 @@ def fingerprint(config: dict, tuned: dict, detectors: dict) -> str:
 
 def state_from(fc: Forecast, dataset: Dataset, config: dict, mark: str) -> LiveState:
     """Trạng thái sau một lượt dựng lại từ đầu (``run_forecast``), gồm cả dự báo của phiên cuối."""
-    live = fc.result.live
-    forecasts = {p: dict(live["forecasts"][p]) for p in PIPELINES}
-    for p in PIPELINES:
-        forecasts[p][fc.row] = fc.forecasts[p]
     scaler = Scaler.fit(dataset.X_raw[fc.prepared.offline_idx], config["data"]["clip_sigma"])
-    return LiveState(STATE_VERSION, mark, fc.prepared.dates, scaler, live["p1"], live["p2"], live["p3"], forecasts,
-                     int(live["learned"]))
+    return LiveState(STATE_VERSION, mark, fc.prepared.dates, scaler, fc.result.pipes)
 
 
 def save_state(state: LiveState, path: Path) -> None:
@@ -182,26 +171,6 @@ def load_state(path: Path) -> LiveState:
         return load(file)
 
 
-def _result(state: LiveState, prepared: Prepared) -> RunResult:
-    """Gói trạng thái thành ``RunResult`` để ``payload`` (và ``forecast_xai``) dùng y như sau một lượt chạy đủ."""
-    test = prepared.test_idx
-    predictions = pd.DataFrame(
-        {"y": prepared.y[test], **{p: [state.forecasts[p][t] for t in test] for p in PIPELINES},
-         "exam": prepared.exam[test]},
-        index=pd.Index(prepared.dates[test], name="timestamp"),
-    )
-    events = state.p3.events
-    drift = pd.DataFrame({"timestamp": [prepared.dates[e.step] for e in events],
-                          "kinds": ["+".join(e.kinds) for e in events],
-                          "scored": [prepared.dates[e.step] >= prepared.design.test_start for e in events]})
-    cost = {"sessions_learned": state.learned, "train_calls_p2": state.learned,
-            "train_calls_p3": state.p3.n_train_calls}
-    return RunResult(predictions, drift, cost,
-                     models={"p1": state.p1, "p2": state.p2, "p3": state.p3.model},
-                     live={"p1": state.p1, "p2": state.p2, "p3": state.p3, "forecasts": state.forecasts,
-                           "learned": state.learned})
-
-
 def step_forecast(state: LiveState, dataset: Dataset, config: dict) -> Forecast:
     """Học tiếp từ trạng thái đã lưu: với mỗi phiên mới t, học nhãn của phiên trước rồi dự báo t (như ``runner.run``).
 
@@ -217,21 +186,14 @@ def step_forecast(state: LiveState, dataset: Dataset, config: dict) -> Forecast:
     prepared = replace(prepared, X=state.scaler.transform(dataset.X_raw))   # giữ đúng bộ chuẩn hoá lúc dựng
     if prepared.exam.any():
         raise StateMismatch("thiết kế có phiên đề thi; học tăng dần chỉ hỗ trợ thiết kế không đề thi")
-    X, y, ys, sigma = prepared.X, prepared.y, prepared.y_scaled, prepared.sigma
-    pending = last
-    for t in range(last + 1, row + 1):
-        if np.isnan(y[pending]):
-            raise StateMismatch(f"phiên {_day(prepared.dates[pending])} chưa có nhãn")
-        state.p2.train(X[pending], ys[pending])
-        state.p2.end_session()
-        state.p3.learn(X[pending], ys[pending], y[pending], state.forecasts["p3"][pending], pending)
-        state.learned += 1
-        for key, model in (("p1", state.p1), ("p2", state.p2), ("p3", state.p3)):
-            state.forecasts[key][t] = model.predict(X[t]) * sigma[t]
-        pending = t
+    for s in range(last, row):
+        if np.isnan(prepared.y[s]):
+            raise StateMismatch(f"phiên {_day(prepared.dates[s])} chưa có nhãn")
+    pipes = state.pipes
+    pipes.advance(prepared, range(last + 1, row + 1), pending=last)
     state.dates = prepared.dates
-    forecasts = {p: float(state.forecasts[p][row]) for p in PIPELINES}
-    return Forecast(prepared, _result(state, prepared), row, forecasts, state.p3.config.boost_n)
+    forecasts = {p: float(pipes.forecasts[p][row]) for p in PIPELINES}
+    return Forecast(prepared, result_of(pipes, prepared), row, forecasts, pipes.p3.config.boost_n)
 
 
 def forecast_live(dataset: Dataset, config: dict, tuned: dict, detectors: dict, path: Path = STATE_FILE,
@@ -250,10 +212,10 @@ def forecast_live(dataset: Dataset, config: dict, tuned: dict, detectors: dict, 
             except Exception as error:  # noqa: BLE001 — file hỏng hay khác phiên bản: dựng lại là an toàn
                 state, reason = None, f"không đọc được trạng thái ({type(error).__name__})"
     if state is not None:
-        before, start = state.learned, len(state.dates)
+        before, start = state.pipes.learned, len(state.dates)
         try:
             fc = step_forecast(state, dataset, config)
-            update = {"mode": "incremental", "learned_now": state.learned - before,
+            update = {"mode": "incremental", "learned_now": state.pipes.learned - before,
                       "new_sessions": [_day(d) for d in fc.prepared.dates[start:]],
                       "state_saved_before": state.saved_at}
         except StateMismatch as error:
@@ -261,9 +223,9 @@ def forecast_live(dataset: Dataset, config: dict, tuned: dict, detectors: dict, 
     if state is None:
         fc = run_forecast(dataset, config, tuned, detectors)
         state = state_from(fc, dataset, config, mark)
-        update = {"mode": "rebuild", "reason": reason, "learned_now": state.learned}
+        update = {"mode": "rebuild", "reason": reason, "learned_now": state.pipes.learned}
     save_state(state, path)
-    update.update(state_file=path.name, state_saved_at=state.saved_at, sessions_learned_total=state.learned)
+    update.update(state_file=path.name, state_saved_at=state.saved_at, sessions_learned_total=state.pipes.learned)
     return fc, update
 
 

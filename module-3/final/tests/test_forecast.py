@@ -24,9 +24,8 @@ import pytest
 
 from final.experiment.config import RESULTS_DIR, load_detectors, load_experiment, load_tuned
 from final.experiment.data import Dataset
-from final.experiment.forecast import (MODEL, PIPELINE, RECENT, forecast_live, load_state, log_record, payload,
-                                       run_forecast, update_log)
-from final.experiment.runner import PIPELINES
+from final.experiment.forecast import (MODEL, PIPELINE, PIPELINES, RECENT, forecast_live, load_state, log_record,
+                                       payload, run_forecast, update_log)
 
 CUT = pd.Timestamp("2025-06-30")                 # một phiên giữa đoạn test của thiết kế B
 STORED = RESULTS_DIR / "B" / MODEL / "seed1"     # lượt chạy B đã lưu của model dùng cho demo
@@ -148,7 +147,7 @@ def test_incremental_learning_matches_continuous_run(config, stored, tmp_path):
         fc, update = forecast_live(_cut(full, day), config, tuned, detectors, path)
         assert update["mode"] == "incremental" and update["learned_now"] == new, update
         learned += new
-        assert update["sessions_learned_total"] == learned == load_state(path).learned
+        assert update["sessions_learned_total"] == learned == load_state(path).pipes.learned
         for p in PIPELINES:
             assert np.isclose(fc.forecasts[p], predictions.loc[day, p], **TOL), (day, p)
         assert fc.result.drift_events["timestamp"].tolist() == drift.loc[drift["timestamp"] < day, "timestamp"].tolist()

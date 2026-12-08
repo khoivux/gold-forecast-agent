@@ -27,13 +27,12 @@ import itertools
 import numpy as np
 import pandas as pd
 
-from final.experiment.config import RESULTS_DIR, TUNED_FILE, load_detectors, load_experiment, write_yaml
+from final.experiment.config import RESULTS_DIR, SEED, TUNED_FILE, load_detectors, load_experiment, write_yaml
 from final.experiment.continual import ContinualConfig, DetectorConfig
 from final.experiment.data import Dataset, Design, Prepared, prepare
 from final.experiment.models import model_params
 from final.experiment.runner import run
 
-SEED = 1
 OUT_DIR = RESULTS_DIR / "tuning"
 COLUMN = {"shape": "MAE_p1", "speed": "MAE_p2", "continual": "MAE_p3"}
 
@@ -81,7 +80,7 @@ class Tuner:
         key = (model, tuple(sorted(params.items())), tuple(sorted(continual.__dict__.items())))
         if key not in self._cache:
             result = run(self.prepared, model, model_params(self.config["models"][model], params), continual,
-                         self.detectors, SEED)
+                         self.detectors, SEED, with_k0=False)
             p = result.predictions
             self._cache[key] = {f"MAE_{k}": float(np.mean(np.abs(p["y"] - p[k]))) for k in ("p1", "p2", "p3")}
         return self._cache[key]

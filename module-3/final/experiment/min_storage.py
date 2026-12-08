@@ -1,6 +1,6 @@
 """Dung lượng dữ liệu TỐI THIỂU mỗi pipeline phải lưu để cập nhật được một ngày mới (không tính model).
 
-Bổ sung sau kết quả, chỉ để đo chi phí; không đổi pipeline nào. Diễn giải ở ``final/pipeline_cost.md`` mục 5.
+Bổ sung sau kết quả, chỉ để đo chi phí; không đổi pipeline nào.
 
 Mỗi ngày mới (phiên t), mọi pipeline cần: feature của phiên t (để dự báo) và, với pipeline có học, mẫu của phiên
 t − 1 = (feature t − 1, nhãn ln(P_t/P_{t−1}), σ20 của t − 1). Dữ liệu tối thiểu phải lưu vì thế là:
@@ -37,9 +37,8 @@ Chạy từ ``module-3/``::
 from __future__ import annotations
 
 import argparse
-import gzip
-import io
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -47,11 +46,9 @@ import pandas as pd
 import sys
 
 from final.data_config import FINAL
-from final.experiment.config import RESULTS_DIR, load_detectors, load_experiment, load_tuned
-from final.experiment.continual import ContinualConfig, DetectorConfig
-from final.experiment.data import Dataset, Design, prepare
-from final.experiment.models import model_params
-from final.experiment.runner import run
+from final.experiment.config import DESIGNS, RESULTS_DIR, SEED
+from final.experiment.cost import serialized
+from final.experiment.runner import Setup
 from final.features.schema import TARGET, feature_names
 from final.snapshot import load_snapshot
 
@@ -131,24 +128,12 @@ def verify(processed: pd.DataFrame, needed: dict[str, int], names: list[str], en
     return len(ends)
 
 
-def serialized(obj) -> tuple[int, int]:
-    """(byte thô, byte gzip mức 6) khi lưu bằng pickle của CapyMOA."""
-    from capymoa.core.io import save_model as dump
-
-    raw = io.BytesIO()
-    dump(obj, raw)
-    data = raw.getvalue()
-    return len(data), len(gzip.compress(data, compresslevel=6))
-
-
 def p3_state(design: str) -> dict:
     """Kích thước bộ nhớ replay và bộ phát hiện của P3 cuối đoạn online (thiết kế ``design``, seed 1, SGD)."""
-    config, tuned, detectors = load_experiment(), load_tuned(), load_detectors()
-    prepared = prepare(Dataset.load(config), Design.from_config(design, config), config)
-    params = model_params(config["models"]["sgd"], tuned["models"]["sgd"])
-    continual = ContinualConfig.build(config["continual"], **tuned["continual"])
-    result = run(prepared, "sgd", params, continual, DetectorConfig.from_dict(detectors), 1)
-    p3 = result.live["p3"]
+    setup = Setup.load(design)
+    prepared, continual = setup.prepared, setup.continual
+    result = setup.run("sgd", SEED, with_k0=False)
+    p3 = result.pipes.p3
     segments = p3.memory.segments
     samples = sum(len(s.y) for s in segments)
     n_features = prepared.n_features
@@ -167,11 +152,13 @@ def p3_state(design: str) -> dict:
     }
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--design", default="A", choices=("A", "B"))
-    design = parser.parse_args().design
-    out_dir = COST_DIR / design
+    parser.add_argument("--design", default="A", choices=DESIGNS)
+    parser.add_argument("--out", type=Path, help="thư mục ghi (mặc định results/cost/<thiết kế>)")
+    args = parser.parse_args(argv)
+    design = args.design
+    out_dir = args.out or COST_DIR / design
     names = feature_names()
     processed = _processed()
     n = len(processed)

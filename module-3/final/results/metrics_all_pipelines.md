@@ -2,7 +2,7 @@
 
 > Sinh bởi `python -m final.experiment.tables` (chạy từ `module-3/`). Số liệu đầy đủ: `metrics_all_pipelines.csv`.
 
-- **Pipeline.** P1 (offline, đóng băng), P2 (online), P3 (online + continual) là thử nghiệm chính theo protocol. **P3 không replay** (k = 0, giữ phát hiện và phản ứng khi drift) là biến thể đối chiếu, làm sau khi đã có kết quả (nhật ký mục 9–11).
+- **Pipeline.** P1 (offline, đóng băng), P2 (online), P3 (online + continual) là thử nghiệm chính theo protocol. **P3 không replay** (k = 0, giữ phát hiện và phản ứng khi drift) là biến thể đối chiếu, làm sau khi đã có kết quả.
 - **Thước đo.** **MAE (%), thước đo chính**; DA = tỉ lệ đúng chiều (%, bỏ phiên y = 0); MSE (%²); RMSE (%). Số **đậm** = tốt nhất trong 4 pipeline của model đó (MAE, MSE, RMSE: thấp nhất; DA: cao nhất).
 - **Seed.** Mọi bảng dùng seed 1 (kết quả chính).
 - **Mốc ngây thơ.** Dự báo 0; trung bình lịch sử = trung bình mọi lợi suất đã biết trước phiên dự báo (từ 18/02/2003).
@@ -18,7 +18,7 @@
 - **Mô hình tốt nhất: SGD.** SGD có MAE thấp nhất ở 2/2 thiết kế và chiếm 4 hạng đầu bảng xếp hạng gộp; SGBR chiếm 4 hạng cuối. Chọn model quan trọng hơn chọn pipeline nhiều: trong cùng thiết kế, các pipeline của SGD chênh nhau tối đa 0,21% MAE, còn MAE tốt nhất của SGBR cao hơn của SGD 3,8–6,1%.
 - **Tổ hợp tốt nhất: SGD + P2 (online thuần).** Trong ba pipeline chốt trước theo protocol, SGD + P2 có hạng trung bình theo 4 thước đo tốt nhất (2,8; P1: 3,0) và hơn trung bình lịch sử ở 1/2 thiết kế (P1: 1/2); theo riêng MAE thì SGD + P1 nhỉnh hơn một chút (hạng 2,0 so với 3,5). 
 - **Không tổ hợp nào hơn rõ rệt cách dự báo ngây thơ:** SGD + P2 hơn trung bình lịch sử trung bình 0,14% MAE và thua ở thiết kế A.
-- **Demo dùng SGD + P3** (chốt 12/11/2026): đề tài là online + continual learning nên demo cần đủ lớp continual (phát hiện drift, replay, phản ứng khi drift). SGD + P3 không phải tổ hợp tốt nhất; tổ hợp tốt nhất vẫn là SGD + P2. Khi trình diễn, báo động drift của P3 nên ghi đúng là đợt biến động tăng (nhật ký mục 7.2).
+- **Demo dùng SGD + P3** (chốt 12/11/2026): đề tài là online + continual learning nên demo cần đủ lớp continual (phát hiện drift, replay, phản ứng khi drift). SGD + P3 không phải tổ hợp tốt nhất; tổ hợp tốt nhất vẫn là SGD + P2. Khi trình diễn, báo động drift của P3 nên ghi đúng là đợt biến động tăng.
 
 ## Xếp hạng gộp 16 tổ hợp model × pipeline (seed 1)
 

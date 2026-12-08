@@ -13,13 +13,13 @@ P1-R           chính model online của P1, mỗi phiên train lại TỪ ĐẦ
                ``runner.pretrain`` trên mọi nhãn đã biết: tuyến tính 5 vòng, cây 1 vòng, cùng bộ chuẩn hoá đóng băng)
 P2             học 1 mẫu mới (1 lời gọi ``train``)
 P3             như P2 + ôn k = 2 mẫu cũ + bộ phát hiện drift; sau drift học mẫu mới m = 2 lần, N = 50 phiên
-P3-NR (p3_k0) P3 không replay (k = 0, ``variants.py``): giữ bộ phát hiện drift và phản ứng khi drift
+P3-NR (p3_k0) P3 không replay (k = 0): giữ bộ phát hiện drift và phản ứng khi drift
 =============  ======================================================================================================
 
-- **Thời gian mỗi phiên (P2, P3, P3-NR):** chạy lại vòng prequential của ``runner.run`` (cùng thứ tự: học nhãn phiên
-  trước → dự báo; phiên đề thi không ai học), bấm giờ riêng lời gọi học của từng pipeline ở từng phiên. Kiểm tra dự
-  báo trùng kết quả đã lưu (``results/<thiết kế>/<model>/seed1`` và ``results/variants/<thiết kế>/p3_k0``) để chắc
-  đang đo đúng pipeline thật.
+- **Thời gian mỗi phiên (P2, P3, P3-NR):** chạy chính vòng prequential của ``runner.Pipelines`` (cùng thứ tự: học
+  nhãn phiên trước → dự báo; phiên đề thi không ai học), bấm giờ riêng lời gọi học của từng pipeline ở từng phiên.
+  Kiểm tra dự báo trùng kết quả đã lưu (``results/<thiết kế>/<model>/seed1/predictions.csv``) để chắc đang đo đúng
+  pipeline thật.
 - **Thời gian train lại (P1-R):** chi phí một lần train lại tăng theo độ dài lịch sử, nên đo ở ``GROWTH_POINTS``
   mốc dọc đoạn online (mốc cuối = mọi phiên có nhãn của snapshot, tức chi phí của hôm nay), mỗi mốc lặp ``--repeats``
   lần lấy trung vị. Tổng chi phí nếu train lại mọi phiên 2009–2026 được nội suy tuyến tính theo số phiên giữa các mốc
@@ -28,7 +28,7 @@ P3-NR (p3_k0) P3 không replay (k = 0, ``variants.py``): giữ bộ phát hiện
   trước và sau nén gzip mức 6; cùng số mẫu trong bộ nhớ replay và dữ liệu lịch sử mà pipeline train lại cần giữ.
 
 Kết quả: ``results/cost/<thiết kế>/per_session.csv``, ``summary.csv``, ``retrain.csv``, ``storage.csv``,
-``growth.csv``, ``run_info.json``. Tổng hợp và diễn giải: ``final/pipeline_cost.md``.
+``growth.csv``, ``run_info.json``.
 
 Chạy từ ``module-3/`` (cần ``.venv``)::
 
@@ -49,16 +49,12 @@ import time
 import numpy as np
 import pandas as pd
 
-from final.experiment.config import RESULTS_DIR, load_detectors, load_experiment, load_tuned
-from final.experiment.continual import ContinualConfig, ContinualLearner, DetectorConfig, DriftDetectors
-from final.experiment.data import Dataset, Design, Prepared, prepare
-from final.experiment.models import Model, model_params
-from final.experiment.runner import pretrain
+from final.experiment.config import DESIGNS, MODELS, RESULTS_DIR, SEED
+from final.experiment.continual import ContinualConfig, ContinualLearner, DetectorConfig
+from final.experiment.data import Prepared
+from final.experiment.runner import CONTINUAL, PIPELINES, Pipelines, Setup, pretrain
 
 COST_DIR = RESULTS_DIR / "cost"
-DESIGNS = ("A", "B")
-SEED = 1
-MODELS = ("sgd", "pa", "arf", "sgbr")
 GROWTH_POINTS = 6          # số mốc đo dung lượng model dọc đoạn online
 
 
@@ -93,100 +89,62 @@ def without_memory(learner: ContinualLearner) -> ContinualLearner:
 
 # ------------------------------------------------------------------------------------------------- vòng online
 
-def _continual(model: Model, continual: ContinualConfig, detectors: DetectorConfig, prepared: Prepared,
-               seed: int) -> ContinualLearner:
-    """P3 (hoặc biến thể) dựng giống hệt ``runner.run``."""
-    learner = ContinualLearner(model, continual, DriftDetectors(detectors, prepared.error_scale),
-                               np.random.default_rng(seed))
-    learner.remember_pretrain(prepared.X[prepared.pretrain_idx], prepared.y_scaled[prepared.pretrain_idx],
-                              prepared.pretrain_idx)
-    return learner
-
-
-def online(prepared: Prepared, name: str, params: dict, continual: ContinualConfig, continual_k0: ContinualConfig,
-           detectors: DetectorConfig) -> tuple[pd.DataFrame, dict, pd.DataFrame, dict]:
-    """Vòng prequential của P2 / P3 / P3-k0, bấm giờ từng lời gọi học. Trả (theo phiên, dự báo, dung lượng theo
-    thời gian, các model cuối)."""
-    timing = {}
-    start = time.perf_counter()
-    base = pretrain(name, params, prepared, prepared.pretrain_idx, SEED)
-    timing["pretrain_p2p3"] = time.perf_counter() - start
-    start = time.perf_counter()
-    p1 = pretrain(name, params, prepared, prepared.offline_idx, SEED)
-    timing["pretrain_p1"] = time.perf_counter() - start
-
-    p2 = base.clone()
-    p3 = _continual(base.clone(), continual, detectors, prepared, SEED)
-    p3k0 = _continual(base.clone(), continual_k0, detectors, prepared, SEED)
-    X, y, ys, sigma = prepared.X, prepared.y, prepared.y_scaled, prepared.sigma
-    forecasts = {"p1": {}, "p2": {}, "p3": {}, "p3_k0": {}}
+def online(prepared: Prepared, name: str, params: dict, continual: ContinualConfig,
+           detectors: DetectorConfig) -> tuple[pd.DataFrame, Pipelines, pd.DataFrame, dict]:
+    """Vòng prequential của ``runner.Pipelines`` (đúng vòng của ``runner.run``), bấm giờ lời gọi học của P2 / P3 /
+    P3-k0 ở từng phiên. Tắt GC của Python suốt vòng đo. Trả (theo phiên, các pipeline cuối, dung lượng theo thời
+    gian, thời gian pretrain và dự báo)."""
+    pipes = Pipelines.build(prepared, name, params, continual, detectors, SEED)
     rows: list[dict] = []
     growth: list[dict] = []
+    predict_us: list[float] = []
     marks = set(prepared.online_idx[np.linspace(0, len(prepared.online_idx) - 1, GROWTH_POINTS).astype(int)])
+    calls = {k: 0 for k in CONTINUAL}
 
-    def learn(t: int) -> None:
-        row = {"timestamp": prepared.dates[t]}
-        gc.disable()
-        try:
-            s = time.perf_counter_ns()
-            p2.train(X[t], ys[t])
-            p2.end_session()
-            row["p2_us"] = (time.perf_counter_ns() - s) / 1e3
-            for key, learner in (("p3", p3), ("p3_k0", p3k0)):
-                calls = learner.n_train_calls
-                s = time.perf_counter_ns()
-                learner.learn(X[t], ys[t], y[t], forecasts[key][t], t)
-                row[f"{key}_us"] = (time.perf_counter_ns() - s) / 1e3
-                row[f"{key}_calls"] = learner.n_train_calls - calls
-        finally:
-            gc.enable()
+    def after_learn(t: int, spent: dict) -> None:
+        row = {"timestamp": prepared.dates[t], **{f"{k}_us": ns / 1e3 for k, ns in spent.items()}}
+        for key in CONTINUAL:
+            now = getattr(pipes, key).n_train_calls
+            row[f"{key}_calls"], calls[key] = now - calls[key], now
         rows.append(row)
 
-    pending = None
-    predict_us = []
-    for t in prepared.online_idx:
-        if pending is not None:
-            learn(pending)
-        s = time.perf_counter_ns()
-        forecasts["p2"][t] = p2.predict(X[t]) * sigma[t]
-        predict_us.append((time.perf_counter_ns() - s) / 1e3)
-        forecasts["p1"][t] = p1.predict(X[t]) * sigma[t]
-        forecasts["p3"][t] = p3.predict(X[t]) * sigma[t]
-        forecasts["p3_k0"][t] = p3k0.predict(X[t]) * sigma[t]
-        pending = None if prepared.exam[t] else t          # phiên đề thi D5: chấm nhưng không ai học (runner.run)
+    def after_predict(t: int, spent: dict) -> None:
+        predict_us.append(spent["p2"] / 1e3)
         if t in marks:
             growth.append({"timestamp": prepared.dates[t], "sessions_learned": len(rows),
-                           **{f"{k}_gz": serialized(m)[1] for k, m in (("p2", p2.clone()), ("p3", p3.model.clone()))},
-                           **replay_stats(p3)})
-    if pending is not None:
-        learn(pending)
+                           **{f"{k}_gz": serialized(m)[1] for k, m in (("p2", pipes.p2.clone()),
+                                                                       ("p3", pipes.p3.model.clone()))},
+                           **replay_stats(pipes.p3)})
+
+    for key in CONTINUAL:
+        calls[key] = getattr(pipes, key).n_train_calls
+    gc.disable()
+    try:
+        pending = pipes.advance(prepared, prepared.online_idx, after_learn=after_learn, after_predict=after_predict)
+        if pending is not None:
+            after_learn(pending, pipes.learn(prepared, pending))
+    finally:
+        gc.enable()
 
     frame = pd.DataFrame(rows).set_index("timestamp")
     frame["predict_us"] = predict_us[: len(frame)]
-    timing["predict_median_us"] = float(np.median(predict_us))
-    return frame, forecasts, pd.DataFrame(growth), {"p1": p1, "p2": p2, "p3": p3, "p3_k0": p3k0, **timing}
+    timing = {"pretrain_p1": pipes.pretrain_seconds["p1"], "pretrain_p2p3": pipes.pretrain_seconds["p2p3"],
+              "predict_median_us": float(np.median(predict_us))}
+    return frame, pipes, pd.DataFrame(growth), timing
 
 
-def check_same(prepared: Prepared, name: str, forecasts: dict) -> str:
+def check_same(prepared: Prepared, name: str, pipes: Pipelines) -> str:
     """Dự báo của vòng đo phải trùng kết quả đã lưu (nếu có)."""
-    test = prepared.test_idx
-    notes = []
-    design = prepared.design.name
-    for path, cols in ((RESULTS_DIR / design / name / f"seed{SEED}" / "predictions.csv", ("p1", "p2", "p3")),
-                       (RESULTS_DIR / "variants" / design / "p3_k0" / name / f"seed{SEED}" / "predictions.csv",
-                        ("p3_k0",))):
-        if not path.exists():
-            notes.append(f"không có {path.name} để đối chiếu {cols}")
-            continue
-        saved = pd.read_csv(path, index_col="timestamp", parse_dates=True)
-        for col in cols:
-            if col not in saved.columns:
-                notes.append(f"{path} thiếu cột {col}")
-                continue
-            new = np.array([forecasts[col][t] for t in test])
-            if len(saved) != len(new) or not np.allclose(saved[col].to_numpy(), new, rtol=1e-8, atol=1e-14):
-                raise RuntimeError(f"{name}/{col}: dự báo của vòng đo KHÔNG trùng {path}")
-    return "; ".join(notes) or "trùng kết quả đã lưu"
+    path = RESULTS_DIR / prepared.design.name / name / f"seed{SEED}" / "predictions.csv"
+    if not path.exists():
+        return f"không có {path.name} để đối chiếu"
+    saved = pd.read_csv(path, index_col="timestamp", parse_dates=True)
+    for col in PIPELINES:
+        new = np.array([pipes.forecasts[col][t] for t in prepared.test_idx])
+        if col not in saved.columns or len(saved) != len(new) or not np.allclose(saved[col].to_numpy(), new,
+                                                                                   rtol=1e-8, atol=1e-14):
+            raise RuntimeError(f"{name}/{col}: dự báo của vòng đo KHÔNG trùng {path}")
+    return "trùng kết quả đã lưu"
 
 
 # ------------------------------------------------------------------------------------------------- train lại
@@ -249,29 +207,26 @@ def main() -> None:
     parser.add_argument("--design", default="A", choices=DESIGNS)
     args = parser.parse_args()
 
-    config, tuned, detector_cfg = load_experiment(), load_tuned(), load_detectors()
-    prepared = prepare(Dataset.load(config), Design.from_config(args.design, config), config)
+    setup = Setup.load(args.design)
+    prepared, continual, detectors = setup.prepared, setup.continual, setup.detector_config
     out_dir = COST_DIR / args.design
-    detectors = DetectorConfig.from_dict(detector_cfg)
-    continual = ContinualConfig.build(config["continual"], **tuned["continual"])
-    continual_k0 = ContinualConfig.build(config["continual"], **{**tuned["continual"], "k": 0})
     out_dir.mkdir(parents=True, exist_ok=True)
 
     per_session, retrain_rows, storage_rows, growth_rows, checks = {}, [], [], [], {}
     for name in args.models:
-        params = model_params(config["models"][name], tuned["models"][name])
-        frame, forecasts, growth, final = online(prepared, name, params, continual, continual_k0, detectors)
-        checks[name] = check_same(prepared, name, forecasts)
+        params = setup.params(name)
+        frame, pipes, growth, final = online(prepared, name, params, continual, detectors)
+        checks[name] = check_same(prepared, name, pipes)
         per_session[name] = frame
         growth_rows.append(growth.assign(model=name))
         retrain_rows.append(retrain(prepared, name, params, args.repeats).assign(
             pretrain_p1_s=final["pretrain_p1"], pretrain_p2p3_s=final["pretrain_p2p3"],
             predict_median_us=final["predict_median_us"]))
         for key in ("p1", "p2"):
-            raw, gz = serialized(final[key])
+            raw, gz = serialized(getattr(pipes, key))
             storage_rows.append({"model": name, "pipeline": key, "part": "model", "raw": raw, "gz": gz})
-        for key in ("p3", "p3_k0"):
-            learner = final[key]
+        for key in CONTINUAL:
+            learner = getattr(pipes, key)
             raw, gz = serialized(learner.model)
             storage_rows.append({"model": name, "pipeline": key, "part": "model", "raw": raw, "gz": gz})
             raw_all, gz_all = serialized(learner)

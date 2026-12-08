@@ -1,4 +1,4 @@
-"""Chọn ngưỡng bộ phát hiện drift của P3 trên **dữ liệu giả lập có tiêm drift** (protocol mục 3.6, mục 6).
+"""Chọn ngưỡng bộ phát hiện drift của P3 trên **dữ liệu giả lập có tiêm drift**.
 
 Không đọc dữ liệu vàng. Kết quả giữ lại trong repo làm bằng chứng ngưỡng không chọn bằng cách nhìn 2009+.
 

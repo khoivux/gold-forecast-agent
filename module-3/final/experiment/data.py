@@ -1,6 +1,6 @@
 """Dữ liệu cho thử nghiệm: snapshot → mảng numpy theo từng thiết kế đánh giá.
 
-Quy ước (protocol mục 3.2, 3.4, D4, D5):
+Quy ước:
 
 - Nhãn gốc ``y`` = ``target_return`` = ln(P_{t+1}/P_t). Model học ``y / σ20`` (σ20 = cột ``vol_20`` chưa chuẩn
   hoá); dự báo nhân lại σ20 rồi chấm điểm trên ``y`` gốc.
