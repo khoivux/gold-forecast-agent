@@ -1,4 +1,4 @@
-"""Bốn model của protocol (mục 3.1) với cùng một giao diện.
+"""Bốn model với cùng một giao diện.
 
 Mỗi model là **một thuật toán học từng mẫu**, dùng nguyên từ pretrain đến online:
 

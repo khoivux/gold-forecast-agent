@@ -1,0 +1,39 @@
+{
+  "features": [
+    "ret_1",
+    "mom_2",
+    "mom_5",
+    "vol_20"
+  ],
+  "seed": 1,
+  "model_params": {
+    "loss": "huber",
+    "learning_rate": "constant",
+    "penalty": "l2",
+    "epochs": 5,
+    "epsilon": 1.35,
+    "alpha": 0.0001,
+    "polyak": 0.95,
+    "eta0": 0.0001
+  },
+  "drift_events": {
+    "p3": 3,
+    "p3_k0": 3
+  },
+  "cost": {
+    "main": {
+      "sessions_learned": 4487,
+      "train_calls_p2": 4487,
+      "train_calls_p3": 13611,
+      "seconds_p2": 1.028,
+      "seconds_p3": 4.197
+    },
+    "k0": {
+      "sessions_learned": 4487,
+      "train_calls_p2": 4487,
+      "train_calls_p3": 4637,
+      "seconds_p2": 1.041,
+      "seconds_p3": 1.701
+    }
+  }
+}

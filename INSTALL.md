@@ -34,8 +34,8 @@ Mở `module-1\.env` và điền:
 
 ```
 FRED_API_KEY=            # xoá giá trị mẫu; để trống thì dùng nguồn dự phòng U.S. Treasury
-M2_XAI_URL=http://127.0.0.1:8001
-M3_CONTINUAL_URL=http://127.0.0.1:8001
+M2_XAI_URL=http://127.0.0.1:3334
+M3_CONTINUAL_URL=http://127.0.0.1:3334
 DATABASE_URL=            # để trống = SQLite; PostgreSQL xem mục 3
 ```
 
@@ -94,7 +94,7 @@ module-1\.venv\Scripts\python.exe run_project.py
 
 1. Module-1: lần đầu tải lịch sử từ 2003 (vài phút), các lần sau chỉ cập nhật phiên mới.
 2. Module-3: học online + continual, dự báo phiên kế tiếp, giải thích (XAI).
-3. Mở web tại <http://127.0.0.1:8000/> (module-1). API mô hình của module-3 ở <http://127.0.0.1:8001/docs>. `Ctrl+C` dừng cả hai.
+3. Mở web tại <http://127.0.0.1:3333/> (module-1). API mô hình của module-3 ở <http://127.0.0.1:3334/docs>. `Ctrl+C` dừng cả hai.
 
 | Tuỳ chọn | Ý nghĩa |
 |---|---|
@@ -110,8 +110,8 @@ Giữ web ở trên đang chạy, mở thêm terminal:
 
 ```powershell
 cd module-1
-.venv\Scripts\python.exe -m streamlit run frontend\app.py                 # http://localhost:8501
-.venv\Scripts\python.exe -m uvicorn api.main:app --port 8000              # API, chạy ở terminal khác nếu cần
+.venv\Scripts\python.exe -m streamlit run frontend\app.py --server.port 3335   # http://localhost:3335
+.venv\Scripts\python.exe -m uvicorn api.main:app --port 3333                    # API, chạy ở terminal khác nếu cần
 ```
 
 ### Lời giải thích bằng Claude (tuỳ chọn, tốn phí API)
@@ -142,7 +142,7 @@ cd module-3; .venv\Scripts\python.exe -m pytest final\tests -q -p no:faulthandle
 | "Không mở được database của module-1" | Server PostgreSQL chưa bật, hoặc `DATABASE_URL` sai |
 | Lỗi CapyMOA / JVM | Cài JDK 11+, mở terminal mới, thử `java -version` |
 | Lỗi thiếu `torch` | `pip install torch torchvision` trong `module-3\.venv` |
-| Cổng 8000 / 8001 đã dùng | `run_project.py --port 8010 --model-port 8011` (nếu dùng chat Agent, đổi cả hai URL trong `.env` sang cổng mô hình) |
+| Cổng 3333 / 3334 đã dùng | `run_project.py --port 3343 --model-port 3344` (nếu dùng chat Agent, đổi cả hai URL trong `.env` sang cổng mô hình) |
 | Chat trả số giả | Điền `M2_XAI_URL`, `M3_CONTINUAL_URL`, khởi động lại |
 | Quality Gate FAIL | Một nguồn dữ liệu lỗi hoặc quá hạn; Feature Store cũ được giữ nguyên, chạy lại sau |
 | Chữ tiếng Việt lỗi trong terminal | `$env:PYTHONIOENCODING = "utf-8"` |

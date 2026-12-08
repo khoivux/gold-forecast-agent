@@ -1,6 +1,6 @@
 """Dữ liệu cho thử nghiệm: snapshot → mảng numpy theo từng thiết kế đánh giá.
 
-Quy ước (protocol mục 3.2, 3.4, D4, D5, D8, D12):
+Quy ước:
 
 - Nhãn gốc ``y`` = ``target_return`` = ln(P_{t+1}/P_t). Model học ``y / σ20`` (σ20 = cột ``vol_20`` chưa chuẩn
   hoá); dự báo nhân lại σ20 rồi chấm điểm trên ``y`` gốc.
@@ -56,7 +56,6 @@ class Design:
     online_end: pd.Timestamp    # P2/P3 pretrain trên [đầu dữ liệu, mốc này]
     test_start: pd.Timestamp    # phiên đầu tiên được chấm điểm
     exams: bool                 # có phiên đề thi D5 không
-    snapshots: bool             # có chụp model cuối mỗi chế độ không (ma trận quên)
     data_end: pd.Timestamp | None = None   # cắt dữ liệu (thiết kế tune: hết 2008)
 
     @classmethod
@@ -70,7 +69,6 @@ class Design:
             online_end=pd.Timestamp(spec["online_end"]),
             test_start=pd.Timestamp(spec["test_start"]),
             exams=bool(spec["exams"]),
-            snapshots=bool(spec["snapshots"]),
             data_end=pd.Timestamp(end) if end else None,
         )
         if not design.online_end <= design.offline_end < design.test_start:
@@ -89,17 +87,27 @@ class Dataset:
     y: np.ndarray           # target_return gốc (NaN ở phiên cuối, chưa có nhãn)
 
     @classmethod
-    def load(cls, config: dict) -> "Dataset":
-        """Đọc snapshot (có kiểm tra SHA-256) và lấy 21 feature theo thứ tự trong ``concepts.yaml``."""
-        _, frame, _ = load_snapshot(config["data"]["snapshot"])
-        return cls.from_frame(frame, config, "snapshot")
+    def load(cls, config: dict, data: str | None = None) -> "Dataset":
+        """Đọc snapshot (có kiểm tra SHA-256) và lấy 21 feature theo thứ tự trong ``concepts.yaml``.
+
+        ``data``: dataset thử nghiệm phụ (``datasets.py``) — feature, cột σ và ngày bắt đầu lấy từ manifest của nó."""
+        if data is None:
+            _, frame, _ = load_snapshot(config["data"]["snapshot"])
+            return cls.from_frame(frame, config, "snapshot")
+        from final.experiment import datasets
+
+        frame, manifest = datasets.load(data)
+        return cls.from_frame(frame, config, f"dataset {data}", names=manifest["features"],
+                              sigma_column=manifest["sigma_column"], start=manifest["start"])
 
     @classmethod
-    def from_frame(cls, frame: pd.DataFrame, config: dict, source: str) -> "Dataset":
-        """Lấy 21 feature theo thứ tự trong ``concepts.yaml`` từ bảng ``features_daily``, kể từ ``data.start``."""
-        frame = frame.loc[pd.Timestamp(config["data"]["start"]):]
-        names = feature_names()
-        sigma = frame[config["data"]["sigma_column"]].to_numpy(float)
+    def from_frame(cls, frame: pd.DataFrame, config: dict, source: str, names: list[str] | None = None,
+                   sigma_column: str | None = None, start: str | None = None) -> "Dataset":
+        """Lấy feature ``names`` (mặc định: 21 feature theo thứ tự trong ``concepts.yaml``) kể từ ``start``
+        (mặc định ``data.start``); σ chia nhãn là cột ``sigma_column`` (mặc định ``data.sigma_column``)."""
+        frame = frame.loc[pd.Timestamp(start or config["data"]["start"]):]
+        names = feature_names() if names is None else list(names)
+        sigma = frame[sigma_column or config["data"]["sigma_column"]].to_numpy(float)
         if (sigma <= 0).any() or np.isnan(frame[names].to_numpy()).any():
             raise ValueError(f"{source} có σ20 ≤ 0 hoặc feature thiếu sau phiên bắt đầu")
         return cls(dates=frame.index, feature_names=tuple(names), X_raw=frame[names].to_numpy(float),
@@ -149,8 +157,6 @@ class Prepared:
     online_idx: np.ndarray      # P2/P3 đi qua các phiên này: phần trước test_start học không chấm, phần sau là test
     test_idx: np.ndarray        # các phiên được chấm điểm
     exam: np.ndarray            # bool theo dòng: phiên đề thi D5
-    regime: np.ndarray          # int theo dòng: số chế độ (D8), 0 = ngoài đoạn test
-    roll: np.ndarray            # bool theo dòng: nhãn bị nhiễm do roll hợp đồng GC=F (D12)
     error_scale: float          # 3 × độ lệch chuẩn nhãn gốc trên đoạn pretrain của P2/P3 (thang cho bộ phát hiện)
 
     @property
@@ -173,27 +179,6 @@ def exam_mask(n_rows: int, test_idx: np.ndarray, every: int) -> np.ndarray:
     """D5: phiên test thứ ``every``, 2×``every``, ... (đếm từ 1) là đề thi."""
     mask = np.zeros(n_rows, dtype=bool)
     mask[test_idx[every - 1::every]] = True
-    return mask
-
-
-def regime_ids(dates: pd.DatetimeIndex, regimes: list[dict]) -> np.ndarray:
-    """D8: số chế độ của từng phiên (0 nếu không thuộc chế độ nào)."""
-    ids = np.zeros(len(dates), dtype=int)
-    for regime in regimes:
-        inside = dates >= pd.Timestamp(regime["start"])
-        if regime["end"] is not None:
-            inside &= dates <= pd.Timestamp(regime["end"])
-        ids[inside] = regime["id"]
-    return ids
-
-
-def roll_mask(dates: pd.DatetimeIndex, months: list[int], first_sessions: int) -> np.ndarray:
-    """D12(1): nhãn của phiên t là lợi suất t → t+1, nên bị nhiễm khi phiên t+1 nằm trong ``first_sessions`` phiên
-    đầu của một tháng giao hàng (Yahoo nối hợp đồng GC=F không điều chỉnh)."""
-    order = dates.to_series().groupby([dates.year, dates.month]).cumcount().to_numpy()
-    window = np.isin(dates.month, months) & (order < first_sessions)
-    mask = np.zeros(len(dates), dtype=bool)
-    mask[:-1] = window[1:]
     return mask
 
 
@@ -221,7 +206,5 @@ def prepare(dataset: Dataset, design: Design, config: dict) -> Prepared:
         online_idx=online_idx,
         test_idx=test_idx,
         exam=exam,
-        regime=regime_ids(data.dates, config["regimes"]) * np.isin(np.arange(n_rows), test_idx),
-        roll=roll_mask(data.dates, config["roll"]["months"], config["roll"]["first_sessions"]),
         error_scale=float(3.0 * np.std(data.y[pretrain_idx])),
     )
