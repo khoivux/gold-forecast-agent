@@ -1,0 +1,73 @@
+{
+  "design": "A",
+  "needed_rows": {
+    "gold_price": 22,
+    "silver": 7,
+    "real_yield": 7,
+    "nominal_2y": 7,
+    "effr": 7,
+    "dxy": 7,
+    "breakeven": 7,
+    "oil": 7,
+    "sp500": 7,
+    "gpr": 32,
+    "gpr_threat": 32,
+    "gpr_act": 32,
+    "gld_tonnes": 7,
+    "cftc_net": 22
+  },
+  "probes": {
+    "2026-11-06": {
+      "gold_price": 22,
+      "silver": 7,
+      "real_yield": 7,
+      "nominal_2y": 7,
+      "effr": 7,
+      "dxy": 7,
+      "breakeven": 7,
+      "oil": 7,
+      "sp500": 7,
+      "gpr": 32,
+      "gpr_threat": 32,
+      "gpr_act": 32,
+      "gld_tonnes": 7,
+      "cftc_net": 22
+    },
+    "2014-12-09": {
+      "gold_price": 22,
+      "silver": 7,
+      "real_yield": 7,
+      "nominal_2y": 7,
+      "effr": 7,
+      "dxy": 7,
+      "breakeven": 7,
+      "oil": 7,
+      "sp500": 7,
+      "gpr": 32,
+      "gpr_threat": 32,
+      "gpr_act": 32,
+      "gld_tonnes": 7,
+      "cftc_net": 22
+    }
+  },
+  "verified_sessions": 25,
+  "raw_window_bytes": 1888,
+  "raw_window_uniform_bytes": 3840,
+  "full_history_rows": 5987,
+  "full_history_bytes": 718440,
+  "full_history_bytes_per_year": 30240,
+  "p3": {
+    "n_features": 21,
+    "replay_segments": 6,
+    "replay_samples": 2328,
+    "replay_bytes": 428352,
+    "replay_cap_samples": 3000,
+    "drift_events": 4,
+    "ks_rows": 400,
+    "ks_bytes": 67200,
+    "detector_raw": 14169,
+    "detector_gz": 7209,
+    "scaler_bytes": 336,
+    "labelled_rows": 5956
+  }
+}

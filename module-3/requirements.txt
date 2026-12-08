@@ -10,6 +10,8 @@ PyYAML>=6.0
 xlrd>=2.0.1
 openpyxl>=3.1
 matplotlib>=3.9
+# final/experiment/min_storage.py nap cong thuc feature cua module-1 (data_agent.config can dotenv)
+python-dotenv>=1.0
 
 # API + web, giai thich bang Claude (tuy chon), PostgreSQL
 fastapi>=0.110

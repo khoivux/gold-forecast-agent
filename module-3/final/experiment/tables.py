@@ -1,4 +1,4 @@
-"""Bảng tổng hợp: 4 thước đo (DA, MSE, MAE, RMSE) × 4 model × 5 pipeline × 5 thiết kế.
+"""Bảng tổng hợp: 4 thước đo (MAE, DA, MSE, RMSE) × 4 model × 5 pipeline × 5 thiết kế.
 
 Pipeline: P1, P2, P3 (thử nghiệm chính theo protocol) và hai biến thể đối chiếu làm sau khi đã có kết quả
 (``variants.py``): P3 không replay, P3-D8. Thêm hai mốc ngây thơ để đọc số: dự báo 0 và trung bình lịch sử (trung bình
@@ -27,13 +27,13 @@ from final.experiment.variants import NAMES, VARIANTS, variant_dir
 DESIGNS = ("A", "B", "S2012", "S2016", "S2020")
 PIPELINES = ("p1", "p2", "p3", "p3_k0", "p3_d8")
 BENCHMARKS = {"zero": "Dự báo 0", "hist": "Trung bình lịch sử"}
-METRICS = (("DA", 100, 2, True), ("MSE", 1e4, 4, False), ("MAE", 100, 4, False), ("RMSE", 100, 4, False))
+METRICS = (("MAE", 100, 4, False), ("DA", 100, 2, True), ("MSE", 1e4, 4, False), ("RMSE", 100, 4, False))
 SEEDS_A = (1, 2, 3, 4, 5)
 OUT = RESULTS_DIR / "metrics_all_pipelines"
 BEST = ("sgd", "p2")          # chốt 12/11/2026 (KhanhDQ): tổ hợp tốt nhất trong các pipeline chốt trước
 DEMO = ("sgd", "p3")          # chốt 12/11/2026 (KhanhDQ): demo dùng P3 vì đề tài là online + continual learning
-RANKING_NOTE = ("Xếp hạng 20 tổ hợp **trong từng thiết kế** (hạng 1 = MAE thấp nhất; với 4 thước đo: DA cao nhất, MSE, "
-                "MAE, RMSE thấp nhất), rồi lấy trung bình qua 5 thiết kế. \"So với trung bình lịch sử\" = trung bình qua 5 "
+RANKING_NOTE = ("Xếp hạng 20 tổ hợp **trong từng thiết kế** (hạng 1 = MAE thấp nhất; với 4 thước đo: MAE, MSE, RMSE "
+                "thấp nhất, DA cao nhất), rồi lấy trung bình qua 5 thiết kế. \"So với trung bình lịch sử\" = trung bình qua 5 "
                 "thiết kế của (MAE của tổ hợp ÷ MAE của trung bình lịch sử cùng thiết kế − 1); âm là tốt hơn. Phải xếp "
                 "hạng trong từng thiết kế vì MAE giữa các thiết kế không cộng trực tiếp được.")
 
@@ -108,7 +108,7 @@ def _best(part: pd.DataFrame, metric: str, higher: bool) -> float:
 
 def design_block(title: str, frame: pd.DataFrame) -> list[str]:
     """Bảng 4 thước đo của một thiết kế: model × pipeline, rồi hai mốc ngây thơ."""
-    lines = [title, "", "| Model | Pipeline | DA (%) | MSE (%²) | MAE (%) | RMSE (%) |", "|---|---|---|---|---|---|"]
+    lines = [title, "", "| Model | Pipeline | MAE (%) | DA (%) | MSE (%²) | RMSE (%) |", "|---|---|---|---|---|---|"]
     for model in MODELS:
         part = frame[frame.model == model]
         best = {metric: _best(part, metric, higher) for metric, _, _, higher in METRICS}
@@ -150,8 +150,8 @@ def header(config: dict, bench: dict[str, pd.DataFrame]) -> list[str]:
              "- **Pipeline.** P1 (offline, đóng băng), P2 (online), P3 (online + continual) là thử nghiệm chính theo "
              "protocol. **P3 không replay** (k = 0, giữ phát hiện và phản ứng khi drift) và **P3-D8** (drift báo đúng 8 "
              "chế độ D8, thay cho bộ phát hiện) là hai biến thể đối chiếu, làm sau khi đã có kết quả (nhật ký mục 9–11).",
-             "- **Thước đo.** DA = tỉ lệ đúng chiều (%, bỏ phiên y = 0); MSE (%²); **MAE (%), thước đo chính**; RMSE (%). "
-             "Số **đậm** = tốt nhất trong 5 pipeline của model đó (DA: cao nhất; MSE, MAE, RMSE: thấp nhất).",
+             "- **Thước đo.** **MAE (%), thước đo chính**; DA = tỉ lệ đúng chiều (%, bỏ phiên y = 0); MSE (%²); RMSE (%). "
+             "Số **đậm** = tốt nhất trong 5 pipeline của model đó (MAE, MSE, RMSE: thấp nhất; DA: cao nhất).",
              "- **Seed.** Mọi bảng dùng seed 1 (kết quả chính); thiết kế A có thêm bảng trung bình 5 seed ở cuối. SGD và "
              "PA không xáo trộn nên P1, P2 không phụ thuộc seed.",
              "- **Mốc ngây thơ.** Dự báo 0; trung bình lịch sử = trung bình mọi lợi suất đã biết trước phiên dự báo (từ "

@@ -1,0 +1,41 @@
+model,pipeline,part,raw,gz,replay_segments,replay_samples,replay_bytes,drift_events
+sgd,p1,model,1154,798,,,,
+sgd,p2,model,1154,985,,,,
+sgd,p3,model,1154,984,,,,
+sgd,p3,bộ nhớ replay,511062,302601,5.0,2360.0,434240.0,
+sgd,p3,phát hiện drift + KS + khác,103176,55563,,,,
+sgd,p3,tổng trạng thái,615392,359148,,,,3.0
+sgd,p3_k0,model,1154,986,,,,
+sgd,p3_k0,bộ nhớ replay,511011,302740,5.0,2360.0,434240.0,
+sgd,p3_k0,phát hiện drift + KS + khác,103176,55551,,,,
+sgd,p3_k0,tổng trạng thái,615341,359277,,,,3.0
+pa,p1,model,1159,790,,,,
+pa,p2,model,1159,977,,,,
+pa,p3,model,1159,984,,,,
+pa,p3,bộ nhớ replay,511062,302611,5.0,2360.0,434240.0,
+pa,p3,phát hiện drift + KS + khác,103158,55514,,,,
+pa,p3,tổng trạng thái,615379,359109,,,,3.0
+pa,p3_k0,model,1159,982,,,,
+pa,p3_k0,bộ nhớ replay,511011,302730,5.0,2360.0,434240.0,
+pa,p3_k0,phát hiện drift + KS + khác,103176,55556,,,,
+pa,p3_k0,tổng trạng thái,615346,359268,,,,3.0
+arf,p1,model,45287828,13270018,,,,
+arf,p2,model,50137812,14642771,,,,
+arf,p3,model,76048729,20786220,,,,
+arf,p3,bộ nhớ replay,530502,303345,5.0,2360.0,434240.0,
+arf,p3,phát hiện drift + KS + khác,103906,55348,,,,
+arf,p3,tổng trạng thái,76683137,21144913,,,,3.0
+arf,p3_k0,model,50615231,14776529,,,,
+arf,p3_k0,bộ nhớ replay,530451,303832,5.0,2360.0,434240.0,
+arf,p3_k0,phát hiện drift + KS + khác,103906,55267,,,,
+arf,p3_k0,tổng trạng thái,51249588,15135628,,,,3.0
+sgbr,p1,model,99239821,31949453,,,,
+sgbr,p2,model,110478153,35547042,,,,
+sgbr,p3,model,182693601,57105855,,,,
+sgbr,p3,bộ nhớ replay,530502,303387,5.0,2360.0,434240.0,
+sgbr,p3,phát hiện drift + KS + khác,104166,55333,,,,
+sgbr,p3,tổng trạng thái,183328269,57464575,,,,3.0
+sgbr,p3_k0,model,113589613,36593160,,,,
+sgbr,p3_k0,bộ nhớ replay,530451,303715,5.0,2360.0,434240.0,
+sgbr,p3_k0,phát hiện drift + KS + khác,104172,55416,,,,
+sgbr,p3_k0,tổng trạng thái,114224236,36952291,,,,3.0

@@ -12,6 +12,8 @@ ma trận quên của từng lượt chạy; ``<thiết kế>/summary/drift_hits
    ``concepts.yaml`` (đọc từ YAML).
 4. ``fig4_mae_vs_hist_mean.png``: MAE so với trung bình lịch sử (%) của 4 model × 5 pipeline × 5 thiết kế, seed 1.
 5. ``fig5_forgetting_A_sgd.png``: ma trận quên 8 × 8 (D5) của SGD, P2 và P3, theo % so với lúc vừa học xong chế độ.
+6. ``fig6_A_vs_hist_mean.png``: thiết kế A, 4 model × (P1, P2, P3, P3 không replay) so với trung bình lịch sử theo
+   MAE, MSE, RMSE (%) và DA (điểm %), seed 1.
 
 Quy tắc L10: các hình đều vẽ sau khi đã có kết quả. Phần không thuộc protocol (đường cộng dồn, đường biến động, trọng
 số, so với trung bình lịch sử, hai biến thể P3) được ghi "bổ sung sau kết quả, chỉ để đối chiếu" ngay trên hình.
@@ -475,6 +477,95 @@ def figure_relative_mae(bare: bool = False) -> Figure:
     return fig
 
 
+BENCH_PIPELINES = ("p1", "p2", "p3", "p3_k0")                       # hình 6: đúng các dòng của bảng thiết kế A
+BENCH_METRICS = (("MAE", "MAE (%)"), ("MSE", "MSE (%)"), ("RMSE", "RMSE (%)"), ("DA", "DA (điểm %)"))
+
+
+def relative_to_hist_mean(metrics: pd.DataFrame, design: str = DESIGN, seed: str = "1") -> pd.DataFrame:
+    """Một thiết kế, so với trung bình lịch sử: hàng = model × pipeline (rồi mốc dự báo 0), cột = thước đo.
+    MAE / MSE / RMSE = (giá trị ÷ giá trị của trung bình lịch sử − 1) × 100; DA = DA − DA của trung bình lịch sử
+    (điểm %). Dự báo 0 không có chiều nên ô DA của nó là NaN."""
+    part = metrics[(metrics["design"] == design) & (metrics["seed"].astype(str) == seed)]
+    part = part.set_index(["model", "pipeline"])
+    ref = part.loc[("benchmark", "hist")]
+    order = [(m, p) for m in MODELS for p in BENCH_PIPELINES] + [("benchmark", "zero")]
+    part = part.reindex(pd.MultiIndex.from_tuples(order, names=["model", "pipeline"]))
+    return pd.DataFrame({metric: 100 * (part[metric] - ref[metric]) if metric == "DA"
+                         else 100 * (part[metric] / ref[metric] - 1) for metric, _ in BENCH_METRICS})
+
+
+def figure_hist_mean_A(bare: bool = False) -> Figure:
+    """Hình 6: thiết kế A, 4 model × 4 pipeline so với trung bình lịch sử theo MAE, MSE, RMSE, DA, seed 1."""
+    path = RESULTS_DIR / "metrics_all_pipelines.csv"
+    metrics = pd.read_csv(path)
+    table = relative_to_hist_mean(metrics)
+    values = table.to_numpy(float)
+    rows, cols = values.shape
+    shade = values.copy()
+    shade[:, list(table.columns).index("DA")] *= -1            # DA cao là tốt: đảo dấu để xanh luôn = tốt hơn mốc
+    cmap, norm = diverging(), Normalize(-SCALE, SCALE)
+
+    fig = Figure(figsize=(WIDTH, 5.6), layout="constrained")
+    ax = fig.subplots()
+    mesh = ax.pcolormesh(np.arange(cols + 1), np.arange(rows + 1), np.ma.masked_invalid(shade), cmap=cmap, norm=norm,
+                         edgecolors=SURFACE, linewidth=1.2)
+    for i in range(rows):
+        for j in range(cols):
+            if np.isnan(values[i, j]):
+                ax.add_patch(Rectangle((j, i), 1, 1, facecolor=NEUTRAL, edgecolor=SURFACE, lw=1.2))
+                ax.text(j + 0.5, i + 0.5, "—", ha="center", va="center", fontsize=7.5, color=MUTED)
+            else:
+                ax.text(j + 0.5, i + 0.5, vn(values[i, j], 2, sign=True), ha="center", va="center", fontsize=7.5,
+                        color=ink_on(cmap(norm(shade[i, j]))))            # ngoài thang → màu đầu mút
+    for k in range(1, len(MODELS) + 1):                        # khe giữa các nhóm model và trước dòng mốc
+        ax.axhline(k * len(BENCH_PIPELINES), color=SURFACE, lw=5)
+    ax.axvline(cols - 1, color=SURFACE, lw=5)                  # khe trước cột DA (đơn vị khác)
+    ax.set_xlim(0, cols)
+    ax.set_ylim(rows, 0)
+    ax.grid(False)
+    ax.tick_params(length=0)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    ax.xaxis.tick_top()
+    ax.set_xticks(np.arange(cols) + 0.5, [label for _, label in BENCH_METRICS], fontsize=8, color=INK)
+
+    labels, longest = [], 0
+    for model, pipeline in table.index:
+        if model == "benchmark":
+            label = "Mốc: " + NAMES[pipeline].lower()
+        else:
+            label = NAMES[pipeline]
+        labels.append(label)
+        longest = max(longest, len(label))
+    ax.set_yticks(np.arange(rows) + 0.5, labels, fontsize=8, color=INK)
+    for k, model in enumerate(MODELS):
+        ax.annotate(MODEL[model], xy=(0, (k + 0.5) * len(BENCH_PIPELINES)), xycoords=ax.get_yaxis_transform(),
+                    xytext=(-(4.4 * longest + 16), 0), textcoords="offset points", ha="right", va="center",
+                    fontsize=9, fontweight="bold", color=INK)
+
+    over, under = np.nanmax(shade) > SCALE, np.nanmin(shade) < -SCALE
+    extend = "both" if over and under else "max" if over else "min" if under else "neither"
+    bar = fig.colorbar(mesh, ax=ax, location="bottom", shrink=0.55, aspect=35, pad=0.02, extend=extend)
+    bar.set_label("So với trung bình lịch sử: xanh = tốt hơn, đỏ = kém hơn (% với MAE / MSE / RMSE, điểm % với DA)",
+                  fontsize=8, color=INK2)
+    bar.outline.set_visible(False)
+    bar.ax.tick_params(length=0, labelsize=7.5)
+    bar.set_ticks([-SCALE, -SCALE / 2, 0, SCALE / 2, SCALE])
+    bar.ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: "0" if abs(v) < 1e-12 else vn(abs(v), 1)))
+
+    hist = metrics.query("design == @DESIGN and model == 'benchmark' and pipeline == 'hist'").iloc[0]
+    note = (f"Trung bình lịch sử trên thiết kế A ({count(int(hist.n))} phiên, seed 1): MAE {vn(100 * hist.MAE, 4)}%, "
+            f"MSE {vn(1e4 * hist.MSE, 4)} %², RMSE {vn(100 * hist.RMSE, 4)}%, DA {vn(100 * hist.DA, 2)}%.\n"
+            f"{source(path)} P3 không replay làm sau khi đã có kết quả. So với trung bình lịch sử và P3 không replay: "
+            f"{POST_HOC.lower()} (protocol mục 4.1 không dùng mốc tham chiếu). Không có kiểm định.")
+    titles(fig, "Thiết kế A — 4 model × 4 pipeline so với trung bình lịch sử",
+           "MAE, MSE, RMSE: ô = (giá trị ÷ giá trị của trung bình lịch sử − 1) × 100, âm là tốt hơn. DA: ô = DA − DA "
+           "của trung bình lịch sử (điểm %), dương là tốt hơn; dự báo 0 không có chiều nên không có DA. Màu luôn theo "
+           f"hướng: xanh = tốt hơn, đỏ = kém hơn. Thang màu cắt ở ±{vn(SCALE, 0)}: các ô SGBR và phần lớn ô PA vượt "
+           "thang, đọc số trong ô.", note, bare)
+    return fig
+
+
 def figure_forgetting(bare: bool = False) -> Figure:
     """Hình 5: ma trận quên 8 × 8 (D5) của SGD, P2 và P3, theo % so với lúc vừa học xong chế độ."""
     folder = run_dir(DESIGN, MODEL_KEY, SEED)
@@ -537,6 +628,7 @@ FIGURES: dict[int, tuple[str, Callable[[bool], Figure]]] = {
     3: ("fig3_weights_by_concept_A_sgd.png", figure_weights),
     4: ("fig4_mae_vs_hist_mean.png", figure_relative_mae),
     5: ("fig5_forgetting_A_sgd.png", figure_forgetting),
+    6: ("fig6_A_vs_hist_mean.png", figure_hist_mean_A),
 }
 
 

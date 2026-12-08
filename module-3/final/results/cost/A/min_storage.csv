@@ -1,0 +1,18 @@
+pipeline,part,bytes
+P1-R,bộ chuẩn hoá (21 trung bình + 21 độ lệch chuẩn),336
+P1-R,toàn bộ lịch sử thô,718440
+P2,bộ chuẩn hoá (21 trung bình + 21 độ lệch chuẩn),336
+P2,đuôi dữ liệu thô từng chuỗi,1888
+P3,bộ chuẩn hoá (21 trung bình + 21 độ lệch chuẩn),336
+P3,đuôi dữ liệu thô từng chuỗi,1888
+P3,bộ nhớ replay,428352
+P3,cửa sổ KS (tham chiếu + gần nhất),67200
+P3,bộ phát hiện drift (gzip),7209
+P3-k0,bộ chuẩn hoá (21 trung bình + 21 độ lệch chuẩn),336
+P3-k0,đuôi dữ liệu thô từng chuỗi,1888
+P3-k0,cửa sổ KS (tham chiếu + gần nhất),67200
+P3-k0,bộ phát hiện drift (gzip),7209
+P1-R,TỔNG,718776
+P2,TỔNG,2224
+P3,TỔNG,504985
+P3-k0,TỔNG,76633

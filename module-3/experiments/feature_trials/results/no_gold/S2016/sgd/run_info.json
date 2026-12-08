@@ -1,0 +1,51 @@
+{
+  "features": [
+    "silver_ret_5",
+    "real_yield_diff_1",
+    "real_yield_diff_5",
+    "y2_diff_5",
+    "fed_expect_spread",
+    "fed_expect_spread_diff_5",
+    "dxy_ret_1",
+    "dxy_ret_5",
+    "breakeven_diff_5",
+    "oil_ret_5",
+    "sp500_ret_5",
+    "gpr_ratio_30",
+    "gpr_threat_minus_act",
+    "gld_flow_5",
+    "cftc_net",
+    "cftc_net_chg_4w"
+  ],
+  "seed": 1,
+  "model_params": {
+    "loss": "huber",
+    "learning_rate": "constant",
+    "penalty": "l2",
+    "epochs": 5,
+    "epsilon": 1.35,
+    "alpha": 0.0001,
+    "polyak": 0.95,
+    "eta0": 0.0001
+  },
+  "drift_events": {
+    "p3": 3,
+    "p3_k0": 3
+  },
+  "cost": {
+    "main": {
+      "sessions_learned": 4487,
+      "train_calls_p2": 4487,
+      "train_calls_p3": 13611,
+      "seconds_p2": 1.019,
+      "seconds_p3": 4.58
+    },
+    "k0": {
+      "sessions_learned": 4487,
+      "train_calls_p2": 4487,
+      "train_calls_p3": 4637,
+      "seconds_p2": 1.005,
+      "seconds_p3": 2.053
+    }
+  }
+}

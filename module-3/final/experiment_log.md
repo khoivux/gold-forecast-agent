@@ -559,7 +559,159 @@ dựng lại phần học online (chuẩn hoá đóng băng, chia σ20, trễ nh
 - Lần chạy đầu trên dữ liệu sống (as_of 10/11/2026): P3 dự báo log return +0,00175 (P2 +0,00103); drift gần nhất
   03/06/2025 (relation + volatility), P3 không còn ở giai đoạn thích nghi sau drift.
 
-## 14. Dữ liệu sống đọc từ database module-1 (27/11/2026, không thuộc protocol)
+## 14. Đối chiếu: offline truyền thống theo lô (27/11/2026, bổ sung sau kết quả)
+
+**Lý do.** P1 của protocol là chính model online pretrain từng mẫu rồi đóng băng (mục 3 của protocol: "một thuật toán
+từ pretrain đến online"), nên không phải offline truyền thống. Với M-SGD, 5 vòng SGD bước 1e-4 chưa hội tụ: hàm mục
+tiêu 0,4993 so với 0,4945 của nghiệm theo lô, ‖w‖ nhỏ hơn khoảng 4,6 lần. Câu hỏi: nếu P1 là model theo lô chuẩn thì
+kết luận "online ≈ offline" có đổi không? Phân tích làm sau khi đã có kết quả (L10), chỉ để đối chiếu.
+
+**Cách làm** (`final/experiment/offline_batch.py`, 12 test trong `final/tests/test_offline_batch.py`):
+
+- Bản theo lô của 4 model:
+  - M-SGD → `BatchHuber`: tối ưu theo lô đúng hàm mục tiêu của SGDRegressor (Huber δ = 1,35 + α/2·‖w‖²), L-BFGS tới
+    hội tụ. Bản `HuberRegressor` của scikit-learn đã bị bỏ, vì nó dừng theo ngưỡng tương đối của hàm mục tiêu: đổi
+    hẳn nhãn của một phiên mà nghiệm không đổi, tức chưa hội tụ thật;
+  - M-PA → `LinearSVR` (loss ε-insensitive, ε = 1,0);
+  - M-ARF → `RandomForestRegressor` (30 cây, 60% feature);
+  - M-SGBR → `GradientBoostingRegressor` (75% feature).
+- Dữ liệu giữ như lượt chính: cùng feature chuẩn hoá đóng băng, cùng nhãn y/σ20, cùng phiên test.
+- Train **một lần** trên đúng cửa sổ của P1 (A: 2003–2008, B: 2003–2023, S20xx: 2003–20xx) rồi đóng băng.
+- Tune theo D3: học 2003–2006, chấm 2007–2008, quy tắc hoà 0,1%. Lưới lần đầu cho cả 4 model chọn đúng mép phạt mạnh
+  nhất, nên đã nới lưới về phía đơn giản. Việc nới làm trước khi xem kết quả test.
+- Kiểm độ nhạy: thêm cột bỏ quy tắc hoà, lấy bộ có MAE tune nhỏ nhất.
+- Kiểm định: DM với Newey–West trên |e|, Holm trên 4 model × 4 phép so trong từng thiết kế.
+
+**Kết quả** (`results/offline_batch/summary.md`):
+
+- Tune chọn phạt rất mạnh ở cả 4 model: Huber alpha = 1.000 (MAE nhỏ nhất ở 3); SVR C = 1e-5; RF lá ≥ 50% số mẫu; GB 10 vòng, độ sâu 1,
+  tốc độ học 0,002. Bản theo lô **gần như dự báo hằng số**: độ lệch chuẩn của dự báo 0,015–0,044%, trong khi độ lệch
+  chuẩn lợi suất là 1,11%.
+- MAE thiết kế A (seed 1): P1-lô SGD 0,7776 / PA 0,7762 / ARF 0,7764 / SGBR 0,7765. Để so: P1 SGD 0,7767, P2 SGD
+  0,7761, trung bình lịch sử 0,7758, dự báo 0 là 0,7772.
+- **PA, ARF, SGBR:** bản theo lô tốt hơn P1 và P2 của chính model đó ở thiết kế A, có ý nghĩa sau Holm. Theo MAE, so với
+  P1: PA −1,37%, ARF −0,66%, SGBR −6,00%. So với P2: PA −1,01%, ARF −0,68%, SGBR −5,84%. Ở các thiết kế khác, SGBR
+  theo lô luôn tốt hơn (−4,5 đến −12,8%), và có ý nghĩa, trừ phép so với P2 ở thiết kế B (p = 0,169); PA và ARF lúc
+  tốt hơn có ý nghĩa, lúc ngang.
+- **SGD:** bản theo lô hơi kém P1 và P2 ở mọi thiết kế (+0,11 đến +0,51%), không có ý nghĩa.
+- **Không bản theo lô nào hơn có ý nghĩa trung bình lịch sử.** So với dự báo 0, chỉ PA ở S2016 có p = 0,038 sau Holm.
+
+**Đọc kết quả.**
+
+1. Offline truyền thống được tune đúng cách tự học ra rằng các feature gần như không có tín hiệu, nên co về một hằng
+   số xấp xỉ trung bình của đoạn train.
+2. Với M-SGD, P1 của protocol cũng gần như vậy: bước nhỏ và dừng sớm tương đương một mức điều chuẩn ngầm. Vì thế kết
+   luận về M-SGD giữ nguyên.
+3. Với PA, ARF, SGBR, kết luận "online ≈ offline" cần sửa thành: bản online của chúng kém bản theo lô đã tune, vì bản
+   online học cả nhiễu (bước PA lớn; cây không tự co).
+4. Kết luận chung không đổi: không tổ hợp nào, online hay theo lô, vượt rõ các mốc ngây thơ.
+
+Chạy lại (cần `.venv`, scikit-learn 1.9.1): `python -m final.experiment.offline_batch --seeds 1 2 3 4 5`. Nhiều seed
+chỉ áp dụng cho thiết kế A.
+
+## 15. Đối chiếu: offline và online trên cùng tập test, cùng thông tin (27/11/2026, bổ sung sau kết quả)
+
+**Lý do.** Offline và online là hai cơ chế học khác nhau. Offline mỗi lần học tối ưu trên toàn bộ dữ liệu cùng lúc;
+online học từng mẫu, mỗi mẫu một bước. Bản OFF-1 ở mục 14 đúng cơ chế, nhưng chỉ biết dữ liệu đến mốc chia, trong khi
+P2/P3 học tiếp trong tập test. Khi so hai bên, khác biệt cơ chế bị lẫn với khác biệt về thông tin. Mục này thêm OFF-R
+để hai bên biết đúng cùng một lượng dữ liệu. Phân tích làm sau khi có kết quả (L10), chỉ để đối chiếu.
+
+**Thiết kế so sánh** (plan đã duyệt; `final/experiment/offline_refit.py`, 8 test trong `final/tests/test_offline_refit.py`):
+
+- **Tập test chung.** Trong mỗi thiết kế (A, B, S2012, S2016, S2020), mọi pipeline chấm đúng các phiên test của lượt
+  chính.
+- **Cùng thông tin.** Trước tập test, P2/P3 học online không chấm điểm (B, S20xx) hoặc chỉ pretrain (A). Trong tập test,
+  tại phiên t, mọi pipeline chỉ dùng nhãn của các phiên < t. Không pipeline nào học phiên đề thi D5.
+- **Các pipeline:**
+  - **OFF-1:** train theo lô một lần trên đoạn trước test rồi đóng băng (mục 14).
+  - **OFF-R:** mỗi phiên test train lại từ đầu theo lô trên mọi nhãn đã biết.
+  - **P2, P3:** như lượt chính.
+  - **P1** của protocol gọi lại là "online đóng băng", chỉ để tham khảo.
+- **Còn lại giữ nguyên:** cùng bản theo lô và tham số D3 như mục 14; cùng feature, cùng nhãn y/σ20. DM (Newey–West)
+  trên |e|, Holm trên 4 model × 7 cặp trong từng thiết kế. Thiết kế A chạy thêm 5 seed.
+- **Chi phí OFF-R:** train lại mỗi phiên, 4.487 lần ở thiết kế A. Mỗi model mất 5–222 giây, so với khoảng 1–3,5 giây
+  cho P2.
+
+**Kết quả** (`results/offline_refit/summary.md`, seed 1):
+
+- **MAE thiết kế A:**
+
+  | Model | OFF-1 | OFF-R | P2 | P3 |
+  |---|---|---|---|---|
+  | SGD | 0,7776 | 0,7766 | 0,7761 | 0,7775 |
+  | PA | 0,7762 | 0,7761 | 0,7841 | 0,7859 |
+  | ARF | 0,7764 | 0,7761 | 0,7818 | 0,7842 |
+  | SGBR | 0,7765 | 0,7760 | 0,8246 | 0,8287 |
+
+- **OFF-R so với P2.** OFF-R có MAE thấp hơn ở 13/20 ô. 6 ô có ý nghĩa sau Holm, cả 6 nghiêng về OFF-R: A với PA, ARF,
+  SGBR; SGBR ở S2012, S2016, S2020. P2 có MAE thấp hơn ở 7/20 ô, không ô nào có ý nghĩa; trong đó có cả 5/5 thiết kế
+  của SGD, với P2 tốt hơn 0,06–0,30%.
+- **OFF-R so với P3.** OFF-R có MAE thấp hơn ở 16/20 ô, 7 ô có ý nghĩa. P3 không thắng có ý nghĩa ô nào.
+- **OFF-1 so với P2.** 12/20 ô (6 ô có ý nghĩa).
+- **OFF-1 so với P3.** 15/20 ô (7 ô có ý nghĩa).
+- **Online chưa thắng có ý nghĩa ô nào**, dù so với OFF-1 hay OFF-R.
+- **OFF-R so với OFF-1:** chênh 0,00–0,16%, không có ý nghĩa ở thiết kế nào. Bản theo lô đã tune co gần về hằng số,
+  nên thêm dữ liệu không đổi được bao nhiêu.
+- **Kiểm độ vững.** Bỏ các phiên chuyển hợp đồng GC=F, và lấy trung bình 5 seed ở thiết kế A: cùng kết luận.
+
+**Đọc kết quả.**
+
+- **Với SGD, offline và online ngang nhau.** P2 nhỉnh hơn 0,06–0,30% so với OFF-R, nhưng không có ý nghĩa.
+- **Với PA, ARF, SGBR, offline tốt hơn online và online + continual**, rõ nhất ở SGBR (4,5–6,4%). Học từng mẫu trên dữ
+  liệu nhiều nhiễu làm các model này học theo nhiễu; bản theo lô đã tune tự co về gần hằng số.
+- Lớp continual không đảo được kết luận này.
+
+Chạy lại (cần `.venv`):
+
+    python -m final.experiment.offline_refit
+    python -m final.experiment.offline_refit --designs A --seeds 2 3 4 5
+
+### 15.1 Các thước đo khác: DA, MSE, RMSE (OFF-R, P1, P2, P3)
+
+Các số dưới đây tính từ `results/offline_refit/<thiết kế>/<model>/seed1/predictions.csv`, dùng các hàm có sẵn trong
+`metrics.py`: `point_metrics`, `diebold_mariano` trên e², `mcnemar` cho DA, `holm`. Holm tính trên 12 so sánh mỗi thiết
+kế (4 model × 3 cặp, OFF-R so với P1, P2, P3). Phần này **chưa có trong `offline_refit.py`** và `summary.md`.
+
+**Thiết kế A, seed 1:**
+
+| Model | DA OFF-R / P1 / P2 / P3 (%) | MSE OFF-R / P1 / P2 / P3 (%²) | RMSE OFF-R / P1 / P2 / P3 (%) |
+|---|---|---|---|
+| SGD | 52,92 / 52,38 / 52,96 / 52,83 | 1,2343 / 1,2336 / 1,2333 / 1,2360 | 1,1110 / 1,1107 / 1,1105 / 1,1118 |
+| PA | 52,92 / 52,16 / 51,89 / 52,23 | 1,2311 / 1,2619 / 1,2562 / 1,2583 | 1,1096 / 1,1233 / 1,1208 / 1,1217 |
+| ARF | 52,92 / 51,85 / 52,56 / 51,71 | 1,2321 / 1,2405 / 1,2471 / 1,2532 | 1,1100 / 1,1138 / 1,1167 / 1,1195 |
+| SGBR | 52,94 / 51,22 / 50,15 / 50,30 | 1,2321 / 1,3569 / 1,3777 / 1,3884 | 1,1100 / 1,1649 / 1,1737 / 1,1783 |
+
+**Đếm qua 20 ô (4 model × 5 thiết kế, seed 1).** Mỗi ô ghi số lần OFF-R thắng, trong ngoặc là số lần thắng có ý nghĩa
+sau Holm; sau dấu gạch chéo là số lần pipeline online thắng.
+
+| Thước đo | vs P1 | vs P2 | vs P3 |
+|---|---|---|---|
+| MSE (DM trên e²) | 15 (6) / 5 (0) | 16 (7) / 4 (0) | 20 (8) / 0 (0) |
+| DA (McNemar) | 17 (3) / 3 (0) | 14 (0) / 6 (0) | 15 (0) / 5 (0) |
+| MAE (mục 15, để đối chiếu) | — | 13 (6) / 7 (0) | 16 (7) / 4 (0) |
+
+RMSE = √MSE nên xếp hạng trùng MSE; không kiểm định riêng.
+
+**Đọc kết quả.**
+
+- **MSE cho cùng kết luận với MAE, và rõ hơn.**
+  - Mọi khác biệt có ý nghĩa đều nghiêng về OFF-R: 6, 7 và 8 ô khi so lần lượt với P1, P2, P3. Đó là PA và ARF ở A, PA
+    ở S2012, ARF ở S2012 (so với P3), và SGBR ở hầu hết các thiết kế.
+  - Pipeline online không thắng có ý nghĩa ô nào.
+  - Với SGD, chênh MSE dưới 0,6%, không có ý nghĩa ở ô nào.
+- **DA của OFF-R không phải kỹ năng đoán chiều.**
+  - Gần như mọi dự báo của OFF-R đều dương: chỉ M-SGBR có 1 phiên không dương ở mỗi thiết kế A, S2012, S2016; mọi
+    trường hợp khác dương 100%. Bản theo lô đã tune gần như thành "luôn đoán tăng".
+  - Vì vậy DA của OFF-R chỉ bằng tỉ lệ phiên tăng của tập test (52,92% ở A, 55,74% ở B), giống nhau giữa các model.
+  - So với P2 và P3, không khác biệt DA nào có ý nghĩa.
+  - 3 lần OFF-R thắng P1 có ý nghĩa đều là SGBR (B, S2012, S2016). Ở đó P1 của SGBR chỉ đúng chiều 48,0–49,4%,
+    kém cả việc luôn đoán tăng.
+- **Kết luận theo cả 4 thước đo:**
+  - SGD: offline và online ngang nhau.
+  - PA, ARF, SGBR: offline tốt hơn về độ lớn sai số (MAE, MSE).
+  - Về chiều, không pipeline nào có kỹ năng thật.
+
+## 16. Dữ liệu sống đọc từ database module-1 (27/11/2026, không thuộc protocol)
 
 - `forecast.py` và `forecast_xai.py` đọc bảng `features_daily` trong SQLite của module-1 (chỉ đọc, hàm
   `final.experiment.data.read_live`) thay cho `final/data/processed/features_daily.csv` và `gold_daily.csv`.
@@ -567,3 +719,44 @@ dựng lại phần học online (chuẩn hoá đóng băng, chia σ20, trễ nh
 - `STATE_VERSION` lên 2: trạng thái model lưu theo dữ liệu cũ tự dựng lại ở lần chạy đầu.
 - Giới hạn: học tăng dần chỉ so danh sách ngày của các phiên cũ; nguồn sửa giá trị (ví dụ GPR) mà ngày không đổi thì
   model đã học không được dựng lại (dùng `--rebuild` nếu cần).
+
+## 17. Chi phí vận hành: thời gian cập nhật và dung lượng (07/12/2026, bổ sung sau kết quả)
+
+- `final/experiment/cost.py` đo trên thiết kế B (cấu hình của `forecast.py`), seed 1:
+  - thời gian mỗi phiên của P2, P3, P3-k0 (chạy lại vòng prequential, kiểm tra dự báo trùng kết quả đã lưu);
+  - P1-R = model online của P1 train lại từ đầu trên toàn bộ dữ liệu có nhãn MỖI ngày, đo ở 6 mốc 2009–2026, tổng
+    nội suy;
+  - dung lượng trạng thái khi lưu bằng `capymoa.core.io.save_model`.
+
+  Kết quả ở `final/results/cost/`, diễn giải ở `final/pipeline_cost.md`.
+- Hôm nay (5.956 phiên), một ngày cập nhật: P1-R mất 2–3 ms (tuyến tính) và 0,67–3,3 s (cây), tăng tuyến tính theo
+  lịch sử; P2 0,15–0,57 ms; P3 0,57–1,73 ms; P3-k0 0,26–0,70 ms, không phụ thuộc lịch sử.
+- Dung lượng: P1-R phải giữ toàn bộ lịch sử (1,1 MB, +46 kB/năm); tuyến tính + P3 ≈ 359 kB (gần hết là bộ nhớ replay
+  và bộ phát hiện); cây MOA 13–57 MB và tăng 0,6–2,7 MB mỗi năm vì cây không bị cắt tỉa. P3-k0 vẫn lưu bộ nhớ replay dù
+  k = 0 (thừa ≈ 300 kB gzip).
+- Dữ liệu tối thiểu phải lưu (`final/experiment/min_storage.py`, đuôi từng chuỗi đo bằng nhiễu từng giá trị rồi kiểm
+  ngược ở 25 phiên): P1-R 719 kB (toàn bộ 14 chuỗi thô, +30 kB/năm); P2 2,2 kB (đuôi 22 phiên vàng, 32 phiên GPR,
+  22 phiên CFTC, 7 phiên các chuỗi khác); P3 518 kB (thêm replay 434 kB, KS 67 kB, bộ phát hiện 14 kB); P3-k0 84 kB.
+- Không đổi pipeline, tham số hay kết quả nào đã có.
+- 07/12/2026, sau khi merge develop (module-3 không còn `features/build_features.py` và `data_pipeline/`):
+  `min_storage.py` chuyển sang dùng `compute` của module-1 (`module-1/features/formulas.py`), `final.snapshot` và
+  `final.features.schema`. Chạy lại cho ra `min_storage.csv`, `min_storage_windows.csv`, `min_storage.json` giống hệt
+  từng byte so với bản cũ. `requirements.txt` thêm `python-dotenv`.
+
+## 18. Hình mốc drift P3 tự phát hiện (07/12/2026, bổ sung sau kết quả)
+
+- `final/experiment/drift_figure.py` → `results/figures/fig8_drift_detected_A_sgd.png`: chạy lại thiết kế A, SGD,
+  seed 1 để bộ phát hiện của P3 tự báo mốc, đối chiếu với `results/A/sgd/seed1/drift_events.csv` (trùng 4 mốc).
+
+## 19. Đo lại chi phí trên thiết kế A (08/12/2026, bổ sung sau kết quả)
+
+- Bảng 3‑5 và `fig7` của báo cáo nay đo trên thiết kế A, cùng thiết kế với bảng kết quả chính. `cost.py` và
+  `min_storage.py` nhận `--design` (mặc định A), ghi vào `results/cost/<thiết kế>/`. Kết quả thiết kế B cũ chuyển
+  sang `results/cost/B/`; `fig7_pipeline_cost.py B` vẽ lại hình B giống hệt từng byte.
+- Ở thiết kế A, vòng đo bỏ bước học ở phiên đề thi D5 (như `runner.run`). P1‑R train lại trên mọi phiên có nhãn trừ
+  phiên đề thi. Dự báo của vòng đo trùng hệt kết quả đã lưu ở cả 4 model.
+- Thời gian một ngày (ms, P1‑R / P2 / P3 / P3‑NR): SGD 3,00 / 0,22 / 0,84 / 0,31; PA 2,20 / 0,22 / 0,85 / 0,32;
+  ARF 626 / 0,16 / 0,60 / 0,26; SGBR 2.908 / 0,58 / 1,74 / 0,70. Dữ liệu tối thiểu phải lưu (kB): 719 / 2,2 / 505 / 77.
+- So với B: P2, P3, P3‑NR lệch ≤ 0,03 ms; P1‑R của model cây giảm 7–12 % vì train lại ít hơn 448 phiên; P3 lưu ít
+  hơn 13 kB. Kết luận không đổi. Chi tiết ở mục 0 của `final/pipeline_cost.md`.
+- Không đổi pipeline, tham số hay kết quả dự báo nào.
