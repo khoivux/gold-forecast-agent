@@ -223,3 +223,31 @@ def test_dashboard_for_web(tmp_path):
     d = client.get("/api/v1/dashboard").json()
     assert {"prediction", "contexts", "natural_language", "drift", "disclaimer"} <= set(d)
     assert d["prediction"]["implied_price"] is not None
+
+
+def test_retrain_skips_when_no_new_session_unless_forced(tmp_path):
+    from fastapi.testclient import TestClient
+    from final.experiment.api import ForecastService, create_app
+
+    calls = []
+
+    def compute():
+        calls.append(1)
+        return _body()
+
+    service = ForecastService(tmp_path / "f.json", compute=compute, use_llm=False,
+                              is_current=lambda body: body["as_of"] == "2026-11-06")
+    client = TestClient(create_app(service))
+
+    def retrain(path="/api/v1/continual/retrain"):
+        task = client.post(path).json()
+        return client.get(f"/api/v1/continual/retrain/{task['task_id']}").json()
+
+    first = retrain()                                        # chưa có cache: phải tính
+    assert first["status"] == "SUCCESS" and first["skipped"] is False and len(calls) == 1
+    again = retrain()                                        # cache đã dựa trên phiên cuối: bỏ qua
+    assert again["status"] == "SUCCESS" and again["skipped"] is True and len(calls) == 1
+    forced = retrain("/api/v1/continual/retrain?force=true")
+    assert forced["skipped"] is False and len(calls) == 2
+    service.is_current = lambda body: False                  # có phiên mới: tính lại
+    assert retrain()["skipped"] is False and len(calls) == 3

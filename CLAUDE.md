@@ -61,10 +61,12 @@ Chạy lệnh từ `module-1/` bằng `.venv\Scripts\python.exe` (`pytest.ini`: 
 ## Giao diện với Module 3
 - M3 đọc **chỉ đọc** `features_daily` và `raw_market_quotes` qua `module-3/final/m1_db.py` (`M1_DB_PATH` → `DATABASE_URL` → `module-1/.env` → SQLite trong `data.yaml`).
 - API `module-3/final/experiment/api.py`: `/api/v1/xai/explain`, `/api/v1/continual/drift-status`, `/api/v1/continual/retrain`, `/api/v1/dashboard`. Trang web `module-1/frontend/web/index.html` do `api/main.py` (8000) phục vụ, nến lấy từ database của M1 (`data_agent/candles.py`), `/api/v1/dashboard` chuyển tiếp tới M3 (`MODEL_API_URL`). **Chưa có xác thực**, chỉ nghe `127.0.0.1`.
+- Sau khi publish `features_daily`, scheduler M1 gọi `POST /api/v1/continual/retrain` (`data_agent/model_client.py`, `M3_RETRAIN_ON_UPDATE=0` để tắt) rồi lưu `forecast_history`. M3 chỉ học các phiên mới và **bỏ qua** (`skipped: true`) khi chưa có; `?force=true` để ép. Lệnh `forecast_xai` cũng bỏ qua trừ khi `--force`/`--rebuild`.
 - Đầu ra `module-3/final/data/processed/` (không vào git): `forecast_xai_latest.json`, `forecast_state.pkl.gz`, `forecast_log.csv` (mỗi phiên một dòng, `actual` tự điền).
 - M3 là phần của Member 3: báo họ khi sửa.
 
 ## Việc còn mở
+- Báo M3 học phiên mới: `data_agent/model_client.py` gọi `POST /api/v1/continual/retrain` sau khi publish (xem mục Giao diện); cần server M3 đang chạy, không có thì chỉ cảnh báo.
 - Vòng nhãn M1→M3 không hoạt động (`register_prediction` không được gọi, M3 không có `/api/v1/continual/labels`); thừa vì M3 lấy nhãn từ database.
 - Bảng `forecast_history` đã lưu lịch sử (`data_agent/forecast_history.py`); web chưa hiển thị (đề xuất: `GET /api/v1/history`, dấu trên biểu đồ + bảng dưới biểu đồ).
 - Câu trả lời Agent không nêu chiều tác động của concept; hai giao diện (Streamlit và trang web) chưa thống nhất; trang web chưa có khung chat Agent.
