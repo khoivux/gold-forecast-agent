@@ -2,8 +2,8 @@
 
 Bảng ghi vào ``final/results/<thiết kế>/summary/``:
 
-- ``metrics.csv``          DA, MSE, MAE, RMSE + Pesaran–Timmermann, từng model × pipeline (seed 1)
-- ``pairs.csv``            3 cặp × 4 model: chênh lệch, DM / McNemar, p-value Holm trên 12 so sánh mỗi thước đo
+- ``metrics.csv``          DA, MSE, MAE, RMSE, từng model × pipeline (seed 1)
+- ``pairs.csv``            3 cặp × 4 model: chênh lệch của bốn thước đo
 - ``metrics_no_roll.csv``  như ``metrics.csv`` nhưng bỏ các phiên roll GC=F (D12-1)
 - ``by_regime.csv``, ``by_year.csv``      theo chế độ (D8) và theo năm (tuổi mô hình của P1)
 - ``event_damage.csv``     thiệt hại / phục hồi quanh các sự kiện D9
@@ -26,8 +26,8 @@ import pandas as pd
 
 from final.experiment.config import RESULTS_DIR, load_experiment
 from final.experiment.data import Dataset, Design
-from final.experiment.metrics import (by_group, compare_pairs, diebold_mariano, drift_hits, event_damage,
-                                      forgetting_summary, holm, pesaran_timmermann, point_metrics)
+from final.experiment.metrics import (by_group, compare_pairs, drift_hits, event_damage, forgetting_summary,
+                                      point_metrics)
 from final.experiment.run import MODELS
 
 PIPELINES = ("p1", "p2", "p3")
@@ -40,23 +40,19 @@ def read_predictions(design: str, model: str, seed: int = 1) -> pd.DataFrame | N
 
 
 def metrics_table(runs: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """Bốn thước đo + Pesaran–Timmermann của từng model × pipeline."""
+    """Bốn thước đo của từng model × pipeline."""
     rows = []
     for model, p in runs.items():
         y = p["y"].to_numpy()
         for pipeline in PIPELINES:
             forecast = p[pipeline].to_numpy()
-            pt_stat, pt_p = pesaran_timmermann(y, forecast)
-            rows.append({"model": model, "pipeline": pipeline, **point_metrics(y, forecast),
-                         "PT": pt_stat, "p_PT": pt_p})
+            rows.append({"model": model, "pipeline": pipeline, **point_metrics(y, forecast)})
     return pd.DataFrame(rows)
 
 
 def pairs_table(runs: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """Ba cặp pipeline của mỗi model; Holm trên 12 so sánh, riêng cho từng thước đo."""
+    """Ba cặp pipeline của mỗi model: chênh lệch của bốn thước đo."""
     table = pd.concat([compare_pairs(p).assign(model=m) for m, p in runs.items()], ignore_index=True)
-    for column in ("p_MAE", "p_MSE", "p_DA"):
-        table[f"{column}_holm"] = holm(table[column])
     return table[["model", "pair"] + [c for c in table.columns if c not in ("model", "pair")]]
 
 
@@ -111,7 +107,7 @@ def seeds_table(design: str) -> pd.DataFrame:
 
 
 def retrain_table(design: str, runs: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """D12-2: MAE của offline train lại so với ba pipeline, kèm DM trên |e|."""
+    """D12-2: MAE của offline train lại so với ba pipeline."""
     rows = []
     for model, p in runs.items():
         path = RESULTS_DIR / design / model / "seed1" / "p1_retrain.csv"
@@ -120,9 +116,8 @@ def retrain_table(design: str, runs: dict[str, pd.DataFrame]) -> pd.DataFrame:
         retrain = pd.read_csv(path, index_col=0, parse_dates=True).iloc[:, 0].reindex(p.index)
         error = np.abs(p["y"] - retrain).to_numpy()
         for pipeline in PIPELINES:
-            stat, p_value = diebold_mariano(error, np.abs(p["y"] - p[pipeline]).to_numpy())
             rows.append({"model": model, "vs": pipeline, "MAE_retrain": error.mean(),
-                         "MAE_other": float(np.mean(np.abs(p["y"] - p[pipeline]))), "DM": stat, "p": p_value})
+                         "MAE_other": float(np.mean(np.abs(p["y"] - p[pipeline])))})
     return pd.DataFrame(rows)
 
 

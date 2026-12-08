@@ -21,7 +21,7 @@ import pytest
 from final.experiment.config import load_experiment
 from final.experiment.continual import ContinualConfig, DetectorConfig, RegimeDrift
 from final.experiment.data import Dataset, Design, exam_mask, prepare, roll_mask
-from final.experiment.metrics import diebold_mariano, holm, point_metrics
+from final.experiment.metrics import point_metrics
 from final.experiment.models import build_model, load_model, model_params, save_model
 from final.experiment.runner import pretrain, run
 from final.experiment.variants import VARIANTS
@@ -270,12 +270,7 @@ def test_weight_trajectory_matches_forecasts(prepared, config):
 # ---------------------------------------------------------------------------------------------- thước đo
 
 def test_metrics_conventions():
-    """DA bỏ phiên y = 0 và tính ŷ = 0 là sai; RMSE = √MSE; DM âm khi A tốt hơn; Holm không giảm p."""
+    """DA bỏ phiên y = 0 và tính ŷ = 0 là sai; RMSE = √MSE."""
     m = point_metrics(np.array([0.01, -0.02, 0.0, 0.03]), np.array([0.02, 0.0, 0.01, -0.01]))
     assert m["n_da"] == 3 and m["DA"] == pytest.approx(1 / 3)
     assert m["RMSE"] == pytest.approx(np.sqrt(m["MSE"]))
-    rng = np.random.default_rng(0)
-    stat, p = diebold_mariano(rng.random(500), rng.random(500) + 0.2)
-    assert stat < 0 and p < 0.01
-    raw = pd.Series([0.01, 0.04, 0.03])
-    assert (holm(raw) >= raw).all() and holm(raw).tolist() == pytest.approx([0.03, 0.06, 0.06])

@@ -1,7 +1,8 @@
 # Code phần mô hình: cái nào báo cáo đang dùng, cái nào thừa
 
 Đối chiếu `docs/QUYEN DO AN (1).docx` (bản 07/12/2026) với code trên nhánh `feat/module-3` ngày 08/12/2026.
-Chưa xoá file nào; đây chỉ là bảng phân loại.
+**Cập nhật 08/12/2026: đã làm bước 1–2 và bỏ toàn bộ kiểm định thống kê** (mục 3.1). Các mục còn lại ở 3.2 chưa
+làm.
 
 **Phạm vi.** Chỉ xét **phần mô hình**: học online, học liên tục (P1, P2, P3, replay, bộ phát hiện drift), thực
 nghiệm và kết quả, tức là `module-3/final/experiment/` cùng cấu hình và kết quả của nó. Hai phần dưới đây do thành
@@ -65,10 +66,9 @@ Mọi file dưới đây nằm trong `module-3/final/`.
 | Phần | Vì sao phải giữ |
 |---|---|
 | Phiên đề thi D5 (`exam_mask` trong `data.py`, `exams: true` của thiết kế A) | Cứ 10 phiên test có 1 phiên chỉ chấm, không ai học. Bỏ đi thì P2, P3 học thêm các phiên đó và **mọi số trong Bảng 3‑4 và 3‑5 đổi**. |
-| `report.py` | `tables.py` và `figures.py` import `MODEL`, `number`; `variants.py` import thêm `p_value`. Chỉ hàm `main` (sinh `summary_tables.md`) là không cần. |
+| `report.py` | `tables.py`, `figures.py`, `variants.py` import `MODEL`, `number`. Chỉ hàm `main` (sinh `summary_tables.md`) là không cần. |
 | `run.provenance`, `run.run_dir`, `run.MODELS` | `tables.py`, `figures.py`, `variants.py` đều import. |
-| Chuỗi phụ thuộc của `cost.py`: `offline_batch.py` → `evaluate.read_predictions`, `tune.pick`, `tables.benchmarks`, `metrics.diebold_mariano`, `metrics.holm`; file `results/offline_batch/tuning.csv` | `cost.py` import `offline_batch` để đo luôn OFF‑R. Thiếu `tuning.csv` thì `cost.py` dừng với lỗi. OFF‑R không có trong báo cáo, nhưng muốn bỏ `offline_batch.py` (và kéo theo được `evaluate.py`) thì phải sửa `cost.py` trước. |
-| `metrics.compare_pairs`, `diebold_mariano`, `holm`, `forgetting_summary` | `variants.py` import để viết bảng so sánh biến thể. Bỏ thì `variants.py` lỗi, và không chạy lại được P3‑NR của Bảng 3‑4. |
+| `metrics.compare_pairs`, `forgetting_summary` | `variants.py` import để viết bảng so sánh biến thể. Bỏ thì `variants.py` lỗi, và không chạy lại được P3‑NR của Bảng 3‑4. |
 | `results/tuning/`, `results/calibration/` | Bằng chứng cho cách chọn các giá trị trong Bảng 3‑2. |
 | `results/A/<model>/seed1/predictions.csv`, `results/variants/A/p3_k0/` | `cost.check_same` so với chúng để chắc vòng đo thời gian đúng là pipeline thật. |
 
@@ -78,7 +78,7 @@ Mọi file dưới đây nằm trong `module-3/final/`.
 |---|---|
 | `experiment/forecast.py` | Dự báo hằng ngày bằng SGD + P3 trên thiết kế B. `forecast_xai.py` và `api.py` (phần XAI) import `MODEL`, `PIPELINE`, `RECENT`, `forecast_live`, `payload`, `run_forecast`, `log_record`, `update_log`, `_json_safe`. **Đổi tên hay chữ ký các hàm này phải báo Xuân.** |
 | Thiết kế B (`designs.B` trong `experiment.yaml`) | `forecast.py` chạy thiết kế này. |
-| `results/B/sgd/seed1/predictions.csv` | `tests/test_forecast.py` kiểm tra dự báo hằng ngày trùng lượt chạy B đã lưu. |
+| CSV kết quả của B (`results/B/<model>/seed*/`, `results/B/summary/`, `results/variants/B/`, 6,5 MB, trong git) | `tests/test_forecast.py` đối chiếu `sgd/seed1`; `tables.py`, `report.py` đọc để sinh `metrics_all_pipelines.csv` (nguồn Bảng 3‑4) và `summary_tables.md`. Bỏ được cùng lúc với bảng 5 thiết kế (mục 3.2). |
 | `tests/test_experiment.py`, `tests/test_forecast.py`, `tests/test_figures.py` | Test phần mô hình. |
 
 ### 2.4. Chỗ phần mô hình phụ thuộc vào phần của thành viên khác
@@ -95,13 +95,26 @@ Không sửa các file này; nếu cần đổi thì báo người phụ trách.
 
 ## 3. Code phần mô hình thừa đối với báo cáo
 
+### 3.1. Đã dọn (08/12/2026)
+
+| Phần | Đã làm |
+|---|---|
+| Kiểm định thống kê (Diebold–Mariano, Newey–West, McNemar, Pesaran–Timmermann, Holm) | Bỏ khỏi `metrics.py`, `evaluate.py`, `report.py`, `variants.py`, test. Bảng so sánh theo cặp chỉ còn chênh lệch bốn thước đo; các file kết quả chỉ mất cột kiểm định. |
+| Đối chiếu offline theo lô (`offline_batch.py`, `offline_refit.py`, test, `results/offline_*`) và OFF‑R trong `cost.py` | Đã xoá. `cost.py` chạy lại trên A vẫn trùng kết quả đã lưu; số Bảng 3‑5 giữ bản đo cũ. |
+| Thiết kế B: model đã lưu (khoảng 180 MB, ngoài git), `results/cost/B/`, `fig7_pipeline_cost_B.png` | Đã xoá. CSV kết quả của B giữ lại (mục 2.3). |
+| `drift_detector_proposal.md`, `drift_metrics.md` | Chuyển sang `docs/`. |
+
+Sau khi dọn, `metrics_all_pipelines.{csv,md}`, `results/cost/A/summary.csv`, `min_storage*`, `fig6`, `fig7`, `fig8` giống
+hệt từng byte bản trước.
+
+### 3.2. Chưa dọn
+
 Cột cuối cho biết phải sửa gì trước khi bỏ. "Chỉ xoá file" nghĩa là không file code nào đọc tới. Lần rà trước ghi
 nhầm một số mục là "bỏ được ngay"; bảng dưới đã sửa theo các lệnh `import` thật.
 
 | Phần | Vì sao thừa | Phải sửa gì trước khi bỏ |
 |---|---|---|
-| Thiết kế **S2012, S2016, S2020** (`experiment.yaml`; `results/S20xx`, `results/variants/S20xx`, khoảng 510 MB) | Báo cáo chỉ dùng A (và B cho dự báo thật). | `run.py`, `tables.py`, `report.py`, `offline_batch.py`, `offline_refit.py` liệt kê các thiết kế này; `figures.figure_relative_mae` vẽ chúng. |
-| Kết quả thiết kế B (`results/B/`, 185 MB, phần lớn là model đã lưu; `results/variants/B/`; `results/cost/B/`) | Từ khi Bảng 3‑5 đo trên A, báo cáo không còn số nào của B. **Giữ** cấu hình `designs.B` (`forecast.py` chạy dự báo thật trên B) và `results/B/sgd/seed1/predictions.csv` (`tests/test_forecast.py` đối chiếu với file này). | Chỉ xoá file. Xoá thêm `predictions.csv` của 3 model kia và `results/variants/B/p3_k0/` thì `cost.py --design B` vẫn chạy nhưng mất bước kiểm tra trùng khớp. |
+| Thiết kế **S2012, S2016, S2020** (`experiment.yaml`; `results/S20xx`, `results/variants/S20xx`, khoảng 510 MB) | Báo cáo chỉ dùng A (và B cho dự báo thật). | `run.py`, `tables.py`, `report.py` liệt kê các thiết kế này; `figures.figure_relative_mae` vẽ chúng. |
 | **Seed 2–5** (`results/A/*/seed2..5`, `results/variants/A/*/seed2..5`) | Báo cáo chỉ dùng seed 1. | Chỉ xoá file: bảng trung bình 5 seed của `tables.py` sẽ để trống, không lỗi. `seeds` trong `experiment.yaml` vẫn được `run.py`, `variants.py`, `evaluate.py` đọc. |
 | **Biến thể P3‑D8** (`RegimeDrift` trong `continual.py`, tham số `regime_drift` của `runner.run`, `p3_d8` trong `variants.py`, `results/variants/*/p3_d8`) | Báo cáo không nhắc. | `runner.py`, `variants.py`, `tables.py`, `figures.py` (đọc `VARIANTS`), `tests/test_experiment.py`. |
 | **Ma trận quên D5** (`snapshots`, `_forgetting_matrix` trong `runner.py`; `run.save_models`; `forgetting_summary`; `fig5`) | Báo cáo bàn về catastrophic forgetting nhưng không có số đo quên. Không đổi số dự báo. | `runner.py`, `run.py`, `evaluate.py`, `variants.py`, `figures.py`, `tests/test_experiment.py`. **Nên cân nhắc đưa vào báo cáo** vì đây là số đo duy nhất về "quên". |
@@ -109,31 +122,22 @@ nhầm một số mục là "bỏ được ngay"; bảng dưới đã sửa theo
 | **Mốc sự kiện D9** (`drift_events`, `event_hit_window` trong `experiment.yaml`; `metrics.drift_hits`, `event_damage`; `fig2`) | Báo cáo đối chiếu mốc drift bằng tin tức, không dùng D9. | `evaluate.py`, `figures.py`. |
 | **Phiên roll GC=F** (`roll` trong `experiment.yaml`, `data.roll_mask`, `metrics_no_roll.csv`) | Báo cáo không nhắc. | `data.py`, `runner.py` (cột `roll`), `evaluate.py`, `tests/test_experiment.py`. |
 | **Offline train lại mỗi 63 phiên** (`runner.run_offline_retrain`, `run.py --retrain`, `p1_retrain.csv`, `evaluate.retrain_table`) | Bảng 3‑5 dùng P1‑R do `cost.retrain` tự đo. | `run.py`, `evaluate.py`. |
-| **Kiểm định thống kê** (`diebold_mariano`, `holm`, `compare_pairs`, `pesaran_timmermann`, `by_group`, `mcnemar` trong `metrics.py`) | Báo cáo không có kiểm định nào. | Chỉ `mcnemar` là không ai gọi. Các hàm còn lại được `evaluate.py`, `variants.py`, `report.py`, `offline_batch.py`, `offline_refit.py` import (xem 2.2). Xem thêm mục 4.2. |
-| `evaluate.py` (thư mục `results/<thiết kế>/summary/`) | Bảng 3‑4 do `tables.py` đọc thẳng `predictions.csv`. | `read_predictions` được `offline_batch.py` (mà `cost.py` cần) import. Bỏ được sau khi bỏ OFF‑R khỏi `cost.py` và bỏ `offline_batch.py`, `offline_refit.py`. |
+| `evaluate.py` (thư mục `results/<thiết kế>/summary/`) | Bảng 3‑4 do `tables.py` đọc thẳng `predictions.csv`. | Không file code nào import nữa; `report.main` đọc `summary/`. Bỏ cùng `report.main`. |
 | Hàm `report.main` → `results/summary_tables.md` | Bảng cho nhật ký. | Chỉ bỏ được hàm `main`; module phải giữ (2.2). |
 | `figures.py`: `fig1` (sai số cộng dồn), `fig2` (drift kèm D9), `fig3` (trọng số theo concept), `fig4` (5 thiết kế), `fig5` (ma trận quên) | Không hình nào vào báo cáo; `fig2` đã được `fig8` thay. | `tests/test_figures.py` kiểm tra các hàm này. `fig3` có thể dùng cho hướng phát triển (báo cáo nhắc "đường đi trọng số theo concept"). |
 | `tables.py`: bảng 5 thiết kế, xếp hạng gộp, `metrics_all_pipelines_ranking.csv` | Báo cáo chỉ lấy bảng thiết kế A. | `figures.py` import `DESIGNS`, `PIPELINES`, `BEST`, `DEMO`. |
-| `offline_refit.py`, `tests/test_offline_refit.py`, `results/offline_refit` | So với offline theo lô; không có trong báo cáo. | Chỉ xoá file. |
-| `offline_batch.py`, `tests/test_offline_batch.py`, `results/offline_batch` (trừ `tuning.csv`) | Như trên. | `cost.py` cần (2.2). |
-| Phần OFF‑R trong `cost.py` (`batch_params`, cột `offr_s`, `offr_total_s`) | Bảng 3‑5 không có OFF‑R. | `cost.retrain`, `cost.main`. |
-| Ghi chú chưa commit: `drift_detector_proposal.md`, `drift_metrics.md` | Đề xuất và ghi chú. | Chỉ xoá file. |
 | **`module-3/experiments/`** (74 MB: vòng thử 1–38, `feature_trials/`, `p3_trials/`) | Thí nghiệm cũ; `final/` không import gì từ đây. | Chỉ xoá file, nhưng thư mục có `config/concepts_module2.yaml` và `docs/CONCEPT_module2.md` do Khôi chuyển từ module‑2 sang (phần XAI cũ): hỏi nhóm trước. Cách an toàn là gắn git tag lưu trữ như `archive/module-2`. |
 
 ---
 
 ## 4. Lưu ý khi dọn
 
-1. **"Thừa với báo cáo" không có nghĩa là nên xoá ngay.** 5 thiết kế, 5 seed, kiểm định Diebold–Mariano và ma trận
-   quên là bằng chứng khi hội đồng hỏi "kết quả có ổn định không", "P3 có thật sự kém P2 không", "replay có chống
+1. **"Thừa với báo cáo" không có nghĩa là nên xoá ngay.** 5 thiết kế, 5 seed và ma trận quên là bằng chứng khi hội đồng hỏi "kết quả có ổn định không", "P3 có thật sự kém P2 không", "replay có chống
    quên không". Nên gắn một git tag lưu trữ rồi mới dọn, hoặc đưa một phần vào phụ lục.
-2. **Diebold–Mariano** có trong danh mục từ viết tắt và tài liệu tham khảo [60], nhưng nội dung không dùng. Hoặc bỏ hai
-   chỗ đó, hoặc thêm kết quả kiểm định (đã có sẵn ở `results/A/summary/`).
-3. **Thứ tự dọn để không làm hỏng import:**
-   1. bỏ OFF‑R khỏi `cost.py`;
-   2. bỏ `offline_refit.py`, `offline_batch.py` và test của chúng;
-   3. rút `evaluate.py` hoặc bỏ hẳn;
-   4. bỏ P3‑D8, ma trận quên, D9, roll khỏi `runner.py`, `variants.py`, `figures.py` và test.
+2. **Diebold–Mariano** vẫn có trong danh mục từ viết tắt và tài liệu tham khảo [60] của quyển. Code đã bỏ kiểm định,
+   nên cần xoá hai chỗ đó trong file docx.
+3. **Còn lại để dọn (bước 3):** bỏ P3‑D8, ma trận quên, D9, roll, train lại mỗi 63 phiên khỏi `runner.py`, `run.py`,
+   `variants.py`, `figures.py` và test; rồi `evaluate.py`, `report.main`, bảng 5 thiết kế.
 
    Sau mỗi bước chạy lại `pytest` của module‑3 và `tables.py`, rồi so `metrics_all_pipelines.csv` với bản cũ (phải
    giống hệt).

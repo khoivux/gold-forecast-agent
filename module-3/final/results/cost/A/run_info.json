@@ -11,21 +11,5 @@
     "pa": "trùng kết quả đã lưu",
     "arf": "trùng kết quả đã lưu",
     "sgbr": "trùng kết quả đã lưu"
-  },
-  "batch_params": {
-    "sgd": {
-      "alpha": 1000.0
-    },
-    "pa": {
-      "C": 1e-05
-    },
-    "arf": {
-      "min_samples_leaf": 0.5
-    },
-    "sgbr": {
-      "n_estimators": 10,
-      "max_depth": 1,
-      "learning_rate": 0.002
-    }
   }
 }

@@ -760,3 +760,33 @@ RMSE = √MSE nên xếp hạng trùng MSE; không kiểm định riêng.
 - So với B: P2, P3, P3‑NR lệch ≤ 0,03 ms; P1‑R của model cây giảm 7–12 % vì train lại ít hơn 448 phiên; P3 lưu ít
   hơn 13 kB. Kết luận không đổi. Chi tiết ở mục 0 của `final/pipeline_cost.md`.
 - Không đổi pipeline, tham số hay kết quả dự báo nào.
+
+## 20. Dọn code phần mô hình: bỏ thí nghiệm theo lô và kiểm định thống kê (08/12/2026)
+
+- Báo cáo chỉ dùng bốn thước đo MAE, DA, MSE, RMSE, không dùng kiểm định nào. Đã bỏ Diebold–Mariano (Newey–West),
+  McNemar, Pesaran–Timmermann và hiệu chỉnh Holm khỏi `metrics.py`, `evaluate.py`, `report.py`, `variants.py` và
+  test. Các bảng so sánh theo cặp chỉ còn chênh lệch của bốn thước đo. Chạy lại `evaluate` (5 thiết kế), `report`,
+  `variants --summary`: các file kết quả chỉ mất cột kiểm định, mọi số còn lại giống hệt.
+- Bỏ đối chiếu offline theo lô (mục 14, 15): `offline_batch.py`, `offline_refit.py`, test và `results/offline_*`.
+  `cost.py` bỏ phần đo OFF-R. Chạy lại `cost.py` trên A: dự báo vẫn trùng hệt kết quả đã lưu ở cả 4 model; số thời
+  gian giữ bản đo cũ (chỉ bỏ cột `offr_s`, `offr_total_s`), nên Bảng 3‑5 và `fig7` không đổi.
+- Thiết kế B: xoá model đã lưu (ngoài git) và `results/cost/B/`, `fig7_pipeline_cost_B.png`. Giữ CSV kết quả của B vì
+  `tables.py`, `report.py` và `test_forecast.py` còn đọc.
+- `drift_detector_proposal.md`, `drift_metrics.md` chuyển sang `docs/`.
+- Kiểm tra: `metrics_all_pipelines.{csv,md}`, `results/cost/A/summary.csv`, `min_storage*`, `fig6`, `fig7`, `fig8`
+  giống hệt từng byte so với trước khi dọn. Test module‑3 (trừ `test_xai.py`, thiếu `fastapi`/`anthropic` trong
+  `.venv`): 53 qua, 1 bỏ qua.
+- `experiment_protocol.md` và `THEORY.md` vẫn mô tả các kiểm định như lúc chốt protocol; giữ nguyên làm hồ sơ.
+
+## 21. Thiết kế A_noexam: A không có phiên đề thi (08/12/2026, không thuộc protocol)
+
+- Thêm `A_noexam` vào `config/experiment.yaml`: mốc như A (P1 và bộ chuẩn hoá 2003–2008, P2/P3 học online từ 2009),
+  nhưng không có phiên đề thi D5 nên P2/P3 học mọi phiên, và không chụp model cho ma trận quên. Mục đích: ứng viên
+  thay thiết kế B cho dự báo hằng ngày (`forecast.py`), để demo dùng cùng bộ chuẩn hoá với P3 trong Bảng 3‑4.
+  **Chưa đổi `forecast.py` hay phần XAI**; còn chờ trao đổi với nhóm.
+- Chạy `run --design A_noexam --models sgd --seeds 1` → `results/A_noexam/sgd/seed1/`. P1 trùng hệt P1 của A.
+- SGD, MAE % / DA % trên 2009–2026 (4.487 phiên): A_noexam P2 0,7759 / 53,08, P3 0,7767 / 53,10; A P2 0,7761 / 52,96,
+  P3 0,7775 / 52,83.
+- Trên đoạn test của B (02/01/2024 → 05/11/2026, 716 phiên): A_noexam P3 0,9942 / 55,04; B P3 0,9943 / 56,44.
+- Mốc drift P3 của A_noexam trùng B: 17/10/2011, 30/04/2020, 03/06/2025 (A: thêm 02/04/2026, các mốc lệch vài phiên
+  vì phiên đề thi).

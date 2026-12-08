@@ -30,10 +30,9 @@ import pandas as pd
 from final.experiment.config import RESULTS_DIR, load_detectors, load_experiment, load_tuned
 from final.experiment.continual import ContinualConfig, DetectorConfig
 from final.experiment.data import Dataset, Design, Prepared, prepare
-from final.experiment.metrics import (compare_pairs, diebold_mariano, direction_hits, forgetting_summary, holm,
-                                      point_metrics)
+from final.experiment.metrics import compare_pairs, direction_hits, forgetting_summary, point_metrics
 from final.experiment.models import model_params
-from final.experiment.report import MODEL, number, p_value
+from final.experiment.report import MODEL, number
 from final.experiment.run import MODELS, provenance, run_dir
 from final.experiment.runner import RunResult, run
 
@@ -168,7 +167,7 @@ def _pairs(variant: str) -> tuple[tuple[str, str], ...]:
 
 
 def pairs_by_seed(runs: dict[str, dict[int, pd.DataFrame]]) -> pd.DataFrame:
-    """Từng seed: mỗi biến thể so với P3, P2, P1 (chênh lệch, DM, McNemar; p chưa hiệu chỉnh)."""
+    """Từng seed: mỗi biến thể so với P3, P2, P1 (chênh lệch của bốn thước đo)."""
     tables = [compare_pairs(frame, _pairs(variant)).assign(variant=variant, model=model, seed=seed)
               for variant in VARIANTS for model, by_seed in runs.items() for seed, frame in by_seed.items()
               if variant in frame]
@@ -176,7 +175,7 @@ def pairs_by_seed(runs: dict[str, dict[int, pd.DataFrame]]) -> pd.DataFrame:
 
 
 def pairs_pooled(runs: dict[str, dict[int, pd.DataFrame]]) -> pd.DataFrame:
-    """Gộp seed: sai số mỗi phiên lấy trung bình qua seed rồi kiểm định DM (Newey–West); Holm trong từng biến thể."""
+    """Gộp seed: chênh lệch của bốn thước đo trên sai số mỗi phiên lấy trung bình qua seed."""
     tables = []
     for variant in VARIANTS:
         rows = []
@@ -192,21 +191,16 @@ def pairs_pooled(runs: dict[str, dict[int, pd.DataFrame]]) -> pd.DataFrame:
 
             for a, b in _pairs(variant):
                 abs_a, abs_b, sq_a, sq_b = loss(a, 1), loss(b, 1), loss(a, 2), loss(b, 2)
-                dm_abs, p_abs = diebold_mariano(abs_a, abs_b)
-                dm_sq, p_sq = diebold_mariano(sq_a, sq_b)
                 rows.append({
                     "variant": variant, "model": model, "pair": f"{a}_vs_{b}", "seeds": len(frames),
-                    "dMAE_pct": 100 * (abs_a.mean() / abs_b.mean() - 1), "DM_MAE": dm_abs, "p_MAE": p_abs,
-                    "dMSE_pct": 100 * (sq_a.mean() / sq_b.mean() - 1), "DM_MSE": dm_sq, "p_MSE": p_sq,
+                    "dMAE_pct": 100 * (abs_a.mean() / abs_b.mean() - 1),
+                    "dMSE_pct": 100 * (sq_a.mean() / sq_b.mean() - 1),
                     "dRMSE_pct": 100 * (np.sqrt(sq_a.mean() / sq_b.mean()) - 1),
                     "dDA_pp": 100 * np.mean([_da(y, f[a].to_numpy()) - _da(y, f[b].to_numpy()) for f in frames]),
                     "wins": int(sum(_mae(f, a) < _mae(f, b) for f in frames)),
                 })
         if rows:
-            table = pd.DataFrame(rows)
-            table["p_MAE_holm"] = holm(table["p_MAE"])
-            table["p_MSE_holm"] = holm(table["p_MSE"])
-            tables.append(table)
+            tables.append(pd.DataFrame(rows))
     return pd.concat(tables, ignore_index=True)
 
 
@@ -300,14 +294,13 @@ def markdown(design: str, metrics: pd.DataFrame, pooled: pd.DataFrame, drift: pd
                      f"{number(100 * r.MAE)} | {number(100 * r.RMSE)} |")
 
     lines += ["", "## 2. Mỗi biến thể so với P3, P2, P1", "",
-              f"Gộp {seeds} seed: sai số mỗi phiên lấy trung bình qua seed rồi kiểm định Diebold–Mariano (Newey–West); "
-              "Holm trên 12 so sánh của mỗi biến thể. Âm = biến thể tốt hơn.", "",
-              "| Model | Cặp | ΔMAE % · p thô → Holm | ΔMSE % · p thô → Holm | ΔRMSE % | ΔDA (điểm %) | "
+              f"Gộp {seeds} seed: sai số mỗi phiên lấy trung bình qua seed. Âm = biến thể tốt hơn.", "",
+              "| Model | Cặp | ΔMAE % | ΔMSE % | ΔRMSE % | ΔDA (điểm %) | "
               "Số seed biến thể có MAE thấp hơn |", "|---|---|---|---|---|---|---|"]
     for _, r in pooled.iterrows():
         a, b = r.pair.split("_vs_")
-        lines.append(f"| {MODEL[r.model]} | {NAMES[a]} vs {NAMES[b]} | {number(r.dMAE_pct, 2)} · "
-                     f"{p_value(r.p_MAE, r.p_MAE_holm)} | {number(r.dMSE_pct, 2)} · {p_value(r.p_MSE, r.p_MSE_holm)} | "
+        lines.append(f"| {MODEL[r.model]} | {NAMES[a]} vs {NAMES[b]} | {number(r.dMAE_pct, 2)} | "
+                     f"{number(r.dMSE_pct, 2)} | "
                      f"{number(r.dRMSE_pct, 2)} | {number(r.dDA_pp, 2)} | {r.wins}/{r.seeds} |")
 
     lines += ["", "## 3. Drift và chi phí", "",

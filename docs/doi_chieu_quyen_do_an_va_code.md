@@ -108,7 +108,7 @@ File gồm ba phần:
 
 | File | Làm gì |
 |---|---|
-| `metrics.py` | MAE, MSE, RMSE, DA; kiểm định Diebold–Mariano, McNemar, Pesaran–Timmermann, Holm; thiệt hại quanh sự kiện; trúng/trễ mốc drift. |
+| `metrics.py` | MAE, MSE, RMSE, DA; chênh lệch theo cặp (không kiểm định thống kê); thiệt hại quanh sự kiện; trúng/trễ mốc drift. |
 | `evaluate.py` | Tổng hợp kết quả một thiết kế thành bảng trong `results/<thiết kế>/summary/`. |
 | `tables.py` | Bảng 4 thước đo × 4 model × 5 pipeline × 5 thiết kế, cộng hai mốc ngây thơ (dự báo 0, trung bình lịch sử) → `results/metrics_all_pipelines.md` và `.csv`. |
 | `report.py` | Bảng Markdown kèm kiểm định cho nhật ký (`results/summary_tables.md`). |
@@ -119,10 +119,9 @@ File gồm ba phần:
 
 | File | Làm gì |
 |---|---|
-| `cost.py` | Đo thời gian cập nhật mỗi phiên của P2, P3, P3-NR (`p3_k0`) và thời gian một lần train lại từ đầu (P1-R, OFF-R); đo dung lượng lưu model. Đo trên thiết kế A (mặc định, số của báo cáo) hoặc B (`--design B`); kết quả ở `results/cost/A/`, `results/cost/B/`. |
+| `cost.py` | Đo thời gian cập nhật mỗi phiên của P2, P3, P3-NR (`p3_k0`) và thời gian một lần train lại từ đầu (P1-R); đo dung lượng lưu model. Đo trên thiết kế A (mặc định, số của báo cáo) hoặc B (`--design B`); kết quả ở `results/cost/A/`, `results/cost/B/`. |
 | `min_storage.py` | Đo dung lượng dữ liệu tối thiểu mỗi pipeline phải lưu để cập nhật được một ngày (dùng công thức feature của module-1). |
 | `results/cost/fig7_pipeline_cost.py` | Vẽ hình thời gian cập nhật và dữ liệu phải lưu (fig7). |
-| `offline_batch.py`, `offline_refit.py` | Đối chiếu thêm với offline theo lô (huấn luyện một lần, hoặc huấn luyện lại mỗi phiên); không thuộc protocol. |
 
 **Dự báo hằng ngày, XAI, API**
 

@@ -325,21 +325,9 @@ Kích thước model sau gzip, đo ở 6 mốc dọc đoạn online.
 - **Bộ nhớ replay chỉ tăng khi có drift.** Mỗi đoạn tối đa 500 mẫu, nên trần là 500 × (số lần drift + 2) mẫu. Trong
   17,8 năm có 3 lần drift, bộ nhớ đạt 2.360 mẫu. Đoạn đang mở chưa đầy, nên ở mốc 2019 bộ nhớ đứng yên ở 1.500 mẫu.
 
-## 6. Tham khảo: OFF-R (bản theo lô, train lại mỗi ngày)
+## 6. OFF-R (đã bỏ 08/12/2026)
 
-OFF-R của `offline_refit.py` cũng train lại toàn bộ lịch sử mỗi ngày, nhưng dùng model scikit-learn theo lô (chạy
-bằng C) thay cho model online của P1.
-
-| Model | Hôm nay | Tổng 2009–2026 |
-|---|---|---|
-| SGD | 2,2 ms | 7,6 s |
-| PA | 1,6 ms | 4,9 s |
-| ARF | 31 ms | 137 s |
-| SGBR | 39 ms | 110 s |
-
-- Model theo lô sau khi train chỉ nặng 0,6–4,7 kB.
-- OFF-R rẻ vì tham số theo lô được chọn khi tune rất đơn giản: RandomForest với `min_samples_leaf = 0,5` chỉ tách được
-  1 lần mỗi cây, GradientBoosting dùng 10 cây độ sâu 1. Rừng cây sâu hơn sẽ tốn hơn nhiều.
+Bản đo đầu có thêm OFF-R: model scikit-learn theo lô train lại toàn bộ lịch sử mỗi ngày (`offline_batch.py`, `offline_refit.py`). Báo cáo không dùng nên đã bỏ khỏi `cost.py` cùng hai file đó; số cũ còn trong lịch sử git (commit `7fe55ff`).
 
 ## 7. Kết luận
 
@@ -383,7 +371,7 @@ Kết quả nằm trong `final/results/cost/A/` hoặc `final/results/cost/B/`:
 |---|---|
 | `per_session.csv` | Thời gian từng phiên (µs), số lời gọi `train` và cờ KS của P2, P3, P3-NR |
 | `summary.csv` | Thống kê thời gian theo model × pipeline × loại phiên |
-| `retrain.csv` | Thời gian train lại của P1-R và OFF-R ở 6 mốc, tổng nội suy, thời gian pretrain và dự báo |
+| `retrain.csv` | Thời gian train lại của P1-R ở 6 mốc, tổng nội suy, thời gian pretrain và dự báo |
 | `storage.csv` | Dung lượng từng phần trạng thái |
 | `growth.csv` | Dung lượng model theo thời gian |
 | `run_info.json` | Điều kiện đo và kết quả kiểm tra trùng khớp |

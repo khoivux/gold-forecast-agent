@@ -5,26 +5,25 @@ Bổ sung sau kết quả, chỉ để đo chi phí; không đổi pipeline nào
 Mặc định đo trên **thiết kế A**, cùng thiết kế với bảng kết quả chính: P1, P2, P3 pretrain 2003–2008; P2/P3 học online
 từ 2009 đến phiên cuối của snapshot, bỏ các phiên đề thi D5 (cứ 10 phiên test có 1 phiên chỉ chấm, không ai học, như
 ``runner.run``). ``--design B`` đo như cấu hình chạy thật trong ``forecast.py`` (không có phiên đề thi; P1 học
-2003–2023). Kết quả của mỗi thiết kế ghi vào ``results/cost/<thiết kế>/``. Sáu cách cập nhật được so:
+2003–2023). Kết quả của mỗi thiết kế ghi vào ``results/cost/<thiết kế>/``. Năm cách cập nhật được so:
 
 =============  ======================================================================================================
 P1             đóng băng: không cập nhật gì
 P1-R           chính model online của P1, mỗi phiên train lại TỪ ĐẦU trên mọi nhãn đã biết, trừ phiên đề thi (như
                ``run_offline_retrain`` với ``every`` = 1: tuyến tính 5 vòng, cây 1 vòng, cùng bộ chuẩn hoá đóng băng)
-OFF-R          tham khảo: bản theo lô (``offline_batch``) train lại TỪ ĐẦU trên mọi nhãn đã biết, mỗi phiên
 P2             học 1 mẫu mới (1 lời gọi ``train``)
 P3             như P2 + ôn k = 2 mẫu cũ + bộ phát hiện drift + KS mỗi 20 phiên; sau drift học mẫu mới m = 2 lần, N = 50 phiên
-P3-k0          P3 không replay (k = 0, ``variants.py``): giữ bộ phát hiện drift và phản ứng khi drift
+P3-NR (p3_k0) P3 không replay (k = 0, ``variants.py``): giữ bộ phát hiện drift và phản ứng khi drift
 =============  ======================================================================================================
 
-- **Thời gian mỗi phiên (P2, P3, P3-k0):** chạy lại vòng prequential của ``runner.run`` (cùng thứ tự: học nhãn phiên
+- **Thời gian mỗi phiên (P2, P3, P3-NR):** chạy lại vòng prequential của ``runner.run`` (cùng thứ tự: học nhãn phiên
   trước → dự báo; phiên đề thi không ai học), bấm giờ riêng lời gọi học của từng pipeline ở từng phiên. Kiểm tra dự
   báo trùng kết quả đã lưu (``results/<thiết kế>/<model>/seed1`` và ``results/variants/<thiết kế>/p3_k0``) để chắc
   đang đo đúng pipeline thật.
-- **Thời gian train lại (P1-R, OFF-R):** chi phí một lần train lại tăng theo độ dài lịch sử, nên đo ở ``GROWTH_POINTS``
+- **Thời gian train lại (P1-R):** chi phí một lần train lại tăng theo độ dài lịch sử, nên đo ở ``GROWTH_POINTS``
   mốc dọc đoạn online (mốc cuối = mọi phiên có nhãn của snapshot, tức chi phí của hôm nay), mỗi mốc lặp ``--repeats``
   lần lấy trung vị. Tổng chi phí nếu train lại mọi phiên 2009–2026 được nội suy tuyến tính theo số phiên giữa các mốc
-  (không chạy thật 4.487 lần). Tham số theo lô đọc từ ``results/offline_batch/tuning.csv``.
+  (không chạy thật 4.487 lần).
 - **Dung lượng:** kích thước file khi lưu bằng ``capymoa.core.io.save_model`` (cách ``forecast.py`` lưu trạng thái),
   trước và sau nén gzip mức 6; cùng số mẫu trong bộ nhớ replay và dữ liệu lịch sử mà pipeline train lại cần giữ.
 
@@ -46,13 +45,10 @@ import io
 import json
 import platform
 import time
-import warnings
 
 import numpy as np
 import pandas as pd
-from sklearn.exceptions import ConvergenceWarning
 
-from final.experiment import offline_batch as ob
 from final.experiment.config import RESULTS_DIR, load_detectors, load_experiment, load_tuned
 from final.experiment.continual import ContinualConfig, ContinualLearner, DetectorConfig, DriftDetectors, \
     FeatureShiftWarning
@@ -202,21 +198,8 @@ def check_same(prepared: Prepared, name: str, forecasts: dict) -> str:
 
 # ------------------------------------------------------------------------------------------------- train lại
 
-def batch_params() -> dict[str, dict]:
-    """Tham số theo lô đã chọn (quy tắc D3) trong ``results/offline_batch/tuning.csv``."""
-    table = pd.read_csv(RESULTS_DIR / "offline_batch" / "tuning.csv")
-    chosen = {}
-    for _, row in table[table["chosen"]].iterrows():
-        params = {k: v for k, v in row.drop(["model", "MAE", "chosen", "argmin"]).items() if pd.notna(v)}
-        for key in ("n_estimators", "max_depth"):
-            if key in params:
-                params[key] = int(params[key])
-        chosen[row["model"]] = params
-    return chosen
-
-
-def retrain(prepared: Prepared, name: str, params: dict, batch: dict, repeats: int) -> pd.DataFrame:
-    """Thời gian một lần train lại từ đầu của P1-R (model online) và OFF-R (theo lô) ở các mốc dọc đoạn online.
+def retrain(prepared: Prepared, name: str, params: dict, repeats: int) -> pd.DataFrame:
+    """Thời gian một lần train lại từ đầu của P1-R (model online của P1) ở các mốc dọc đoạn online.
 
     Ở mốc phiên t, train trên mọi phiên có nhãn s < t (đúng thông tin P1-R có khi dự báo phiên t), trừ phiên đề thi
     (không ai được học); mốc cuối thêm phiên cuối, tức mọi nhãn của snapshot.
@@ -228,25 +211,18 @@ def retrain(prepared: Prepared, name: str, params: dict, batch: dict, repeats: i
     rows = []
     for i, t in enumerate(marks):
         known = labelled if i == len(marks) - 1 else labelled[labelled < t]
-        online_s, batch_s = [], []
+        online_s = []
         for _ in range(repeats):
             start = time.perf_counter()
             pretrain(name, params, prepared, known, SEED)
             online_s.append(time.perf_counter() - start)
-            learner = ob.build_batch(name, batch, SEED)
-            start = time.perf_counter()
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", ConvergenceWarning)
-                learner.fit(prepared.X[known], prepared.y_scaled[known])
-            batch_s.append(time.perf_counter() - start)
         rows.append({"model": name, "timestamp": prepared.dates[t], "rows": int(known.size),
-                     "p1_r_s": float(np.median(online_s)), "offr_s": float(np.median(batch_s)),
+                     "p1_r_s": float(np.median(online_s)),
                      "history_bytes": int(prepared.X[known].nbytes + 2 * prepared.y[known].nbytes)})
     frame = pd.DataFrame(rows)
     # tổng nếu train lại ở MỌI phiên online: nội suy tuyến tính theo số phiên có nhãn trước phiên đó
     windows = np.searchsorted(labelled, online_idx)
     frame["p1_r_total_s"] = float(np.interp(windows, frame["rows"], frame["p1_r_s"]).sum())
-    frame["offr_total_s"] = float(np.interp(windows, frame["rows"], frame["offr_s"]).sum())
     return frame
 
 
@@ -290,7 +266,6 @@ def main() -> None:
     continual = ContinualConfig.build(config["continual"], **tuned["continual"])
     continual_k0 = ContinualConfig.build(config["continual"], **{**tuned["continual"], "k": 0})
     ks = config["continual"]["feature_ks"]
-    batch = batch_params()
     out_dir.mkdir(parents=True, exist_ok=True)
 
     per_session, retrain_rows, storage_rows, growth_rows, checks = {}, [], [], [], {}
@@ -300,7 +275,7 @@ def main() -> None:
         checks[name] = check_same(prepared, name, forecasts)
         per_session[name] = frame
         growth_rows.append(growth.assign(model=name))
-        retrain_rows.append(retrain(prepared, name, params, batch[name], args.repeats).assign(
+        retrain_rows.append(retrain(prepared, name, params, args.repeats).assign(
             pretrain_p1_s=final["pretrain_p1"], pretrain_p2p3_s=final["pretrain_p2p3"],
             predict_median_us=final["predict_median_us"]))
         for key in ("p1", "p2"):
@@ -329,8 +304,7 @@ def main() -> None:
     pd.concat(growth_rows, ignore_index=True).to_csv(out_dir / "growth.csv", index=False)
     info = {"design": args.design, "seed": SEED, "repeats": args.repeats, "first_online": str(prepared.dates[
         prepared.online_idx[0]].date()), "last_online": str(prepared.dates[prepared.online_idx[-1]].date()),
-            "cpu": platform.processor(), "python": platform.python_version(), "checks": checks,
-            "batch_params": batch}
+            "cpu": platform.processor(), "python": platform.python_version(), "checks": checks}
     (out_dir / "run_info.json").write_text(json.dumps(info, indent=2, ensure_ascii=False, default=str),
                                            encoding="utf-8")
     print("ghi", out_dir)
