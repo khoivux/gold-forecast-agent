@@ -81,7 +81,7 @@ class Tuner:
         key = (model, tuple(sorted(params.items())), tuple(sorted(continual.__dict__.items())))
         if key not in self._cache:
             result = run(self.prepared, model, model_params(self.config["models"][model], params), continual,
-                         self.detectors, SEED, self.config["continual"]["feature_ks"])
+                         self.detectors, SEED)
             p = result.predictions
             self._cache[key] = {f"MAE_{k}": float(np.mean(np.abs(p["y"] - p[k]))) for k in ("p1", "p2", "p3")}
         return self._cache[key]

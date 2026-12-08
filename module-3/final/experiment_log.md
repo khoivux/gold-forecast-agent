@@ -790,3 +790,103 @@ RMSE = √MSE nên xếp hạng trùng MSE; không kiểm định riêng.
 - Trên đoạn test của B (02/01/2024 → 05/11/2026, 716 phiên): A_noexam P3 0,9942 / 55,04; B P3 0,9943 / 56,44.
 - Mốc drift P3 của A_noexam trùng B: 17/10/2011, 30/04/2020, 03/06/2025 (A: thêm 02/04/2026, các mốc lệch vài phiên
   vì phiên đề thi).
+
+## 22. Bỏ P3-D8, 8 chế độ D8, ma trận quên và seed 2–5 (08/12/2026)
+
+- Báo cáo không dùng các phần này. Đã bỏ khỏi code:
+  - `RegimeDrift` (`continual.py`), tham số `regime_drift` và phần chụp model / ma trận quên (`runner.py`);
+  - `Design.snapshots`, `Prepared.regime` (`data.py`), khối `regimes:`, các khoá `snapshots:` và dòng `seeds:` (`config/experiment.yaml`);
+  - biến thể `p3_d8` và các bảng `after_changes`, `forgetting` (`variants.py`);
+  - `by_regime`, `forgetting`, `seeds` (`evaluate.py`) và `forgetting_summary` (`metrics.py`);
+  - `fig5` (ma trận quên) và nền 8 chế độ của `fig1` (`figures.py`);
+  - bảng trung bình 5 seed (`tables.py`);
+  - các test tương ứng.
+- Đã xoá kết quả:
+  - `results/A/*/seed2..5` và `results/variants/A/p3_k0/*/seed2..5`;
+  - `results/variants/*/p3_d8`;
+  - `forgetting_*.csv`, `models/regime*_p*.pkl.gz`, `summary/{by_regime,forgetting,seeds}.csv`, `variants/*/{after_changes,forgetting}.csv` và `fig5`.
+
+  `results/` giảm từ 4,4 GB xuống 674 MB. Seed 2–5 và P3-D8 vẫn có trong commit `88b9078` nếu cần xem lại.
+- Cột `regime` bị cắt khỏi mọi `predictions.csv` đã lưu; các cột khác giữ nguyên từng byte.
+- Kiểm tra:
+  - chạy lại `runner.run` cho SGD trên A seed 1 (lượt chính và P3‑NR) và trên A_noexam: `predictions.csv` và `drift_events.csv` trùng từng byte với file đã lưu, chi phí chỉ khác phần thời gian;
+  - `fig2`, `fig6`, `fig7`, `fig8` không đổi;
+  - `fig1` cùng số liệu, chỉ bỏ nền chế độ;
+  - `fig4` còn 4 pipeline.
+- Ảnh hưởng đến bảng:
+  - `metrics_all_pipelines.csv`: chỉ mất các dòng P3-D8 và các dòng trung bình 5 seed; mọi dòng seed 1 còn lại giữ nguyên.
+  - Bảng xếp hạng gộp còn 16 tổ hợp. Thứ tự giữ nguyên, nhưng hạng trung bình nhích (SGD + P1: 2,6 → 2,4 theo MAE). SGD chiếm 4 hạng đầu, SGBR 4 hạng cuối.
+  - `results/variants/A/` nay chỉ tính seed 1.
+- `forecast.py` chỉ bỏ khoá `regime` trong dict nội bộ, JSON ra không đổi. Vì cấu hình B không còn khoá `snapshots`, dấu vân tay trạng thái dự báo đổi, nên lần chạy dự báo kế tiếp sẽ tự dựng lại trạng thái một lần. Runner cho ra đúng số cũ nên dự kiến số không đổi; chưa chạy thử `forecast.py`.
+- Test module‑3 (trừ `test_xai.py`): 48 qua, 1 bỏ qua. 5 test D8 / ma trận quên đã bỏ.
+
+## 23. Bỏ thiết kế S2012, S2016, S2020; chỉ giữ A và B (08/12/2026)
+
+- Báo cáo chỉ dùng A. B được giữ tạm, chờ xác nhận có dùng cho dự báo hằng ngày không (ứng viên thay thế là
+  A_noexam, mục 21).
+- Đã bỏ:
+  - khỏi `config/experiment.yaml`: ba thiết kế S2012, S2016, S2020;
+  - khỏi `report.DESIGNS` và `tables.DESIGNS`: ba thiết kế này. Chữ trong bảng và `fig4` nay tự lấy số thiết kế theo `DESIGNS`;
+  - kết quả `results/S20xx` và `results/variants/S20xx` (khoảng 515 MB; CSV vẫn còn trong commit `88b9078`).
+
+  `results/` còn 160 MB.
+- `metrics_all_pipelines.csv` chỉ mất các dòng S20xx; các dòng A và B giữ nguyên. `fig4` còn hai cột A, B và cột
+  trung bình. `fig1`–`fig3` và `fig6`–`fig8` không đổi.
+- Bảng xếp hạng gộp nay lấy trung bình qua 2 thiết kế, nên đổi:
+
+  | Tổ hợp | Hạng theo MAE | Hạng theo 4 thước đo |
+  |---|---|---|
+  | SGD + P1 | 1 (2,0) | 3,0 |
+  | SGD + P3‑NR | 2 (2,5) | 1,8 |
+  | SGD + P2 (chốt tốt nhất) | 3 (3,5) | 2,8 |
+  | SGD + P3 (demo) | 4 | — |
+
+  - SGD vẫn chiếm 4 hạng đầu, SGBR 4 hạng cuối.
+  - Trong ba pipeline chốt trước, SGD + P2 vẫn có hạng 4 thước đo tốt nhất.
+  - Câu kết luận "tổ hợp hạng 1 là biến thể" chỉ còn in khi tổ hợp hạng 1 đúng là biến thể.
+- Test module‑3 (trừ `test_xai.py`): 48 qua, 1 bỏ qua.
+
+## 24. Bỏ D9, phiên roll, train lại mỗi 63 phiên, `evaluate.py`, `report.main`, hình 1–4 (08/12/2026)
+
+- Phần mô hình nay chỉ giữ những gì quyển dùng: Bảng 3‑4 (`tables.py`), Bảng 3‑5 và hình 7 (`cost.py`,
+  `min_storage.py`), hình 6 (`figures.py`), hình 8 (`drift_figure.py`), cùng `forecast.py` cho demo.
+- Đã bỏ:
+  - mốc sự kiện D9 (`drift_events`, `event_hit_window`; `metrics.drift_hits`, `event_damage`, `by_group`);
+  - phiên roll GC=F (`roll` trong yaml, `data.roll_mask`, `Prepared.roll`, cột `roll`);
+  - train lại offline mỗi 63 phiên (`runner.run_offline_retrain`, `run.py --retrain`, `offline_retrain_every`);
+  - `evaluate.py`;
+  - `report.main` (`report.py` chỉ còn `MODEL`, `number`);
+  - hình 1–4 cùng các hàm và test của chúng.
+- Đã xoá: `results/{A,B}/summary/`, `summary_tables.md`, `p1_retrain.csv`, `fig1`–`fig4`. Cột `roll` được cắt khỏi
+  mọi `predictions.csv` đã lưu. Bản cũ còn trong commit `88b9078`.
+- Số "trễ 36 và 33 phiên, bỏ sót đợt 04/2013" trong quyển trước lấy từ `drift_hits.csv` (D9). Kiểm lại bằng tay từ
+  `drift_events.csv` và ngày trong `predictions.csv` vẫn ra đúng 36 phiên (06/09/2011 → 26/10/2011) và 33 phiên
+  (09/03/2020 → 24/04/2020). `docs/doi_chieu_quyen_do_an_va_code.md` ghi cách kiểm này.
+- Kiểm tra:
+  - chạy lại SGD trên A (lượt chính và P3‑NR) và trên A_noexam: `predictions.csv`, `drift_events.csv` trùng từng byte;
+  - các dòng A, B của `metrics_all_pipelines.csv` không đổi;
+  - `fig6`, `fig7`, `fig8` không đổi;
+  - test module‑3 (trừ `test_xai.py`): 44 qua, 1 bỏ qua.
+- Dấu vân tay trạng thái của `forecast.py` không đọc các khoá đã bỏ, nên trạng thái dự báo sống không phải dựng lại vì
+  đợt này.
+
+## 25. Bỏ cảnh báo KS của P3 (08/12/2026)
+
+- Đã bỏ `FeatureShiftWarning` (kiểm định KS 21 feature, cửa sổ 200 phiên, mỗi 20 phiên) khỏi `continual.py`, cùng
+  khoá `continual.feature_ks` trong `experiment.yaml`, tham số `ks` của `runner.run`, `RunResult.feature_warnings`,
+  file `feature_warnings.csv` đã lưu (9 file), cờ và loại phiên KS trong `cost.py`, cửa sổ KS trong `min_storage.py`.
+- `forecast.py`: tín hiệu `D1` nay luôn là `"n/a"` (như D3, D4); JSON không còn khoá `drift.feature_warning`;
+  `forecast_log.csv` không còn cột `feature_warning`. `STATE_VERSION` lên 3, nên trạng thái dự báo sống được dựng lại
+  một lần.
+- Cảnh báo KS chưa bao giờ đổi model hay RNG, nên dự báo không đổi:
+  - chạy lại SGD trên A (lượt chính và P3‑NR) và trên A_noexam: `predictions.csv`, `drift_events.csv` trùng từng byte;
+  - `cost.py` báo trùng kết quả đã lưu ở cả 4 model;
+  - các dòng A, B của `metrics_all_pipelines.csv`, `fig6`, `fig8` không đổi;
+  - test module‑3 (trừ `test_xai.py`): 44 qua, 1 bỏ qua.
+- Chi phí (thiết kế A) đo lại, chi tiết ở `pipeline_cost.md` mục 0.1:
+  - trung vị mỗi phiên gần như không đổi (SGD P3 0,84 → 0,82 ms); p99 của P3 giảm từ 4,85 xuống 1,20 ms;
+  - dữ liệu tối thiểu: P3 505 → 438 kB, P3‑NR 77 → 9,4 kB;
+  - `retrain.csv` (P1‑R) giữ số đo cũ vì P1‑R không có KS;
+  - `fig7` vẽ lại (đổi theo các số trên).
+- `THEORY.md` bỏ mục 8.4 (KS) và ba tài liệu Kolmogorov (1933), Smirnov (1948), Dunn (1961); `references.bib` giữ
+  nguyên.

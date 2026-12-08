@@ -2,7 +2,6 @@
 
 - Bốn thước đo: DA, MSE, MAE (chính — D1), RMSE. DA bỏ các phiên y = 0; dự báo ŷ = 0 tính là sai chiều.
 - So sánh theo cặp pipeline trong cùng model: chênh lệch của bốn thước đo (không kiểm định thống kê).
-- Bổ sung: theo chế độ, theo năm (tuổi mô hình P1), thiệt hại / phục hồi quanh sự kiện, ma trận quên, mốc drift (D9).
 """
 
 from __future__ import annotations
@@ -50,56 +49,3 @@ def compare_pairs(predictions: pd.DataFrame, pairs: tuple[tuple[str, str], ...] 
             "dDA_pp": 100 * (hit_a[used].mean() - hit_b[used].mean()),
         })
     return pd.DataFrame(rows)
-
-
-# ---------------------------------------------------------------------------------------------- thước đo bổ sung
-
-def by_group(predictions: pd.DataFrame, groups: pd.Series) -> pd.DataFrame:
-    """Bốn thước đo của từng pipeline theo nhóm (chế độ, năm, ...)."""
-    rows = []
-    for key, part in predictions.groupby(groups):
-        for p in ("p1", "p2", "p3"):
-            rows.append({"group": key, "pipeline": p, **point_metrics(part["y"].to_numpy(), part[p].to_numpy())})
-    return pd.DataFrame(rows)
-
-
-def forgetting_summary(matrix: np.ndarray) -> np.ndarray:
-    """D5: quên của chế độ j = R[cuối, j] − R[j, j] (không tính chế độ cuối)."""
-    last = matrix.shape[0] - 1
-    return np.array([matrix[last, j] - matrix[j, j] for j in range(last)])
-
-
-def event_damage(predictions: pd.DataFrame, events: list[str], before: int = 250, after: int = 60) -> pd.DataFrame:
-    """Thiệt hại quanh sự kiện drift: MAE 60 phiên sau / MAE 250 phiên trước; phục hồi = số phiên đến khi MAE trượt
-    60 phiên quay về mức trước sự kiện."""
-    rows = []
-    dates = predictions.index
-    for event in events:
-        at = int(dates.searchsorted(pd.Timestamp(event)))
-        if at - before < 0 or at + after > len(dates):
-            continue
-        for p in ("p1", "p2", "p3"):
-            abs_error = (predictions["y"] - predictions[p]).abs().to_numpy()
-            reference = abs_error[at - before:at].mean()
-            rolling = pd.Series(abs_error[at:]).rolling(after).mean().to_numpy()
-            recovered = np.flatnonzero(rolling <= reference)
-            rows.append({"event": event, "pipeline": p,
-                         "damage_ratio": abs_error[at:at + after].mean() / reference,
-                         "recovery_sessions": int(recovered[0]) if recovered.size else None})
-    return pd.DataFrame(rows)
-
-
-def drift_hits(detected: pd.Series, dates: pd.DatetimeIndex, events: list[str], window: int) -> pd.DataFrame:
-    """D9: với mỗi sự kiện, lần phát hiện đầu tiên trong vòng ``window`` phiên sau đó (trúng / trễ / bỏ sót);
-    các lần phát hiện không gắn với sự kiện nào là báo động lạc."""
-    detected_at = [int(dates.searchsorted(d)) for d in pd.to_datetime(detected)]
-    associated: set[int] = set()
-    rows = []
-    for event in events:
-        at = int(dates.searchsorted(pd.Timestamp(event)))
-        hits = [d for d in detected_at if at <= d <= at + window]
-        associated.update(hits)
-        rows.append({"event": event, "hit": bool(hits), "delay_sessions": hits[0] - at if hits else None})
-    table = pd.DataFrame(rows)
-    table.attrs["false_alarms"] = sum(d not in associated for d in detected_at)
-    return table

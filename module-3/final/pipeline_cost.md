@@ -25,16 +25,16 @@ P3‑NR là trung vị mỗi phiên:
 
 | Model | P1‑R | P2 | P3 | P3‑NR | (B cũ: P1‑R / P2 / P3 / P3‑NR) |
 |---|---|---|---|---|---|
-| SGD | 3,00 | 0,22 | 0,84 | 0,31 | 3,00 / 0,23 / 0,83 / 0,31 |
-| PA | 2,20 | 0,22 | 0,85 | 0,32 | 2,30 / 0,22 / 0,83 / 0,31 |
-| ARF | 626 | 0,16 | 0,60 | 0,26 | 675 / 0,15 / 0,57 / 0,26 |
-| SGBR | 2.908 | 0,58 | 1,74 | 0,70 | 3.312 / 0,57 / 1,73 / 0,70 |
+| SGD | 3,00 | 0,22 | 0,82 | 0,30 | 3,00 / 0,23 / 0,83 / 0,31 |
+| PA | 2,20 | 0,22 | 0,83 | 0,31 | 2,30 / 0,22 / 0,83 / 0,31 |
+| ARF | 626 | 0,15 | 0,59 | 0,26 | 675 / 0,15 / 0,57 / 0,26 |
+| SGBR | 2.908 | 0,59 | 1,75 | 0,70 | 3.312 / 0,57 / 1,73 / 0,70 |
 
 **Dữ liệu tối thiểu phải lưu (kB, không tính model)** theo `min_storage.csv`:
 
 | | P1‑R | P2 | P3 | P3‑NR |
 |---|---|---|---|---|
-| Thiết kế A | 719 | 2,2 | 505 | 77 |
+| Thiết kế A | 719 | 2,2 | 438 | 9,4 |
 | B cũ | 719 | 2,2 | 518 | 84 |
 
 Nhận xét:
@@ -43,9 +43,29 @@ Nhận xét:
   thiết kế.
 - P1‑R của model cây giảm khoảng 7–12 %, vì tập train lại ít hơn 448 phiên đề thi. Tổng nội suy cho 4.487 ngày:
   SGD 10,8 s, PA 8,5 s, ARF 27 phút, SGBR 2,2 giờ (B: 10,9 s, 8,6 s, 29 phút, 2,6 giờ).
-- P3 và P3‑NR lưu ít hơn một chút. Bộ nhớ replay giữ 2.328 mẫu thay vì 2.360, và bộ phát hiện drift nén còn 7 kB
-  thay vì 14 kB.
-- Mọi kết luận ở mục 7 vẫn giữ nguyên.
+- P3 và P3‑NR lưu ít hơn. Bộ nhớ replay giữ 2.328 mẫu thay vì 2.360, bộ phát hiện drift nén còn 7 kB thay vì
+  14 kB, và không còn cửa sổ KS (67 kB, xem mục 0.1).
+- Mọi kết luận ở mục 7 vẫn giữ nguyên, trừ phần nói về KS.
+
+### 0.1. Bỏ cảnh báo KS (08/12/2026)
+
+P3 không còn cảnh báo P(x) bằng kiểm định KS (`FeatureShiftWarning`). Cảnh báo này không đổi model nên dự báo không
+đổi; vòng đo vẫn báo trùng hệt kết quả đã lưu ở cả 4 model. Bảng trên đã là số đo lại sau khi bỏ KS
+(`per_session.csv`, `summary.csv`, `storage.csv`, `min_storage*`). Riêng `retrain.csv` (P1‑R) giữ số đo cũ vì P1‑R
+không có KS; lần đo lại cho SGBR lệch tới 90 % ở một mốc, do nhiễu của JVM.
+
+| SGD, thiết kế A | Có KS | Bỏ KS |
+|---|---|---|
+| P3: trung vị / trung bình / p99 mỗi phiên | 0,84 / 1,05 / 4,85 ms | 0,82 / 0,85 / 1,20 ms |
+| P3‑NR: trung vị / trung bình / p99 | 0,31 / 0,50 / 4,19 ms | 0,30 / 0,32 / 0,58 ms |
+| P3: tổng 4.039 phiên | 4,2 s | 3,4 s |
+| Dữ liệu tối thiểu P3 / P3‑NR | 505 / 77 kB | 438 / 9,4 kB |
+| Trạng thái P3 sau gzip (model + replay + bộ phát hiện) | 350 kB | 334 kB |
+
+- Trung vị gần như không đổi, vì cứ 20 phiên mới có một lần kiểm định KS. Phần đuôi (p95, p99, trung bình) giảm rõ,
+  vì các phiên có KS (≈ 4 ms) nằm ở đó.
+- Không còn loại phiên "có kiểm định KS" trong `summary.csv`, và `per_session.csv` không còn cột cờ KS.
+- Mục 1–7 bên dưới đo khi P3 còn KS, nên các dòng nhắc tới KS ở đó là của lần đo cũ.
 
 Các mục 1–7 bên dưới là phân tích chi tiết của lần đo đầu trên **thiết kế B** (cấu hình đang chạy thật trong
 `forecast.py`). Bảng đầy đủ của thiết kế A (thống kê theo loại phiên, dung lượng model, tăng trưởng) nằm trong
@@ -369,7 +389,7 @@ Kết quả nằm trong `final/results/cost/A/` hoặc `final/results/cost/B/`:
 
 | File | Nội dung |
 |---|---|
-| `per_session.csv` | Thời gian từng phiên (µs), số lời gọi `train` và cờ KS của P2, P3, P3-NR |
+| `per_session.csv` | Thời gian từng phiên (µs) và số lời gọi `train` của P2, P3, P3-NR |
 | `summary.csv` | Thống kê thời gian theo model × pipeline × loại phiên |
 | `retrain.csv` | Thời gian train lại của P1-R ở 6 mốc, tổng nội suy, thời gian pretrain và dự báo |
 | `storage.csv` | Dung lượng từng phần trạng thái |

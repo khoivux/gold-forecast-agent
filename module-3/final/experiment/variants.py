@@ -1,9 +1,6 @@
-"""Đối chiếu (bổ sung sau kết quả, KHÔNG thuộc protocol): các biến thể của P3.
+"""Đối chiếu (bổ sung sau kết quả, KHÔNG thuộc protocol): biến thể của P3.
 
-- ``p3_d8`` (P3-D8): drift báo đúng phiên học đầu tiên của mỗi chế độ D8 thay cho bộ phát hiện; bỏ khởi động và giai
-  đoạn nghỉ để đủ 7 lần đổi chế độ. D8 cấm P3 biết các mốc này, và mốc được đặt khi đã biết lịch sử, nên đây là P3
-  "biết trước": chặn trên cho phần phát hiện drift, không phải một pipeline dùng được thật.
-- ``p3_k0`` (P3 không replay): k = 0, bỏ ôn mẫu cũ; giữ bộ phát hiện drift và phản ứng khi drift (đặt lại Polyak, học
+- ``p3_k0`` (P3 không replay, P3-NR trong báo cáo): k = 0, bỏ ôn mẫu cũ; giữ bộ phát hiện drift và phản ứng khi drift (đặt lại Polyak, học
   mẫu mới m lần trong N phiên).
 
 Ngoài chỗ khác đã nêu, mọi thứ giữ nguyên như P3 chính, không tune lại: model, siêu tham số, k / m / N, seed. Mỗi lượt
@@ -13,7 +10,7 @@ với kết quả chính thành bảng so sánh ``final/results/variants/<thiế
 
 Chạy từ ``module-3/``::
 
-    python -m final.experiment.variants --variant p3_k0 --design A --seeds 1 2 3 4 5
+    python -m final.experiment.variants --variant p3_k0 --design A
     python -m final.experiment.variants --design A --summary
 """
 
@@ -30,7 +27,7 @@ import pandas as pd
 from final.experiment.config import RESULTS_DIR, load_detectors, load_experiment, load_tuned
 from final.experiment.continual import ContinualConfig, DetectorConfig
 from final.experiment.data import Dataset, Design, Prepared, prepare
-from final.experiment.metrics import compare_pairs, direction_hits, forgetting_summary, point_metrics
+from final.experiment.metrics import compare_pairs, direction_hits, point_metrics
 from final.experiment.models import model_params
 from final.experiment.report import MODEL, number
 from final.experiment.run import MODELS, provenance, run_dir
@@ -44,7 +41,6 @@ class Variant:
     key: str
     name: str
     description: str
-    regime_drift: bool = False                       # drift theo mốc D8 thay cho bộ phát hiện
     continual: dict = field(default_factory=dict)    # ghi đè khối ``continual`` của experiment.yaml
     tuned: dict = field(default_factory=dict)        # ghi đè k / m / N đã tune
 
@@ -54,17 +50,12 @@ class Variant:
 
 
 VARIANTS = {v.key: v for v in (
-    Variant("p3_d8", "P3-D8",
-            "drift báo đúng phiên học đầu tiên của mỗi chế độ D8, thay cho bộ phát hiện; bỏ khởi động và giai đoạn "
-            "nghỉ để đủ 7 lần. Đây là P3 \"biết trước\": chặn trên cho phần phát hiện drift.",
-            regime_drift=True, continual={"warmup": 0, "cooldown": 0}),
     Variant("p3_k0", "P3 không replay",
             "k = 0, bỏ ôn mẫu cũ; giữ bộ phát hiện drift và phản ứng khi drift (đặt lại Polyak, học mẫu mới m lần "
             "trong N phiên).",
             tuned={"k": 0}),
 )}
 PIPELINES = ("p1", "p2", "p3")
-AFTER = 60        # số phiên ngay sau mỗi lần đổi chế độ D8 (bằng cửa sổ D9)
 NAMES = {"p1": "P1", "p2": "P2", "p3": "P3", "zero": "Dự báo 0", **{k: v.name for k, v in VARIANTS.items()}}
 VARIANTS_DIR = RESULTS_DIR / "variants"
 
@@ -97,16 +88,12 @@ def run_one(prepared: Prepared, config: dict, tuned: dict, detectors: dict, vari
         return
     params = model_params(config["models"][model], tuned["models"][model])
     continual = variant.config(config, tuned)
-    result = run(prepared, model, params, continual, DetectorConfig.from_dict(detectors), seed,
-                 config["continual"]["feature_ks"], regime_drift=variant.regime_drift)
+    result = run(prepared, model, params, continual, DetectorConfig.from_dict(detectors), seed)
     check_unchanged(result, main)
     folder.mkdir(parents=True)
     pd.DataFrame({"y": result.predictions["y"], variant.key: result.predictions["p3"]}).to_csv(
         folder / "predictions.csv", float_format="%.10g")
     result.drift_events.to_csv(folder / "drift_events.csv", index=False)
-    if "p3" in result.forgetting:
-        pd.DataFrame(result.forgetting["p3"]).to_csv(folder / f"forgetting_{variant.key}.csv", index=False,
-                                                      float_format="%.10g")
     info = {**provenance(config, params, continual, detectors, seed), "variant": variant.key,
             "variant_name": variant.name, "cost": result.cost}
     (folder / "run_info.json").write_text(json.dumps(info, indent=2, ensure_ascii=False, default=str),
@@ -117,7 +104,7 @@ def run_one(prepared: Prepared, config: dict, tuned: dict, detectors: dict, vari
 # ---------------------------------------------------------------------------------------------- tổng hợp
 
 def load_runs(design: str) -> dict[str, dict[int, pd.DataFrame]]:
-    """model → seed → dự báo lượt chính (y, p1, p2, p3, exam, regime, roll) kèm cột của mọi biến thể đã chạy."""
+    """model → seed → dự báo lượt chính (y, p1, p2, p3, exam) kèm cột của mọi biến thể đã chạy."""
     runs: dict[str, dict[int, pd.DataFrame]] = {}
     for variant in VARIANTS:
         for folder in sorted((VARIANTS_DIR / design / variant).glob("*/seed*")):
@@ -233,48 +220,7 @@ def drift_table(design: str, runs: dict[str, dict[int, pd.DataFrame]]) -> pd.Dat
     return pd.DataFrame(rows)
 
 
-def after_changes(runs: dict[str, dict[int, pd.DataFrame]]) -> pd.DataFrame:
-    """MAE trong ``AFTER`` phiên ngay sau mỗi lần đổi chế độ D8 (gộp các mốc) và phần còn lại, trung bình qua seed."""
-    rows = []
-    for model, by_seed in runs.items():
-        frames = list(by_seed.values())
-        regime = frames[0]["regime"].to_numpy()
-        window = np.zeros(regime.size, dtype=bool)
-        for start in np.flatnonzero(np.diff(regime) != 0) + 1:
-            window[start:start + AFTER] = True
-        for part, mask in (("sau mốc", window), ("còn lại", ~window)):
-            if not mask.any():                 # vd. thiết kế B: đoạn test nằm trọn trong một chế độ D8
-                continue
-            row = {"model": model, "part": part, "n": int(mask.sum())}
-            for pipeline in ("p2", "p3", *VARIANTS):
-                used = [f for f in frames if pipeline in f]
-                if used:
-                    row[f"MAE_{pipeline}"] = float(np.mean([_mae(f, pipeline, mask) for f in used]))
-            rows.append(row)
-    return pd.DataFrame(rows)
-
-
-def forgetting_table(design: str, runs: dict[str, dict[int, pd.DataFrame]]) -> pd.DataFrame:
-    """Quên D5: MAE trên đề của 7 chế độ đầu tăng bao nhiêu % đến cuối đoạn test; trung bình qua chế độ và seed."""
-    def relative(path: Path) -> float:
-        matrix = pd.read_csv(path).to_numpy()
-        return float(np.nanmean(100 * forgetting_summary(matrix) / np.diag(matrix)[:-1]))
-
-    rows = []
-    for model, by_seed in runs.items():
-        paths = {p: [run_dir(design, model, s) / f"forgetting_{p}.csv" for s in by_seed] for p in ("p2", "p3")}
-        for variant in VARIANTS:
-            found = [variant_dir(design, variant, model, s) / f"forgetting_{variant}.csv" for s in by_seed]
-            if any(path.exists() for path in found):
-                paths[variant] = [path for path in found if path.exists()]
-        if all(path.exists() for group in paths.values() for path in group):
-            rows.append({"model": model, **{f"forget_{p}_pct": np.mean([relative(path) for path in group])
-                                            for p, group in paths.items()}})
-    return pd.DataFrame(rows)
-
-
-def markdown(design: str, metrics: pd.DataFrame, pooled: pd.DataFrame, drift: pd.DataFrame, after: pd.DataFrame,
-             forgetting: pd.DataFrame, d8_dates: list[str]) -> list[str]:
+def markdown(design: str, metrics: pd.DataFrame, pooled: pd.DataFrame, drift: pd.DataFrame) -> list[str]:
     """Bảng tóm tắt (tiếng Việt, số kiểu Việt Nam)."""
     seeds = int(metrics["seeds"].max())
     present = [v for v in VARIANTS if v in set(metrics["pipeline"])]
@@ -283,8 +229,7 @@ def markdown(design: str, metrics: pd.DataFrame, pooled: pd.DataFrame, drift: pd
              f"`python -m final.experiment.variants --design {design} --summary`.", "",
              "Ngoài chỗ khác ghi dưới đây, mọi thứ giữ nguyên như P3 chính (model, siêu tham số, k / m / N, seed):", ""]
     for key in present:
-        dates = ", ".join(pd.Timestamp(d).strftime("%d/%m/%Y") for d in d8_dates) if key == "p3_d8" else ""
-        lines.append(f"- **{VARIANTS[key].name}**: {VARIANTS[key].description}" + (f" Mốc: {dates}." if dates else ""))
+        lines.append(f"- **{VARIANTS[key].name}**: {VARIANTS[key].description}")
     lines += ["", f"Mọi con số là trung bình qua {seeds} seed.", "",
               "## 1. Bốn thước đo", "", "DA %, MSE %², MAE %, RMSE %. Dự báo 0 để làm mốc (không tính DA).", "",
               "| Model | Pipeline | DA | MSE | MAE | RMSE |", "|---|---|---|---|---|---|"]
@@ -311,24 +256,6 @@ def markdown(design: str, metrics: pd.DataFrame, pooled: pd.DataFrame, drift: pd
         calls = f"{r.train_calls:,.0f}".replace(",", ".")       # dấu chấm phân nghìn
         lines.append(f"| {MODEL[r.model]} | {NAMES[r.pipeline]} | {number(r.drifts, 1)} | {calls} | {same} |")
 
-    columns = [p for p in ("p3", *present) if f"MAE_{p}" in after]
-    lines += ["", f"## 4. {AFTER} phiên ngay sau mỗi lần đổi chế độ D8, và phần còn lại", "",
-              "MAE %; trong ngoặc: chênh so với P2.", "",
-              "| Model | Phần | Số phiên | P2 | " + " | ".join(NAMES[p] for p in columns) + " |",
-              "|---|---|---|---|" + "---|" * len(columns)]
-    for _, r in after.iterrows():
-        cells = [f"{number(100 * r[f'MAE_{p}'])} ({number(100 * (r[f'MAE_{p}'] / r.MAE_p2 - 1), 2)}%)" for p in columns]
-        lines.append(f"| {MODEL[r.model]} | {r.part} | {r.n} | {number(100 * r.MAE_p2)} | " + " | ".join(cells) + " |")
-
-    if not forgetting.empty:
-        kept = [p for p in ("p2", "p3", *present) if f"forget_{p}_pct" in forgetting]
-        lines += ["", "## 5. Quên (D5)", "",
-                  "MAE trên đề thi của 7 chế độ đầu tăng bao nhiêu % từ lúc hết chế độ đó đến cuối đoạn test (trung bình "
-                  "qua chế độ và seed). Phép đo kém nhạy (vòng thẩm định 11/11/2026: mức nhỏ nhất phân biệt được 0,5–18% "
-                  "tuỳ model), nên chênh nhỏ không có nghĩa.", "",
-                  "| Model | " + " | ".join(NAMES[p] for p in kept) + " |", "|---|" + "---|" * len(kept)]
-        for _, r in forgetting.iterrows():
-            lines.append(f"| {MODEL[r.model]} | " + " | ".join(number(r[f'forget_{p}_pct'], 2) for p in kept) + " |")
     return lines
 
 
@@ -339,13 +266,10 @@ def summarize(design: str) -> None:
         raise SystemExit("chưa có lượt biến thể nào để gộp")
     out = VARIANTS_DIR / design
     metrics, pooled, drift = metrics_table(runs), pairs_pooled(runs), drift_table(design, runs)
-    after, forgetting = after_changes(runs), forgetting_table(design, runs)
     for name, table in (("metrics", metrics), ("pairs_by_seed", pairs_by_seed(runs)), ("pairs_pooled", pooled),
-                        ("drift", drift), ("after_changes", after), ("forgetting", forgetting)):
+                        ("drift", drift)):
         table.to_csv(out / f"{name}.csv", index=False, float_format="%.10g")
-    d8 = sorted((out / "p3_d8").glob("*/seed*"))
-    d8_dates = _drifts(d8[0]) if d8 else []
-    lines = markdown(design, metrics, pooled, drift, after, forgetting, d8_dates)
+    lines = markdown(design, metrics, pooled, drift)
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"→ {out / 'summary.md'}")
 
@@ -354,7 +278,7 @@ def main() -> None:
     """Đọc tham số dòng lệnh rồi chạy một biến thể hoặc tổng hợp."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--variant", choices=list(VARIANTS), help="biến thể cần chạy")
-    parser.add_argument("--design", default="A", help="thiết kế đánh giá (mặc định A — có đủ 8 chế độ D8)")
+    parser.add_argument("--design", default="A", help="thiết kế đánh giá (mặc định A)")
     parser.add_argument("--models", nargs="+", default=list(MODELS), choices=MODELS)
     parser.add_argument("--seeds", nargs="+", type=int, default=[1])
     parser.add_argument("--summary", action="store_true", help="chỉ gộp các lượt đã chạy thành bảng so sánh")

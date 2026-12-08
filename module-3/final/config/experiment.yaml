@@ -12,44 +12,18 @@ data:
 #   scaler_end / offline_end : bộ chuẩn hoá và P1 học trên [start, mốc này]
 #   online_end               : P2/P3 pretrain trên [start, mốc này], sau đó học online (không chấm) đến test_start
 #   test_start               : phiên đầu tiên được chấm điểm
-#   exams / snapshots        : đề thi D5 và ảnh chụp cuối mỗi chế độ (chỉ thiết kế A)
+#   exams                    : có phiên đề thi D5 không (chỉ thiết kế A)
 designs:
-  A:     {offline_end: "2008-12-31", online_end: "2008-12-31", test_start: "2009-01-01", exams: true,  snapshots: true}
-  B:     {offline_end: "2023-12-31", online_end: "2008-12-31", test_start: "2024-01-01", exams: false, snapshots: false}
-  S2012: {offline_end: "2012-12-31", online_end: "2008-12-31", test_start: "2013-01-01", exams: false, snapshots: false}
-  S2016: {offline_end: "2016-12-31", online_end: "2008-12-31", test_start: "2017-01-01", exams: false, snapshots: false}
-  S2020: {offline_end: "2020-12-31", online_end: "2008-12-31", test_start: "2021-01-01", exams: false, snapshots: false}
+  A:     {offline_end: "2008-12-31", online_end: "2008-12-31", test_start: "2009-01-01", exams: true}
+  B:     {offline_end: "2023-12-31", online_end: "2008-12-31", test_start: "2024-01-01", exams: false}
   # A_noexam (08/12/2026): như A nhưng không có phiên đề thi, P2/P3 học mọi phiên. Ứng viên thay B cho dự báo hằng
   # ngày (forecast.py); chưa dùng ở đâu, không thuộc protocol
-  A_noexam: {offline_end: "2008-12-31", online_end: "2008-12-31", test_start: "2009-01-01", exams: false,
-             snapshots: false}
+  A_noexam: {offline_end: "2008-12-31", online_end: "2008-12-31", test_start: "2009-01-01", exams: false}
   # D3: tune — học 2003–2006, thi thử 2007–2008; không bao giờ đọc dữ liệu sau 2008
-  tune:  {offline_end: "2006-12-31", online_end: "2006-12-31", test_start: "2007-01-01", exams: false, snapshots: false,
+  tune:  {offline_end: "2006-12-31", online_end: "2006-12-31", test_start: "2007-01-01", exams: false,
           data_end: "2008-12-31"}
 
 exam_every: 10                   # D5: phiên test thứ 10, 20, 30, ... là đề thi, không ai học
-offline_retrain_every: 63        # D12(2): offline train lại mỗi 63 phiên, cửa sổ mở rộng (thiết kế A)
-seeds: [1, 2, 3, 4, 5]           # seed 1 = kết quả chính (mục 5.5)
-
-# D8: 8 chế độ thị trường (chép nguyên từ experiments/config/online_config.yaml, chốt 10/2026) — chỉ để đánh giá
-regimes:
-  - {id: 1, start: "2009-01-01", end: "2011-08-31", label: "Hồi phục sau khủng hoảng, tăng lên đỉnh 1920"}
-  - {id: 2, start: "2011-09-01", end: "2015-12-31", label: "Giảm dài (bear market)"}
-  - {id: 3, start: "2016-01-01", end: "2018-12-31", label: "Đi ngang, biến động thấp"}
-  - {id: 4, start: "2019-01-01", end: "2020-02-29", label: "Tăng, lãi suất thực giảm"}
-  - {id: 5, start: "2020-03-01", end: "2020-04-30", label: "Sốc COVID"}
-  - {id: 6, start: "2020-05-01", end: "2021-12-31", label: "Hậu COVID, nới lỏng tiền tệ"}
-  - {id: 7, start: "2022-01-01", end: "2023-12-31", label: "Fed siết, lãi suất thực tăng"}
-  - {id: 8, start: "2024-01-01", end: null,         label: "Đỉnh liên tiếp, ngân hàng trung ương mua"}
-
-# D9: mốc sự kiện drift định trước — so với mốc P3 tự phát hiện (trúng nếu trong vòng 60 phiên sau sự kiện)
-drift_events:
-  A: ["2011-09-06", "2013-04-12", "2020-03-09", "2022-03-16", "2024-03-01"]
-  B: ["2008-09-15", "2011-09-06", "2013-04-12", "2020-03-09", "2022-03-16", "2024-03-01"]
-event_hit_window: 60
-
-# D12(1): phiên roll GC=F — 3 phiên đầu các tháng giao hàng; nhãn của phiên ngay trước bị nhiễm
-roll: {months: [2, 4, 6, 8, 10, 12], first_sessions: 3}
 
 # Lớp continual của P3 (mục 3.6). k, m, N theo tuned.yaml; còn lại giữ như code cũ.
 continual:
@@ -58,7 +32,6 @@ continual:
   floor: 0.05
   warmup: 200                    # chưa được xác nhận drift trong 200 phiên đầu
   cooldown: 50                   # nghỉ 50 phiên sau mỗi drift
-  feature_ks: {window: 200, every: 20, alpha: 0.05, min_ratio: 0.30}   # P(x): chỉ cảnh báo
 
 # Bốn model (mục 3.1). `fixed`: không tune; `shape`: chọn theo MAE của P1; `speed`: chọn theo MAE của P2
 # (D3). Ở đây chỉ có tham số RIÊNG của từng model; tham số nhiều model cùng có nằm ở khối `shared`.

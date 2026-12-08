@@ -5,7 +5,7 @@ của P3 (``continual.DriftDetectors``: ADWIN/Page-Hinkley trên sai số, trung
 lấy các lần P3 xác nhận drift (``ContinualLearner.events``). Sau đó đối chiếu với ``drift_events.csv`` đã lưu của
 lượt chạy chính; lệch thì dừng.
 
-Giá vàng và ``vol_20`` lấy từ snapshot (``final.snapshot.load_snapshot``). Không vẽ mốc sự kiện D9 hay chế độ D8.
+Giá vàng và ``vol_20`` lấy từ snapshot (``final.snapshot.load_snapshot``). Không vẽ mốc sự kiện D9.
 
 Chạy từ ``module-3/``::
 
@@ -42,8 +42,7 @@ def detected() -> tuple[pd.DataFrame, pd.DatetimeIndex]:
     prepared = prepare(Dataset.load(config), Design.from_config(DESIGN, config), config)
     params = model_params(config["models"][MODEL], tuned["models"][MODEL])
     continual = ContinualConfig.build(config["continual"], **tuned["continual"])
-    result = run(prepared, MODEL, params, continual, DetectorConfig.from_dict(detectors), SEED,
-                 config["continual"]["feature_ks"])
+    result = run(prepared, MODEL, params, continual, DetectorConfig.from_dict(detectors), SEED)
     events = result.drift_events
     saved = drift_events(DESIGN, MODEL, SEED)
     if not (events["timestamp"].reset_index(drop=True).equals(saved["timestamp"])

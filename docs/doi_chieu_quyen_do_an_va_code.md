@@ -75,7 +75,7 @@ File gồm ba phần:
 
 | File | Làm gì |
 |---|---|
-| `config/experiment.yaml` | Viết tay, chốt theo protocol: mốc thời gian của 5 thiết kế đánh giá (A, B, S2012, S2016, S2020) và thiết kế tune, 8 chế độ thị trường (D8), mốc sự kiện drift (D9), lưới siêu tham số, khối `continual` (quota 500, decay 0,0005, sàn 0,05, warmup 200, cooldown 50, KS). |
+| `config/experiment.yaml` | Viết tay, chốt theo protocol: mốc thời gian của các thiết kế đánh giá (A, B, A_noexam) và thiết kế tune, lưới siêu tham số, khối `continual` (quota 500, decay 0,0005, sàn 0,05, warmup 200, cooldown 50, KS). |
 | `config/tuned.yaml` | Do `tune.py` sinh ra: siêu tham số đã chọn của 4 model và k, m, N của P3. |
 | `config/detectors.yaml` | Do `calibrate_detectors.py` sinh ra: tham số ADWIN và Page-Hinkley. |
 | `config/concepts.yaml` | 21 feature, 10 concept, chiều tác động kỳ vọng, mẫu câu bằng chứng. |
@@ -95,24 +95,23 @@ File gồm ba phần:
 | File | Làm gì |
 |---|---|
 | `config.py` | Đọc `experiment.yaml`, `tuned.yaml`, `detectors.yaml`. |
-| `data.py` | Snapshot → mảng numpy cho từng thiết kế: chuẩn hoá z-score đóng băng trên đoạn trước test, kẹp ±3σ; nhãn học là `y / vol_20`; chia đoạn pretrain / online / test; đánh dấu phiên đề thi, chế độ D8, phiên roll hợp đồng. |
+| `data.py` | Snapshot → mảng numpy cho từng thiết kế: chuẩn hoá z-score đóng băng trên đoạn trước test, kẹp ±3σ; nhãn học là `y / vol_20`; chia đoạn pretrain / online / test; đánh dấu phiên đề thi. |
 | `models.py` | Bốn model cùng một giao diện (`fit`, `train`, `predict`, `end_session`, `reset_average`, `clone`): SGD và PA (scikit-learn, có trung bình Polyak), ARF và SGBR (CapyMOA, đã tắt bộ phát hiện drift bên trong cây). |
-| `continual.py` | Lớp học liên tục của P3: bộ nhớ replay chia đoạn (reservoir), ba nhóm bộ phát hiện drift (ADWIN, Page-Hinkley), cảnh báo KS trên phân phối feature, quy tắc xác nhận drift, phản ứng khi drift. |
+| `continual.py` | Lớp học liên tục của P3: bộ nhớ replay chia đoạn (reservoir), ba nhóm bộ phát hiện drift (ADWIN, Page-Hinkley), quy tắc xác nhận drift, phản ứng khi drift. |
 | `runner.py` | Chạy P1, P2, P3 của một model trong cùng một lượt theo thời gian (prequential, test-then-train). |
 | `run.py` | Chạy thực nghiệm chính 4 model × 3 pipeline cho một thiết kế, ghi `results/<thiết kế>/<model>/seed<k>/`, không ghi đè kết quả cũ. |
 | `tune.py` | Chọn siêu tham số trên 2003–2008 (học 2003–2006, thi thử 2007–2008), ghi `tuned.yaml`. |
 | `calibrate_detectors.py` | Chọn ngưỡng bộ phát hiện trên dữ liệu giả lập Student-t(4), ghi `detectors.yaml`. |
-| `variants.py` | Biến thể đối chiếu của P3: `p3_k0` (không replay, tức P3-NR trong báo cáo) và `p3_d8` (biết trước 8 chế độ). |
+| `variants.py` | Biến thể đối chiếu của P3: `p3_k0` (không replay, tức P3-NR trong báo cáo). |
 
 **Đánh giá, bảng, hình**
 
 | File | Làm gì |
 |---|---|
-| `metrics.py` | MAE, MSE, RMSE, DA; chênh lệch theo cặp (không kiểm định thống kê); thiệt hại quanh sự kiện; trúng/trễ mốc drift. |
-| `evaluate.py` | Tổng hợp kết quả một thiết kế thành bảng trong `results/<thiết kế>/summary/`. |
-| `tables.py` | Bảng 4 thước đo × 4 model × 5 pipeline × 5 thiết kế, cộng hai mốc ngây thơ (dự báo 0, trung bình lịch sử) → `results/metrics_all_pipelines.md` và `.csv`. |
-| `report.py` | Bảng Markdown kèm kiểm định cho nhật ký (`results/summary_tables.md`). |
-| `figures.py` | Hình 1–6 cho chương kết quả, chỉ đọc kết quả đã lưu (`results/figures/`). |
+| `metrics.py` | MAE, MSE, RMSE, DA; chênh lệch theo cặp (không kiểm định thống kê). |
+| `tables.py` | Bảng 4 thước đo × 4 model × 4 pipeline × 2 thiết kế (A, B), cộng hai mốc ngây thơ (dự báo 0, trung bình lịch sử) → `results/metrics_all_pipelines.md` và `.csv`. |
+| `report.py` | Tên model và định dạng số dùng chung (`MODEL`, `number`). |
+| `figures.py` | Hình 6 cho chương kết quả, chỉ đọc kết quả đã lưu (`results/figures/`); các hàm định dạng dùng chung với hình 8. |
 | `drift_figure.py` | Hình 8: chạy lại P3 (thiết kế A, SGD, seed 1) để bộ phát hiện tự báo mốc drift, đối chiếu với `drift_events.csv` rồi vẽ. |
 
 **Chi phí vận hành**
@@ -148,10 +147,10 @@ File gồm ba phần:
 
 | Yêu cầu | Code thực hiện |
 |---|---|
-| Thích nghi theo thời gian | P2 và P3 học mỗi phiên một mẫu: hàm `learn` trong `run` ([runner.py:63](../module-3/final/experiment/runner.py#L63)); dự báo sống học tiếp từ trạng thái đã lưu: `step_forecast`, `forecast_live` ([forecast.py:207](../module-3/final/experiment/forecast.py#L207), [:240](../module-3/final/experiment/forecast.py#L240)). |
-| Hạn chế quên tri thức | `ReplayMemory` ([continual.py:43](../module-3/final/experiment/continual.py#L43)); đo quên bằng ma trận 8 × 8: `_forgetting_matrix` ([runner.py:50](../module-3/final/experiment/runner.py#L50)), `forgetting_summary` ([metrics.py:125](../module-3/final/experiment/metrics.py#L125)). |
-| Phát hiện thay đổi | `DriftDetectors` ([continual.py:115](../module-3/final/experiment/continual.py#L115)), `FeatureShiftWarning` ([continual.py:179](../module-3/final/experiment/continual.py#L179)). |
-| Không rò rỉ dữ liệu | Lùi chuỗi theo độ trễ công bố và chỉ điền tiến: `lag_ffill`, `lag_max`, `align` ([cleaner.py:45](../module-1/data_agent/cleaner.py#L45)); chuẩn hoá chỉ tính trên đoạn trước test: `Scaler`, `prepare` ([data.py:117](../module-3/final/experiment/data.py#L117), [:200](../module-3/final/experiment/data.py#L200)); thứ tự dự báo trước, học sau trong `run`; test `module-1/tests/test_leakage.py`. |
+| Thích nghi theo thời gian | P2 và P3 học mỗi phiên một mẫu: hàm `learn` trong `run` ([runner.py:45](../module-3/final/experiment/runner.py#L45)); dự báo sống học tiếp từ trạng thái đã lưu: `step_forecast`, `forecast_live` ([forecast.py:237](../module-3/final/experiment/forecast.py#L237), [:240](../module-3/final/experiment/forecast.py#L240)). |
+| Hạn chế quên tri thức | `ReplayMemory` ([continual.py:38](../module-3/final/experiment/continual.py#L38)). Code không đo quên: ma trận quên 8 × 8 đã bỏ ngày 08/12/2026, báo cáo cũng không có số đo quên. |
+| Phát hiện thay đổi | `DriftDetectors` ([continual.py:110](../module-3/final/experiment/continual.py#L110)). |
+| Không rò rỉ dữ liệu | Lùi chuỗi theo độ trễ công bố và chỉ điền tiến: `lag_ffill`, `lag_max`, `align` ([cleaner.py:45](../module-1/data_agent/cleaner.py#L45)); chuẩn hoá chỉ tính trên đoạn trước test: `Scaler`, `prepare` ([data.py:115](../module-3/final/experiment/data.py#L115), [:183](../module-3/final/experiment/data.py#L183)); thứ tự dự báo trước, học sau trong `run`; test `module-1/tests/test_leakage.py`. |
 | Giải thích được | `module-3/final/xai/` (attribution → concept → evidence → Explanation Object → lời giải thích). |
 | Trung thực khi giải thích | `validate_output`, `ungrounded_numbers` ([xai/llm.py:130](../module-3/final/xai/llm.py#L130)); Agent: `verify_grounded` ([guardrails.py:65](../module-1/agent/guardrails.py#L65)). |
 | Độ trễ thấp | Học tiếp từ trạng thái lưu (`forecast_live`); số đo thời gian ở `cost.py`. |
@@ -160,7 +159,7 @@ File gồm ba phần:
 **Đề xuất bài toán: nhãn là log lợi suất phiên kế tiếp**
 
 - Công thức `target_return = ln(P_{t+1}/P_t)`: [formulas.py:226](../module-1/features/formulas.py#L226).
-- Mô hình học nhãn chia cho độ biến động 20 phiên (`y / vol_20`), dự báo nhân lại `vol_20` rồi chấm trên lợi suất gốc: `prepare` ([data.py:200](../module-3/final/experiment/data.py#L200)); phép nhân lại nằm trong vòng dự báo của `run`.
+- Mô hình học nhãn chia cho độ biến động 20 phiên (`y / vol_20`), dự báo nhân lại `vol_20` rồi chấm trên lợi suất gốc: `prepare` ([data.py:175](../module-3/final/experiment/data.py#L175)); phép nhân lại nằm trong vòng dự báo của `run`.
 - Ba phần của phương pháp ứng với ba nhóm code: dữ liệu và web ở `module-1/`; học online/continual ở `module-3/final/experiment/`; giải thích ở `module-3/final/xai/`.
 
 ### Chương 2. Cơ sở lý thuyết và các thuật toán sử dụng
@@ -169,7 +168,7 @@ File gồm ba phần:
 
 | Nội dung trong báo cáo | Code |
 |---|---|
-| Cùng một thuật toán từ pretrain đến online | Giao diện `Model` ([models.py:30](../module-3/final/experiment/models.py#L30)); `pretrain` gọi `fit`, online gọi `train` trên cùng đối tượng ([runner.py:43](../module-3/final/experiment/runner.py#L43)). |
+| Cùng một thuật toán từ pretrain đến online | Giao diện `Model` ([models.py:30](../module-3/final/experiment/models.py#L30)); `pretrain` gọi `fit`, online gọi `train` trên cùng đối tượng ([runner.py:38](../module-3/final/experiment/runner.py#L38)). |
 | SGD Regressor, hàm Huber, bước hằng η, phạt L2 | `_linear` ([models.py:178](../module-3/final/experiment/models.py#L178)) dựng `SGDRegressor(loss="huber", learning_rate="constant", penalty="l2")`; giá trị ở `experiment.yaml` (`models.sgd`) và `tuned.yaml`. |
 | Trung bình Polyak | `LinearModel.end_session` cập nhật w̄ = d·w̄ + (1 − d)·w mỗi phiên, `predict` dùng w̄ ([models.py:84](../module-3/final/experiment/models.py#L84), [:79](../module-3/final/experiment/models.py#L79)); d = 0,95 ở `tuned.yaml`. |
 | Passive-Aggressive (PA-I), hàm không nhạy ε, trần C | Cũng `_linear`, với `loss="epsilon_insensitive"`, `learning_rate="pa1"`; C chính là `eta0`. |
@@ -181,7 +180,7 @@ File gồm ba phần:
 
 | Nội dung | Code |
 |---|---|
-| Prequential, test-then-train | Vòng lặp trong `run` ([runner.py:63](../module-3/final/experiment/runner.py#L63)). Mỗi phiên t: (1) học nhãn của phiên t − 1 vừa biết; (2) nếu vừa hết một chế độ D8 thì chụp model; (3) cả ba pipeline dự báo phiên t. |
+| Prequential, test-then-train | Vòng lặp trong `run` ([runner.py:45](../module-3/final/experiment/runner.py#L45)). Mỗi phiên t: (1) học nhãn của phiên t − 1 vừa biết; (2) cả ba pipeline dự báo phiên t. |
 | Cập nhật θ ← θ − η∇J trên một mẫu | `LinearModel.train` gọi `partial_fit` trên đúng một mẫu ([models.py:71](../module-3/final/experiment/models.py#L71)); với cây là `MoaModel.train`. |
 | P2 chỉ học mẫu mới, 1 lần | Hàm `learn` trong `run`: `p2.train(X[t], ys[t])` rồi `p2.end_session()`. |
 | So sánh với mô hình đóng băng (P1) | P1 tạo từ cùng ảnh chụp sau pretrain và không bao giờ gọi `train` (`run`). |
@@ -190,25 +189,25 @@ File gồm ba phần:
 
 | Nội dung | Code |
 |---|---|
-| Ba dạng dịch chuyển: P(X), P(Y), P(Y∣X) | Nhóm `relation` theo dõi \|sai số\| (đại diện P(Y∣X)); nhóm `mean` theo dõi trung bình lợi suất đã chia σ20 (P(Y)); nhóm `volatility` theo dõi \|lợi suất\|; P(X) chỉ cảnh báo bằng KS. Tất cả trong `DriftDetectors.update` ([continual.py:134](../module-3/final/experiment/continual.py#L134)) và `FeatureShiftWarning` ([continual.py:179](../module-3/final/experiment/continual.py#L179)). |
+| Ba dạng dịch chuyển: P(X), P(Y), P(Y∣X) | Nhóm `relation` theo dõi \|sai số\| (đại diện P(Y∣X)); nhóm `mean` theo dõi trung bình lợi suất đã chia σ20 (P(Y)); nhóm `volatility` theo dõi \|lợi suất\|; P(X) không theo dõi (bỏ cảnh báo KS ngày 08/12/2026). Tất cả trong `DriftDetectors.update` ([continual.py:129](../module-3/final/experiment/continual.py#L129)). |
 | Shewhart, CUSUM | Chỉ có ở phần lý thuyết, không có code. |
 | Page-Hinkley (hai phía: chạy trên y và −y) | `PageHinkley` của CapyMOA. Nhóm `mean` dùng cặp `mean_up` / `mean_down` với z và −z; nhóm `relation` dùng một Page-Hinkley trên \|sai số\| (`DriftDetectors.reset`, `update`). |
 | ADWIN | `ADWIN` của CapyMOA cho nhóm `relation` và `volatility`. |
-| Kolmogorov–Smirnov cho P(X), chỉ cảnh báo | `FeatureShiftWarning.update`: KS từng feature giữa cửa sổ tham chiếu và 200 phiên gần nhất, mỗi 20 phiên, α = 0,05 có hiệu chỉnh Bonferroni, cần ≥ 30% số feature cùng lệch. |
+| Kolmogorov–Smirnov cho P(X), chỉ cảnh báo | **Không còn trong code** (bỏ 08/12/2026): cảnh báo này không đổi dự báo nên đã bỏ; quyển cần xoá đoạn này. |
 | Ngưỡng bộ phát hiện (đánh đổi báo động lạc và độ trễ) | `calibrate_detectors.py`: chọn λ = 40 của nhóm `mean` trên dữ liệu giả lập; nhóm `relation` và `volatility` giữ tham số cũ và chỉ kiểm lại. Kết quả trong `results/calibration/`. |
-| Phân biệt 2 drift gần nhau (W_warm = 200, C_cool = 50) | `ContinualLearner._confirm` ([continual.py:266](../module-3/final/experiment/continual.py#L266)); giá trị ở `experiment.yaml`, khối `continual`. |
+| Phân biệt 2 drift gần nhau (W_warm = 200, C_cool = 50) | `ContinualLearner._confirm` ([continual.py:208](../module-3/final/experiment/continual.py#L208)); giá trị ở `experiment.yaml`, khối `continual`. |
 
 **Catastrophic forgetting, replay, thích nghi khi có drift**
 
 | Nội dung | Code |
 |---|---|
-| Đo hiện tượng quên | Ảnh chụp model cuối mỗi chế độ, chấm trên phiên đề thi của các chế độ khác: `_forgetting_matrix` ([runner.py:50](../module-3/final/experiment/runner.py#L50)); phiên đề thi (mỗi 10 phiên test, không ai được học): `exam_mask` ([data.py:172](../module-3/final/experiment/data.py#L172)). |
+| Đo hiện tượng quên | Không còn trong code: ma trận quên (ảnh chụp model cuối mỗi chế độ D8, chấm trên phiên đề thi) đã bỏ ngày 08/12/2026. Phiên đề thi vẫn giữ (mỗi 10 phiên test, không ai được học): `exam_mask` ([data.py:168](../module-3/final/experiment/data.py#L168)). |
 | Lấy mẫu theo prototype (Herding) | Chỉ có ở phần lý thuyết (nhóm không chọn), không có code. |
-| Reservoir sampling, Q = 500 mẫu mỗi đoạn | `ReplayMemory.add` ([continual.py:55](../module-3/final/experiment/continual.py#L55)): 500 mẫu đầu giữ hết; mẫu thứ n được giữ với xác suất 500/n và thay một mẫu ngẫu nhiên. |
-| Đóng đoạn cũ, mở đoạn mới khi có drift | `ReplayMemory.open_segment` ([continual.py:68](../module-3/final/experiment/continual.py#L68)); đoạn 0 là đoạn pretrain: `remember_pretrain` ([continual.py:256](../module-3/final/experiment/continual.py#L256)). |
-| Rút k = 2 mẫu không lặp, trọng số max(f, e^(−decay·tuổi)) | `ReplayMemory.sample` ([continual.py:72](../module-3/final/experiment/continual.py#L72)); k ở `tuned.yaml`, decay và f ở `experiment.yaml`. |
+| Reservoir sampling, Q = 500 mẫu mỗi đoạn | `ReplayMemory.add` ([continual.py:50](../module-3/final/experiment/continual.py#L50)): 500 mẫu đầu giữ hết; mẫu thứ n được giữ với xác suất 500/n và thay một mẫu ngẫu nhiên. |
+| Đóng đoạn cũ, mở đoạn mới khi có drift | `ReplayMemory.open_segment` ([continual.py:63](../module-3/final/experiment/continual.py#L63)); đoạn 0 là đoạn pretrain: `remember_pretrain` ([continual.py:198](../module-3/final/experiment/continual.py#L198)). |
+| Rút k = 2 mẫu không lặp, trọng số max(f, e^(−decay·tuổi)) | `ReplayMemory.sample` ([continual.py:67](../module-3/final/experiment/continual.py#L67)); k ở `tuned.yaml`, decay và f ở `experiment.yaml`. |
 | Tỉ lệ replay r = b_old / (b_old + b_new) | Với k = 2: bình thường r = 2/3, trong N phiên sau drift r = 2/4 (mẫu mới học 2 lần). Thể hiện qua thứ tự học trong `ContinualLearner.learn`. |
-| Ba việc khi phát hiện drift | `ContinualLearner.learn` ([continual.py:276](../module-3/final/experiment/continual.py#L276)): `detectors.reset()` và `memory.open_segment()` (mở đoạn nhớ mới, khởi động lại bộ phát hiện); `model.reset_average()` (đặt lại Polyak θ̄ ← θ); `_boost_left = N` (N = 50 phiên tiếp theo, mẫu mới học m = 2 lần). |
+| Ba việc khi phát hiện drift | `ContinualLearner.learn` ([continual.py:218](../module-3/final/experiment/continual.py#L218)): `detectors.reset()` và `memory.open_segment()` (mở đoạn nhớ mới, khởi động lại bộ phát hiện); `model.reset_average()` (đặt lại Polyak θ̄ ← θ); `_boost_left = N` (N = 50 phiên tiếp theo, mẫu mới học m = 2 lần). |
 
 **Trí tuệ nhân tạo có thể giải thích (XAI).** Mục này trong quyển đang trống; code tương ứng:
 
@@ -229,8 +228,8 @@ File gồm ba phần:
 | Bước 1: thu thập, xử lý, lưu trữ | `collector.collect_all` → `cleaner.align` → `quality` → `storage` (module-1); lịch chạy `scheduler.py`, `scripts/daily.py`. |
 | Bước 2: trích xuất đặc trưng | `formulas.compute` ([formulas.py:222](../module-1/features/formulas.py#L222)), `builder.rebuild_feature_store` ([builder.py:115](../module-1/features/builder.py#L115)) → bảng `features_daily`. |
 | Bước 3: Online và Continual Learning | Thực nghiệm: `runner.run` + `continual.py`. Chạy hằng ngày: `forecast.forecast_live`. |
-| Bước 4: XAI | `forecast_xai.compute_payload` ([forecast_xai.py:75](../module-3/final/experiment/forecast_xai.py#L75)) gọi các hàm trong `xai/`. |
-| Kết quả đầu ra (log return dự báo, giá quy đổi, giải thích) | `forecast.payload` ([forecast.py:346](../module-3/final/experiment/forecast.py#L346)) và `forecast_xai.combine` → `forecast_xai_latest.json` → API 8001 → web 8000. |
+| Bước 4: XAI | `forecast_xai.compute_payload` ([forecast_xai.py:90](../module-3/final/experiment/forecast_xai.py#L90)) gọi các hàm trong `xai/`. |
+| Kết quả đầu ra (log return dự báo, giá quy đổi, giải thích) | `forecast.payload` ([forecast.py:340](../module-3/final/experiment/forecast.py#L340)) và `forecast_xai.combine` → `forecast_xai_latest.json` → API 8001 → web 8000. |
 
 **Xây dựng bộ dữ liệu.** Mục này trong quyển đang trống; code tương ứng:
 
@@ -242,7 +241,7 @@ File gồm ba phần:
 **Cấu hình phần cứng và phần mềm**
 
 - Phiên bản thư viện trong `.venv` của module-3 khớp bảng: Python 3.11.9, NumPy 2.4.6, pandas 2.3.3, SciPy 1.17.1, scikit-learn 1.9.1, CapyMOA 0.15.1.
-- Phiên bản thư viện của mỗi lượt chạy được ghi trong `run_info.json` của lượt đó (`provenance`, [run.py:52](../module-3/final/experiment/run.py#L52)).
+- Phiên bản thư viện của mỗi lượt chạy được ghi trong `run_info.json` của lượt đó (`provenance`, [run.py:49](../module-3/final/experiment/run.py#L49)).
 
 **Đánh giá các phương pháp huấn luyện: P1, P2, P3, B1, B2**
 
@@ -250,9 +249,9 @@ File gồm ba phần:
 |---|---|
 | P1: pretrain rồi đóng băng | `run`: `p1 = base.clone()`, chỉ `predict`. |
 | P2: Online learning | `run`: `p2.train` + `p2.end_session` mỗi phiên. |
-| P3: Online Continual learning | `run`: `ContinualLearner.learn` ([continual.py:276](../module-3/final/experiment/continual.py#L276)). |
-| Pretrain trên giai đoạn ban đầu (thiết kế A: 2003–2008, test từ 2009) | `designs.A` trong `experiment.yaml`; `pretrain` ([runner.py:43](../module-3/final/experiment/runner.py#L43)). |
-| B1 (dự báo 0), B2 (trung bình lịch sử) | `benchmarks` ([tables.py:59](../module-3/final/experiment/tables.py#L59)). |
+| P3: Online Continual learning | `run`: `ContinualLearner.learn` ([continual.py:218](../module-3/final/experiment/continual.py#L218)). |
+| Pretrain trên giai đoạn ban đầu (thiết kế A: 2003–2008, test từ 2009) | `designs.A` trong `experiment.yaml`; `pretrain` ([runner.py:38](../module-3/final/experiment/runner.py#L38)). |
+| B1 (dự báo 0), B2 (trung bình lịch sử) | `benchmarks` ([tables.py:58](../module-3/final/experiment/tables.py#L58)). |
 | P3-NR (P3 không replay) | Biến thể `p3_k0` (k = 0) trong [variants.py](../module-3/final/experiment/variants.py); kết quả ở `results/variants/A/p3_k0/`. |
 
 **Cấu hình các siêu tham số (bảng siêu tham số)**
@@ -262,16 +261,16 @@ File gồm ba phần:
 | SGD, PA, ARF, SGBR | `experiment.yaml` (tham số cố định, lưới) + `tuned.yaml` (giá trị chọn) | `tune.py`: học 2003–2006, thi thử MAE trên 2007–2008; chênh < 0,1% thì lấy giá trị đơn giản hơn. |
 | Replay (k, Q, decay, f) | k ở `tuned.yaml`; Q, decay, f ở `experiment.yaml` | k tune cùng `tune.py`; còn lại cố định. |
 | Phản ứng drift (m, N, warmup, cooldown) | m, N ở `tuned.yaml`; warmup, cooldown ở `experiment.yaml` | m, N tune cùng `tune.py`. |
-| Bộ phát hiện | `detectors.yaml`; KS ở `experiment.yaml` (`feature_ks`) | `calibrate_detectors.py` trên dữ liệu giả lập. |
+| Bộ phát hiện | `detectors.yaml` | `calibrate_detectors.py` trên dữ liệu giả lập. |
 | Lưu ý: tắt phát hiện drift bên trong cây | `_arf`: `disable_drift_detection=True`, `disable_background_learner=True`, Page-Hinkley của cây đặt ngưỡng không bao giờ đạt; `_sgbr`: Page-Hinkley của FIMT-DD tắt (`-h NEVER`). |
 
 **Thang đo đánh giá**
 
 | Trong báo cáo | Code |
 |---|---|
-| e_t = y_t − ŷ_t; MAE, MSE, RMSE | `point_metrics` ([metrics.py:27](../module-3/final/experiment/metrics.py#L27)). |
-| DA; dự báo bằng 0 tính là sai | `direction_hits` ([metrics.py:20](../module-3/final/experiment/metrics.py#L20)); phiên có y = 0 bị bỏ khỏi DA. |
-| Thời gian cập nhật T | `cost.online` (P2, P3, P3-NR (`p3_k0`): bấm giờ từng lần học) và `cost.retrain` (P1-R: train lại từ đầu) ([cost.py:115](../module-3/final/experiment/cost.py#L115), [:218](../module-3/final/experiment/cost.py#L218)). |
+| e_t = y_t − ŷ_t; MAE, MSE, RMSE | `point_metrics` ([metrics.py:24](../module-3/final/experiment/metrics.py#L24)). |
+| DA; dự báo bằng 0 tính là sai | `direction_hits` ([metrics.py:17](../module-3/final/experiment/metrics.py#L17)); phiên có y = 0 bị bỏ khỏi DA. |
+| Thời gian cập nhật T | `cost.online` (P2, P3, P3-NR (`p3_k0`): bấm giờ từng lần học) và `cost.retrain` (P1-R: train lại từ đầu) ([cost.py:106](../module-3/final/experiment/cost.py#L106), [:194](../module-3/final/experiment/cost.py#L194)). |
 | Dung lượng dữ liệu tối thiểu | [min_storage.py](../module-3/final/experiment/min_storage.py). |
 | Đánh giá kết quả XAI | Mục trong quyển đang trống. Code có `check_with_shap` (attribution khớp SHAP), `validate_output` (lời giải thích không bịa số), test `tests/test_xai.py`. |
 
@@ -280,7 +279,7 @@ File gồm ba phần:
 - Lượt chạy: `python -m final.experiment.run --design A`, `python -m final.experiment.variants --variant p3_k0 --design A`.
 - Dự báo từng phiên: `results/A/<model>/seed1/predictions.csv`; P3-NR: `results/variants/A/p3_k0/<model>/seed1/predictions.csv`.
 - Bảng số: `tables.py` → `results/metrics_all_pipelines.md`, phần thiết kế A, seed 1. Số của SGD trong báo cáo khớp file này (ví dụ P2: MAE 0,7761, DA 52,96).
-- Hình so sánh với B2: `figure_hist_mean_A` ([figures.py:497](../module-3/final/experiment/figures.py#L497)) → `results/figures/fig6_A_vs_hist_mean.png`.
+- Hình so sánh với B2: `figure_hist_mean_A` ([figures.py:179](../module-3/final/experiment/figures.py#L179)) → `results/figures/fig6_A_vs_hist_mean.png`.
 
 **Kết quả thử nghiệm: hiệu năng và tài nguyên**
 
@@ -294,7 +293,7 @@ File gồm ba phần:
 - Mốc drift của lượt chính: `results/A/sgd/seed1/drift_events.csv` (cột `timestamp`, `kinds`).
 - Hình: [drift_figure.py](../module-3/final/experiment/drift_figure.py) → `results/figures/fig8_drift_detected_A_sgd.png`; script chạy lại bộ phát hiện và dừng nếu mốc lệch file CSV.
 - Bốn mốc 26/10/2011, 24/04/2020, 28/05/2025, 02/04/2026 lấy từ file này.
-- Độ trễ "khoảng 30 ngày" và việc bỏ sót đợt 2013: so mốc phát hiện với mốc sự kiện D9 bằng `drift_hits` ([metrics.py:151](../module-3/final/experiment/metrics.py#L151)), bảng `results/A/summary/drift_hits.csv` (trúng 2/5 sự kiện, trễ 36 và 33 phiên).
+- Độ trễ "khoảng 30 ngày" và việc bỏ sót đợt 2013: đếm số phiên (theo ngày trong `predictions.csv`) từ sự kiện đến mốc phát hiện: 06/09/2011 → 26/10/2011 là 36 phiên, 09/03/2020 → 24/04/2020 là 33 phiên; đợt 12/04/2013 không có mốc nào (giữa 26/10/2011 và 24/04/2020). Code so tự động (`drift_hits`, sự kiện D9) đã bỏ ngày 08/12/2026; bảng cũ `results/A/summary/drift_hits.csv` còn trong commit `88b9078`.
 
 **Xây dựng ứng dụng demo.** Mục này trong quyển đang trống; code tương ứng:
 
@@ -316,7 +315,7 @@ File gồm ba phần:
 
 ## Phần 3. Chỗ quyển đồ án và code chưa khớp
 
-1. **Công thức trọng số lấy mẫu replay thiếu dấu trừ.** Báo cáo viết `w(a) = max(f, e^{decay·a})`; code dùng `max(f, exp(−decay·tuổi))` ([continual.py:78](../module-3/final/experiment/continual.py#L78)). Viết như báo cáo thì mẫu càng cũ càng được ưu tiên, ngược với câu ngay sau ("các mẫu càng gần đây sẽ càng được ưu tiên").
+1. **Công thức trọng số lấy mẫu replay thiếu dấu trừ.** Báo cáo viết `w(a) = max(f, e^{decay·a})`; code dùng `max(f, exp(−decay·tuổi))` ([continual.py:73](../module-3/final/experiment/continual.py#L73)). Viết như báo cáo thì mẫu càng cũ càng được ưu tiên, ngược với câu ngay sau ("các mẫu càng gần đây sẽ càng được ưu tiên").
 2. **Cột "P1" trong bảng thời gian cập nhật không phải P1 của bảng độ chính xác.** P1 trong bảng độ chính xác là mô hình đóng băng, không bao giờ cập nhật. Thời gian 3,00 ms / 675 ms / 3.312 ms (số thiết kế B đang có trong báo cáo) là của P1-R (train lại từ đầu mỗi ngày trên mọi phiên đã có nhãn, `cost.retrain`). Nên ghi rõ là P1 khi train lại, hoặc đổi tên cột thành P1-R.
 3. **Thứ tự các bước tại một phiên.** Báo cáo mô tả học nhãn yₜ ngay sau khi dự báo ŷₜ. Trong code, nhãn của phiên t chỉ biết ở phiên t + 1, nên tại phiên t mô hình học nhãn của t − 1 trước rồi mới dự báo t (`run`). Báo cáo có nói "nhãn trễ một phiên" ở chương 1, nhưng hình và các bước (1)–(4) ở chương 2 chưa thể hiện. Báo cáo cũng chưa nhắc phiên đề thi: cứ 10 phiên test có 1 phiên chỉ chấm, không ai được học (D5).
 4. **Mô hình LLM** (phần XAI và Agent, của thành viên khác: báo họ). Bảng phần mềm ghi `claude-haiku-5-5`. Đó là mặc định của Agent module-1 (`LLM_MODEL` trong `data_agent/config.py`); phần giải thích XAI của module-3 mặc định `claude-opus-5-5` (`DEFAULT_MODEL` trong `xai/llm.py`).

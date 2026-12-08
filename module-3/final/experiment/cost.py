@@ -10,9 +10,9 @@ từ 2009 đến phiên cuối của snapshot, bỏ các phiên đề thi D5 (c�
 =============  ======================================================================================================
 P1             đóng băng: không cập nhật gì
 P1-R           chính model online của P1, mỗi phiên train lại TỪ ĐẦU trên mọi nhãn đã biết, trừ phiên đề thi (như
-               ``run_offline_retrain`` với ``every`` = 1: tuyến tính 5 vòng, cây 1 vòng, cùng bộ chuẩn hoá đóng băng)
+               ``runner.pretrain`` trên mọi nhãn đã biết: tuyến tính 5 vòng, cây 1 vòng, cùng bộ chuẩn hoá đóng băng)
 P2             học 1 mẫu mới (1 lời gọi ``train``)
-P3             như P2 + ôn k = 2 mẫu cũ + bộ phát hiện drift + KS mỗi 20 phiên; sau drift học mẫu mới m = 2 lần, N = 50 phiên
+P3             như P2 + ôn k = 2 mẫu cũ + bộ phát hiện drift; sau drift học mẫu mới m = 2 lần, N = 50 phiên
 P3-NR (p3_k0) P3 không replay (k = 0, ``variants.py``): giữ bộ phát hiện drift và phản ứng khi drift
 =============  ======================================================================================================
 
@@ -50,8 +50,7 @@ import numpy as np
 import pandas as pd
 
 from final.experiment.config import RESULTS_DIR, load_detectors, load_experiment, load_tuned
-from final.experiment.continual import ContinualConfig, ContinualLearner, DetectorConfig, DriftDetectors, \
-    FeatureShiftWarning
+from final.experiment.continual import ContinualConfig, ContinualLearner, DetectorConfig, DriftDetectors
 from final.experiment.data import Dataset, Design, Prepared, prepare
 from final.experiment.models import Model, model_params
 from final.experiment.runner import pretrain
@@ -95,21 +94,17 @@ def without_memory(learner: ContinualLearner) -> ContinualLearner:
 # ------------------------------------------------------------------------------------------------- vòng online
 
 def _continual(model: Model, continual: ContinualConfig, detectors: DetectorConfig, prepared: Prepared,
-               ks: dict, seed: int) -> ContinualLearner:
+               seed: int) -> ContinualLearner:
     """P3 (hoặc biến thể) dựng giống hệt ``runner.run``."""
-    learner = ContinualLearner(
-        model, continual, DriftDetectors(detectors, prepared.error_scale),
-        FeatureShiftWarning(prepared.X[prepared.pretrain_idx], ks["window"], ks["every"], ks["alpha"],
-                            ks["min_ratio"]),
-        np.random.default_rng(seed),
-    )
+    learner = ContinualLearner(model, continual, DriftDetectors(detectors, prepared.error_scale),
+                               np.random.default_rng(seed))
     learner.remember_pretrain(prepared.X[prepared.pretrain_idx], prepared.y_scaled[prepared.pretrain_idx],
                               prepared.pretrain_idx)
     return learner
 
 
 def online(prepared: Prepared, name: str, params: dict, continual: ContinualConfig, continual_k0: ContinualConfig,
-           detectors: DetectorConfig, ks: dict) -> tuple[pd.DataFrame, dict, pd.DataFrame, dict]:
+           detectors: DetectorConfig) -> tuple[pd.DataFrame, dict, pd.DataFrame, dict]:
     """Vòng prequential của P2 / P3 / P3-k0, bấm giờ từng lời gọi học. Trả (theo phiên, dự báo, dung lượng theo
     thời gian, các model cuối)."""
     timing = {}
@@ -121,8 +116,8 @@ def online(prepared: Prepared, name: str, params: dict, continual: ContinualConf
     timing["pretrain_p1"] = time.perf_counter() - start
 
     p2 = base.clone()
-    p3 = _continual(base.clone(), continual, detectors, prepared, ks, SEED)
-    p3k0 = _continual(base.clone(), continual_k0, detectors, prepared, ks, SEED)
+    p3 = _continual(base.clone(), continual, detectors, prepared, SEED)
+    p3k0 = _continual(base.clone(), continual_k0, detectors, prepared, SEED)
     X, y, ys, sigma = prepared.X, prepared.y, prepared.y_scaled, prepared.sigma
     forecasts = {"p1": {}, "p2": {}, "p3": {}, "p3_k0": {}}
     rows: list[dict] = []
@@ -138,13 +133,11 @@ def online(prepared: Prepared, name: str, params: dict, continual: ContinualConf
             p2.end_session()
             row["p2_us"] = (time.perf_counter_ns() - s) / 1e3
             for key, learner in (("p3", p3), ("p3_k0", p3k0)):
-                calls, ks_count = learner.n_train_calls, learner.feature_warning._count
+                calls = learner.n_train_calls
                 s = time.perf_counter_ns()
                 learner.learn(X[t], ys[t], y[t], forecasts[key][t], t)
                 row[f"{key}_us"] = (time.perf_counter_ns() - s) / 1e3
                 row[f"{key}_calls"] = learner.n_train_calls - calls
-                fw = learner.feature_warning
-                row[f"{key}_ks"] = len(fw.recent) == fw.recent.maxlen and (ks_count + 1) % fw.every == 0
         finally:
             gc.enable()
         rows.append(row)
@@ -240,15 +233,12 @@ def summarize(per_session: dict[str, pd.DataFrame]) -> pd.DataFrame:
         for key in ("p2", "p3", "p3_k0"):
             rows.append({"model": name, "pipeline": key, "sessions": len(frame), **_q(frame[f"{key}_us"])})
         for key in ("p3", "p3_k0"):
-            calm = frame[(frame[f"{key}_calls"] == frame[f"{key}_calls"].min()) & ~frame[f"{key}_ks"]]
+            calm = frame[frame[f"{key}_calls"] == frame[f"{key}_calls"].min()]
             boosted = frame[frame[f"{key}_calls"] > frame[f"{key}_calls"].min()]
-            ks_rows = frame[frame[f"{key}_ks"]]
             rows.append({"model": name, "pipeline": f"{key} (phiên thường)", "sessions": len(calm),
                          **_q(calm[f"{key}_us"])})
             rows.append({"model": name, "pipeline": f"{key} (phiên tăng cường sau drift)", "sessions": len(boosted),
                          **_q(boosted[f"{key}_us"])})
-            rows.append({"model": name, "pipeline": f"{key} (phiên có kiểm định KS)", "sessions": len(ks_rows),
-                         **_q(ks_rows[f"{key}_us"])})
     return pd.DataFrame(rows)
 
 
@@ -265,13 +255,12 @@ def main() -> None:
     detectors = DetectorConfig.from_dict(detector_cfg)
     continual = ContinualConfig.build(config["continual"], **tuned["continual"])
     continual_k0 = ContinualConfig.build(config["continual"], **{**tuned["continual"], "k": 0})
-    ks = config["continual"]["feature_ks"]
     out_dir.mkdir(parents=True, exist_ok=True)
 
     per_session, retrain_rows, storage_rows, growth_rows, checks = {}, [], [], [], {}
     for name in args.models:
         params = model_params(config["models"][name], tuned["models"][name])
-        frame, forecasts, growth, final = online(prepared, name, params, continual, continual_k0, detectors, ks)
+        frame, forecasts, growth, final = online(prepared, name, params, continual, continual_k0, detectors)
         checks[name] = check_same(prepared, name, forecasts)
         per_session[name] = frame
         growth_rows.append(growth.assign(model=name))
@@ -289,7 +278,7 @@ def main() -> None:
             raw_nomem, gz_nomem = serialized(without_memory(learner))
             storage_rows.append({"model": name, "pipeline": key, "part": "bộ nhớ replay",
                                  "raw": raw_all - raw_nomem, "gz": gz_all - gz_nomem, **replay_stats(learner)})
-            storage_rows.append({"model": name, "pipeline": key, "part": "phát hiện drift + KS + khác",
+            storage_rows.append({"model": name, "pipeline": key, "part": "phát hiện drift + khác",
                                  "raw": raw_nomem - raw, "gz": gz_nomem - gz})
             storage_rows.append({"model": name, "pipeline": key, "part": "tổng trạng thái", "raw": raw_all,
                                  "gz": gz_all, "drift_events": len(learner.events)})

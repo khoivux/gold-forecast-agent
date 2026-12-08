@@ -70,10 +70,10 @@ RECENT = 60            # số phiên đã có nhãn gần nhất để tính MAE
 RECENT_EVENTS = 5      # số lần drift gần nhất ghi vào JSON
 OUT_DIR = FINAL / "data" / "processed"
 STATE_FILE = OUT_DIR / "forecast_state.pkl.gz"
-STATE_VERSION = 2      # 2: dữ liệu sống đọc từ database module-1, trạng thái cũ phải dựng lại
+STATE_VERSION = 3      # 2: dữ liệu sống đọc từ database module-1; 3: P3 bỏ cảnh báo KS. Đổi thì phải dựng lại
 SCHEMA_VERSION = 1
 LOG_COLUMNS = ["as_of", "generated_at", "p1", "p2", "p3", "sigma20", "gold_price", "drift_detected",
-               "last_drift", "feature_warning", "actual"]
+               "last_drift", "actual"]
 NOTES = [
     "Demo dùng SGD + P3 vì đề tài là online + continual; tổ hợp tốt nhất trên đoạn test là SGD + P2 "
     "(forecasts.p2).",
@@ -81,8 +81,8 @@ NOTES = [
     "(final/results/metrics_all_pipelines.md). Không dùng làm khuyến nghị giao dịch.",
     "drift_detected = P3 còn trong adapt_sessions lần học tăng cường sau lần xác nhận drift gần nhất. "
     "Các lần báo drift chủ yếu trùng những đợt biến động tăng.",
-    "signals theo cách gọi của M1: D1 drift feature (KS, chỉ cảnh báo), D2 concept drift (ADWIN + Page-Hinkley "
-    "trên |sai số|); D3 (tương quan) và D4 (giải thích) M3 không làm nên là n/a.",
+    "signals theo cách gọi của M1: D2 concept drift (ADWIN + Page-Hinkley trên |sai số|); D1 (drift feature), "
+    "D3 (tương quan) và D4 (giải thích) M3 không làm nên là n/a.",
     "Model được lưu sau mỗi lần chạy (forecast_state.pkl.gz); lần sau nạp lại, học nhãn mới rồi dự báo "
     "(model.update cho biết lần này học tăng dần hay dựng lại từ đầu và học bao nhiêu phiên).",
 ]
@@ -97,7 +97,6 @@ class Forecast:
     row: int                       # vị trí phiên cuối (chưa có nhãn) trong ``prepared.dates``
     forecasts: dict[str, float]    # p1, p2, p3 → log return dự báo của phiên kế tiếp
     boost_n: int                   # P3 học tăng cường trong ``boost_n`` lần học sau mỗi drift
-    ks_every: int                  # chu kỳ kiểm định KS của cảnh báo P(x)
 
     @property
     def as_of(self) -> pd.Timestamp:
@@ -114,11 +113,10 @@ def run_forecast(dataset: Dataset, config: dict, tuned: dict, detectors: dict, m
     prepared = prepare(dataset, Design.from_config(DESIGN, config), config)
     params = model_params(config["models"][model], tuned["models"][model])
     continual = ContinualConfig.build(config["continual"], **tuned["continual"])
-    ks = config["continual"]["feature_ks"]
-    result = run(prepared, model, params, continual, DetectorConfig.from_dict(detectors), seed, ks)
+    result = run(prepared, model, params, continual, DetectorConfig.from_dict(detectors), seed)
     x, sigma = prepared.X[row], prepared.sigma[row]
     forecasts = {p: float(result.models[p].predict(x) * sigma) for p in PIPELINES}
-    return Forecast(prepared, result, row, forecasts, continual.boost_n, int(ks["every"]))
+    return Forecast(prepared, result, row, forecasts, continual.boost_n)
 
 
 # --------------------------------------------------------------------------- học tăng dần: lưu / nạp trạng thái
@@ -189,7 +187,7 @@ def _result(state: LiveState, prepared: Prepared) -> RunResult:
     test = prepared.test_idx
     predictions = pd.DataFrame(
         {"y": prepared.y[test], **{p: [state.forecasts[p][t] for t in test] for p in PIPELINES},
-         "exam": prepared.exam[test], "regime": prepared.regime[test], "roll": prepared.roll[test]},
+         "exam": prepared.exam[test]},
         index=pd.Index(prepared.dates[test], name="timestamp"),
     )
     events = state.p3.events
@@ -198,7 +196,7 @@ def _result(state: LiveState, prepared: Prepared) -> RunResult:
                           "scored": [prepared.dates[e.step] >= prepared.design.test_start for e in events]})
     cost = {"sessions_learned": state.learned, "train_calls_p2": state.learned,
             "train_calls_p3": state.p3.n_train_calls}
-    return RunResult(predictions, drift, [prepared.dates[s] for s in state.p3.warnings], cost,
+    return RunResult(predictions, drift, cost,
                      models={"p1": state.p1, "p2": state.p2, "p3": state.p3.model},
                      live={"p1": state.p1, "p2": state.p2, "p3": state.p3, "forecasts": state.forecasts,
                            "learned": state.learned})
@@ -233,8 +231,7 @@ def step_forecast(state: LiveState, dataset: Dataset, config: dict) -> Forecast:
         pending = t
     state.dates = prepared.dates
     forecasts = {p: float(state.forecasts[p][row]) for p in PIPELINES}
-    return Forecast(prepared, _result(state, prepared), row, forecasts, state.p3.config.boost_n,
-                    state.p3.feature_warning.every)
+    return Forecast(prepared, _result(state, prepared), row, forecasts, state.p3.config.boost_n)
 
 
 def forecast_live(dataset: Dataset, config: dict, tuned: dict, detectors: dict, path: Path = STATE_FILE,
@@ -281,7 +278,6 @@ def drift_status(fc: Forecast) -> dict:
     - ``adapting``: P3 còn trong ``boost_n`` lần học tăng cường sau lần xác nhận drift gần nhất. Drift ở phiên s
       được xác nhận lúc học nhãn của s, nên đến phiên cuối P3 đã học ``sessions_ago`` = (phiên cuối − s) lần
       kể từ đó (tính cả lần học phiên s).
-    - ``feature_warning.active``: lần kiểm định KS gần nhất (mỗi ``ks_every`` lần học) có cảnh báo P(x).
     """
     dates, events = fc.prepared.dates, fc.result.drift_events
     last_event, adapting = None, False
@@ -292,24 +288,22 @@ def drift_status(fc: Forecast) -> dict:
         last_event = {"date": _day(stamp), "kinds": kinds, "sessions_ago": ago}
     recent = [{"date": _day(t), "kinds": k.split("+")}
               for t, k in zip(events["timestamp"].tail(RECENT_EVENTS), events["kinds"].tail(RECENT_EVENTS))]
-    warnings = fc.result.feature_warnings
-    warned = bool(warnings) and fc.row - int(dates.get_loc(warnings[-1])) <= fc.ks_every
     return {
         "adapting": bool(adapting),
         "adapt_sessions": int(fc.boost_n),
         "last_event": last_event,
         "recent_events": recent,
         "events_total": int(len(events)),
-        "feature_warning": {"active": bool(warned), "last_date": _day(warnings[-1]) if warnings else None},
     }
 
 
 def signals(drift: dict) -> dict:
     """Bốn tín hiệu theo cách gọi của M1 (``module-1/docs/m1_m2_collaboration_spec.md``): D1 drift feature,
-    D2 concept drift theo sai số, D3 drift tương quan, D4 drift giải thích. M3 không làm D3, D4."""
+    D2 concept drift theo sai số, D3 drift tương quan, D4 drift giải thích. M3 chỉ làm D2 (bỏ cảnh báo KS cho D1
+    ngày 08/12/2026), còn lại là n/a."""
     last = drift["last_event"]
     relation = drift["adapting"] and last is not None and "relation" in last["kinds"]
-    return {"D1": "warning" if drift["feature_warning"]["active"] else "ok",
+    return {"D1": "n/a",
             "D2": "drift" if relation else "ok", "D3": "n/a", "D4": "n/a"}
 
 
@@ -387,7 +381,7 @@ def log_record(body: dict) -> dict:
     return {"as_of": body["as_of"], "generated_at": body["generated_at"], **body["forecasts"],
             "sigma20": body["forecast"]["sigma20"], "gold_price": body["forecast"]["gold_price"],
             "drift_detected": body["drift_detected"], "last_drift": last["date"] if last else None,
-            "feature_warning": body["drift"]["feature_warning"]["active"], "actual": np.nan}
+            "actual": np.nan}
 
 
 def update_log(path: Path, record: dict, dataset: Dataset) -> pd.DataFrame:

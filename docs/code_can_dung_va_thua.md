@@ -66,9 +66,9 @@ Mọi file dưới đây nằm trong `module-3/final/`.
 | Phần | Vì sao phải giữ |
 |---|---|
 | Phiên đề thi D5 (`exam_mask` trong `data.py`, `exams: true` của thiết kế A) | Cứ 10 phiên test có 1 phiên chỉ chấm, không ai học. Bỏ đi thì P2, P3 học thêm các phiên đó và **mọi số trong Bảng 3‑4 và 3‑5 đổi**. |
-| `report.py` | `tables.py`, `figures.py`, `variants.py` import `MODEL`, `number`. Chỉ hàm `main` (sinh `summary_tables.md`) là không cần. |
+| `report.py` | Chỉ còn `MODEL`, `number`; `tables.py`, `figures.py`, `variants.py` import. |
 | `run.provenance`, `run.run_dir`, `run.MODELS` | `tables.py`, `figures.py`, `variants.py` đều import. |
-| `metrics.compare_pairs`, `forgetting_summary` | `variants.py` import để viết bảng so sánh biến thể. Bỏ thì `variants.py` lỗi, và không chạy lại được P3‑NR của Bảng 3‑4. |
+| `metrics.compare_pairs` | `variants.py` import để viết bảng so sánh biến thể. Bỏ thì `variants.py` lỗi, và không chạy lại được P3‑NR của Bảng 3‑4. |
 | `results/tuning/`, `results/calibration/` | Bằng chứng cho cách chọn các giá trị trong Bảng 3‑2. |
 | `results/A/<model>/seed1/predictions.csv`, `results/variants/A/p3_k0/` | `cost.check_same` so với chúng để chắc vòng đo thời gian đúng là pipeline thật. |
 
@@ -78,7 +78,7 @@ Mọi file dưới đây nằm trong `module-3/final/`.
 |---|---|
 | `experiment/forecast.py` | Dự báo hằng ngày bằng SGD + P3 trên thiết kế B. `forecast_xai.py` và `api.py` (phần XAI) import `MODEL`, `PIPELINE`, `RECENT`, `forecast_live`, `payload`, `run_forecast`, `log_record`, `update_log`, `_json_safe`. **Đổi tên hay chữ ký các hàm này phải báo Xuân.** |
 | Thiết kế B (`designs.B` trong `experiment.yaml`) | `forecast.py` chạy thiết kế này. |
-| CSV kết quả của B (`results/B/<model>/seed*/`, `results/B/summary/`, `results/variants/B/`, 6,5 MB, trong git) | `tests/test_forecast.py` đối chiếu `sgd/seed1`; `tables.py`, `report.py` đọc để sinh `metrics_all_pipelines.csv` (nguồn Bảng 3‑4) và `summary_tables.md`. Bỏ được cùng lúc với bảng 5 thiết kế (mục 3.2). |
+| CSV kết quả của B (`results/B/<model>/seed*/`, `results/variants/B/`, 6,5 MB, trong git) | `tests/test_forecast.py` đối chiếu `sgd/seed1`; `tables.py`, `report.py` đọc để sinh `metrics_all_pipelines.csv` (nguồn Bảng 3‑4) và `summary_tables.md`. Bỏ được cùng lúc với bảng 5 thiết kế (mục 3.2). |
 | `tests/test_experiment.py`, `tests/test_forecast.py`, `tests/test_figures.py` | Test phần mô hình. |
 
 ### 2.4. Chỗ phần mô hình phụ thuộc vào phần của thành viên khác
@@ -89,7 +89,6 @@ Không sửa các file này; nếu cần đổi thì báo người phụ trách.
 |---|---|
 | `data.py` | `m1_db` (đọc `features_daily` của module‑1), `snapshot.load_snapshot`, `data_config.load_config`, `features.schema.feature_names`, `TARGET`; danh sách và thứ tự feature ở `config/concepts.yaml` |
 | `min_storage.py` | `compute` trong `module-1/features/formulas.py` (công thức 21 feature) |
-| `figures.py` | `features.schema.load_concepts` (chỉ cho `fig3`, không vào báo cáo) |
 
 ---
 
@@ -103,9 +102,21 @@ Không sửa các file này; nếu cần đổi thì báo người phụ trách.
 | Đối chiếu offline theo lô (`offline_batch.py`, `offline_refit.py`, test, `results/offline_*`) và OFF‑R trong `cost.py` | Đã xoá. `cost.py` chạy lại trên A vẫn trùng kết quả đã lưu; số Bảng 3‑5 giữ bản đo cũ. |
 | Thiết kế B: model đã lưu (khoảng 180 MB, ngoài git), `results/cost/B/`, `fig7_pipeline_cost_B.png` | Đã xoá. CSV kết quả của B giữ lại (mục 2.3). |
 | `drift_detector_proposal.md`, `drift_metrics.md` | Chuyển sang `docs/`. |
+| Seed 2–5 của thiết kế A (`results/A/*/seed2..5`, `results/variants/A/p3_k0/*/seed2..5`), dòng `seeds:` trong `experiment.yaml`, `evaluate.seeds_table`, bảng trung bình 5 seed của `tables.py` | Đã xoá. Mọi bảng dùng seed 1. |
+| Biến thể P3‑D8 (`RegimeDrift`, `regime_drift`, `p3_d8`, `results/variants/*/p3_d8`) | Đã xoá. Bảng tổng hợp còn 4 pipeline, xếp hạng gộp còn 16 tổ hợp (thứ tự không đổi). |
+| Ma trận quên D5 (ảnh chụp model, `_forgetting_matrix`, `forgetting_summary`, `forgetting_*.csv`, `models/regime*`, `fig5`) | Đã xoá. Phiên đề thi D5 vẫn giữ (mục 2.2). |
+| Thiết kế S2012, S2016, S2020 (`experiment.yaml`, `results/S20xx`, `results/variants/S20xx`, khoảng 515 MB) | Đã xoá. `tables.py`, `report.py`, `fig4` còn A và B; xếp hạng gộp lấy trung bình qua 2 thiết kế. |
+| Mốc sự kiện D9 (`drift_events`, `event_hit_window`; `metrics.drift_hits`, `event_damage`; `drift_hits.csv`) | Đã xoá. Số "trễ 36 và 33 phiên, bỏ sót 2013" trong quyển kiểm lại bằng tay được (xem `doi_chieu`, mục Phát hiện drift). |
+| Phiên roll GC=F (`roll` trong yaml, `data.roll_mask`, cột `roll`, `metrics_no_roll.csv`) | Đã xoá; cột `roll` được cắt khỏi `predictions.csv` đã lưu. |
+| Train lại offline mỗi 63 phiên (`runner.run_offline_retrain`, `run.py --retrain`, `offline_retrain_every`, `p1_retrain.csv`) | Đã xoá. P1‑R của Bảng 3‑5 do `cost.retrain` đo, không đổi. |
+| `evaluate.py`, `results/<thiết kế>/summary/`, `report.main`, `summary_tables.md` | Đã xoá; `report.py` chỉ còn `MODEL`, `number`. |
+| Hình 1–4 (`figures.py`) và test của chúng | Đã xoá; `figures.py` còn hình 6 và các hàm định dạng mà `drift_figure.py` dùng. |
+| 8 chế độ D8 (`regimes` trong `experiment.yaml`, `data.regime_ids`, cột `regime` của `predictions.csv`, `by_regime.csv`, nền `fig1`) | Đã xoá; cột `regime` được cắt khỏi các `predictions.csv` đã lưu, các cột khác giữ nguyên. |
 
-Sau khi dọn, `metrics_all_pipelines.{csv,md}`, `results/cost/A/summary.csv`, `min_storage*`, `fig6`, `fig7`, `fig8` giống
-hệt từng byte bản trước.
+Sau đợt dọn thứ nhất (kiểm định, offline theo lô), `metrics_all_pipelines.{csv,md}`, `results/cost/A/summary.csv`,
+`min_storage*`, `fig6`, `fig7`, `fig8` giống hệt từng byte bản trước. Sau đợt thứ hai (seed 2–5, D8), runner chạy
+lại SGD trên A ra `predictions.csv` trùng từng byte; `metrics_all_pipelines.csv` chỉ mất dòng P3‑D8 và dòng trung bình
+5 seed; `fig2`, `fig6`, `fig7`, `fig8` không đổi (nhật ký mục 22).
 
 ### 3.2. Chưa dọn
 
@@ -114,35 +125,23 @@ nhầm một số mục là "bỏ được ngay"; bảng dưới đã sửa theo
 
 | Phần | Vì sao thừa | Phải sửa gì trước khi bỏ |
 |---|---|---|
-| Thiết kế **S2012, S2016, S2020** (`experiment.yaml`; `results/S20xx`, `results/variants/S20xx`, khoảng 510 MB) | Báo cáo chỉ dùng A (và B cho dự báo thật). | `run.py`, `tables.py`, `report.py` liệt kê các thiết kế này; `figures.figure_relative_mae` vẽ chúng. |
-| **Seed 2–5** (`results/A/*/seed2..5`, `results/variants/A/*/seed2..5`) | Báo cáo chỉ dùng seed 1. | Chỉ xoá file: bảng trung bình 5 seed của `tables.py` sẽ để trống, không lỗi. `seeds` trong `experiment.yaml` vẫn được `run.py`, `variants.py`, `evaluate.py` đọc. |
-| **Biến thể P3‑D8** (`RegimeDrift` trong `continual.py`, tham số `regime_drift` của `runner.run`, `p3_d8` trong `variants.py`, `results/variants/*/p3_d8`) | Báo cáo không nhắc. | `runner.py`, `variants.py`, `tables.py`, `figures.py` (đọc `VARIANTS`), `tests/test_experiment.py`. |
-| **Ma trận quên D5** (`snapshots`, `_forgetting_matrix` trong `runner.py`; `run.save_models`; `forgetting_summary`; `fig5`) | Báo cáo bàn về catastrophic forgetting nhưng không có số đo quên. Không đổi số dự báo. | `runner.py`, `run.py`, `evaluate.py`, `variants.py`, `figures.py`, `tests/test_experiment.py`. **Nên cân nhắc đưa vào báo cáo** vì đây là số đo duy nhất về "quên". |
-| **8 chế độ D8** (`regimes` trong `experiment.yaml`, `data.regime_ids`) | Chỉ dùng cho ma trận quên, P3‑D8 và nền `fig1`. | Đi cùng hai dòng trên; `runner.run` ghi cột `regime` vào `predictions.csv`. |
-| **Mốc sự kiện D9** (`drift_events`, `event_hit_window` trong `experiment.yaml`; `metrics.drift_hits`, `event_damage`; `fig2`) | Báo cáo đối chiếu mốc drift bằng tin tức, không dùng D9. | `evaluate.py`, `figures.py`. |
-| **Phiên roll GC=F** (`roll` trong `experiment.yaml`, `data.roll_mask`, `metrics_no_roll.csv`) | Báo cáo không nhắc. | `data.py`, `runner.py` (cột `roll`), `evaluate.py`, `tests/test_experiment.py`. |
-| **Offline train lại mỗi 63 phiên** (`runner.run_offline_retrain`, `run.py --retrain`, `p1_retrain.csv`, `evaluate.retrain_table`) | Bảng 3‑5 dùng P1‑R do `cost.retrain` tự đo. | `run.py`, `evaluate.py`. |
-| `evaluate.py` (thư mục `results/<thiết kế>/summary/`) | Bảng 3‑4 do `tables.py` đọc thẳng `predictions.csv`. | Không file code nào import nữa; `report.main` đọc `summary/`. Bỏ cùng `report.main`. |
-| Hàm `report.main` → `results/summary_tables.md` | Bảng cho nhật ký. | Chỉ bỏ được hàm `main`; module phải giữ (2.2). |
-| `figures.py`: `fig1` (sai số cộng dồn), `fig2` (drift kèm D9), `fig3` (trọng số theo concept), `fig4` (5 thiết kế), `fig5` (ma trận quên) | Không hình nào vào báo cáo; `fig2` đã được `fig8` thay. | `tests/test_figures.py` kiểm tra các hàm này. `fig3` có thể dùng cho hướng phát triển (báo cáo nhắc "đường đi trọng số theo concept"). |
-| `tables.py`: bảng 5 thiết kế, xếp hạng gộp, `metrics_all_pipelines_ranking.csv` | Báo cáo chỉ lấy bảng thiết kế A. | `figures.py` import `DESIGNS`, `PIPELINES`, `BEST`, `DEMO`. |
+| `tables.py`: bảng thiết kế B, xếp hạng gộp, `metrics_all_pipelines_ranking.csv` | Báo cáo chỉ lấy bảng thiết kế A. | Chờ quyết định về thiết kế B; `figures.py` chỉ còn import `BEST`. |
 | **`module-3/experiments/`** (74 MB: vòng thử 1–38, `feature_trials/`, `p3_trials/`) | Thí nghiệm cũ; `final/` không import gì từ đây. | Chỉ xoá file, nhưng thư mục có `config/concepts_module2.yaml` và `docs/CONCEPT_module2.md` do Khôi chuyển từ module‑2 sang (phần XAI cũ): hỏi nhóm trước. Cách an toàn là gắn git tag lưu trữ như `archive/module-2`. |
 
 ---
 
 ## 4. Lưu ý khi dọn
 
-1. **"Thừa với báo cáo" không có nghĩa là nên xoá ngay.** 5 thiết kế, 5 seed và ma trận quên là bằng chứng khi hội đồng hỏi "kết quả có ổn định không", "P3 có thật sự kém P2 không", "replay có chống
-   quên không". Nên gắn một git tag lưu trữ rồi mới dọn, hoặc đưa một phần vào phụ lục.
+1. **"Thừa với báo cáo" không có nghĩa là nên xoá ngay.** Seed 2–5, ma trận quên và S2012/S2016/S2020 đã xoá
+   (08/12/2026) nhưng CSV kết quả vẫn còn trong commit `88b9078` nếu cần lấy lại.
 2. **Diebold–Mariano** vẫn có trong danh mục từ viết tắt và tài liệu tham khảo [60] của quyển. Code đã bỏ kiểm định,
    nên cần xoá hai chỗ đó trong file docx.
-3. **Còn lại để dọn (bước 3):** bỏ P3‑D8, ma trận quên, D9, roll, train lại mỗi 63 phiên khỏi `runner.py`, `run.py`,
-   `variants.py`, `figures.py` và test; rồi `evaluate.py`, `report.main`, bảng 5 thiết kế.
+3. **Còn lại, chờ nhóm quyết định:** thiết kế B hay A_noexam cho dự báo hằng ngày; `module-3/experiments/`.
 
-   Sau mỗi bước chạy lại `pytest` của module‑3 và `tables.py`, rồi so `metrics_all_pipelines.csv` với bản cũ (phải
-   giống hệt).
-4. Dung lượng lớn nhất là model ARF/SGBR đã lưu: `results/A/arf` 1,1 GB, `results/A/sgbr` 2,8 GB. Phần này đã bị
-   `.gitignore` loại khỏi git, chỉ chiếm chỗ trên máy.
+   Sau mỗi bước chạy lại `pytest` của module‑3 và `tables.py`, rồi so các dòng seed 1 của
+   `metrics_all_pipelines.csv` với bản cũ (phải giống hệt).
+4. Sau khi bỏ seed 2–5 và ảnh chụp model, `results/` còn 674 MB (trước 4,4 GB); `results/A/arf` 40 MB,
+   `results/A/sgbr` 101 MB. Model đã lưu bị `.gitignore` loại khỏi git, chỉ chiếm chỗ trên máy.
 
 ---
 

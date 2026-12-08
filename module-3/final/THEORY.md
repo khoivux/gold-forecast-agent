@@ -132,11 +132,10 @@ Ba yêu cầu để so sánh công bằng:
 
 **Biến thể đối chiếu** (làm sau khi đã có kết quả, `experiment/variants.py`):
 
-- **P3 không replay** (k = 0): giữ bộ phát hiện drift và phản ứng khi drift, bỏ ôn mẫu cũ.
-- **P3-D8**: drift được báo đúng 7 lần đổi chế độ D8 (biết trước), thay cho bộ phát hiện.
+- **P3 không replay** (P3-NR, k = 0): giữ bộ phát hiện drift và phản ứng khi drift, bỏ ôn mẫu cũ.
 
-**Offline train lại định kỳ** (D12, phân tích phụ): P1 được train lại từ đầu mỗi 63 phiên trên cửa sổ mở rộng, để kiểm
-tra rằng P1 không thua chỉ vì là bản offline yếu nhất.
+**Offline train lại định kỳ** (D12, phân tích phụ, đã bỏ khỏi code ngày 08/12/2026): P1 được train lại từ đầu mỗi 63
+phiên trên cửa sổ mở rộng. Chi phí train lại (P1-R) nay do `cost.py` đo riêng.
 
 ---
 
@@ -171,7 +170,7 @@ rồi chia fold nghĩa là dùng tương lai để dự báo quá khứ, tức r
 | Độ trễ công bố từng chuỗi | Dùng số liệu chưa công bố ở thời điểm dự báo |
 | Trễ nhãn 1 phiên | Học nhãn chưa biết |
 | Phiên đề thi D5 không ai học | Đề thi đo quên bị lẫn vào dữ liệu học (kể cả bộ nhớ replay, bộ phát hiện drift) |
-| Chấm lại sau khi bỏ phiên roll GC=F | Nhãn bị nhiễm khi hợp đồng tương lai chuyển kỳ hạn (~3 phiên đầu các tháng 2, 4, 6, 8, 10, 12) |
+| Chấm lại sau khi bỏ phiên roll GC=F (đã bỏ khỏi code 08/12/2026) | Nhãn bị nhiễm khi hợp đồng tương lai chuyển kỳ hạn (~3 phiên đầu các tháng 2, 4, 6, 8, 10, 12) |
 | Test tự động | Đổi nhãn tương lai không đổi dự báo quá khứ; đổi nhãn phiên đề thi không đổi dự báo nào |
 
 ---
@@ -340,8 +339,8 @@ Viết $P(x, y) = P(x)\,P(y \mid x)$ thì có ba nguồn:
 
 - **Cụm biến động** làm phân phối của $|e_t|$ đổi liên tục ngay cả khi quan hệ không đổi. Bộ phát hiện nhìn độ lớn sai
   số vì vậy dễ nhầm biến động với drift thật (mục 8–9).
-- **Chế độ thị trường:** dự án dùng 8 chế độ D8 đặt theo lịch sử, chỉ để đánh giá (chụp model, đề thi đo quên, báo cáo
-  theo giai đoạn):
+- **Chế độ thị trường:** giá vàng 2009–2026 đi qua các giai đoạn dưới đây (chỉ để mô tả; trước đây là 8 chế độ D8
+  dùng cho ma trận quên và biến thể P3-D8, đã bỏ khỏi code ngày 08/12/2026):
 
 | Chế độ | Giai đoạn | Mô tả |
 |---|---|---|
@@ -354,7 +353,7 @@ Viết $P(x, y) = P(x)\,P(y \mid x)$ thì có ba nguồn:
 | 7 | 01/2022 – 12/2023 | Fed siết, lãi suất thực tăng |
 | 8 | 01/2024 – nay | Đỉnh liên tiếp, ngân hàng trung ương mua |
 
-- **Sự kiện D9** (để so với mốc drift P3 tự phát hiện): 06/09/2011 (đỉnh vàng), 12/04/2013 (vàng sập), 09/03/2020
+- **Sự kiện D9** (để so với mốc drift P3 tự phát hiện; bảng so tự động đã bỏ khỏi code ngày 08/12/2026): 06/09/2011 (đỉnh vàng), 12/04/2013 (vàng sập), 09/03/2020
   (COVID), 16/03/2022 (Fed bắt đầu tăng lãi suất), 01/03/2024 (vàng phá đỉnh). Trúng nếu phát hiện trong 60 phiên sau
   sự kiện.
 
@@ -395,20 +394,13 @@ $$m_T = \sum_{t=1}^{T}\big(x_t - \bar x_t - \delta\big), \qquad \text{báo nếu
 Đây là kiểm định **một phía** (phát hiện tăng). Muốn phát hiện cả giảm thì chạy thêm một bộ trên $-x_t$. Bản của MOA
 không trừ mức thấp nhất mà dùng trung bình chạy làm mốc, nên lực phát hiện thấp hơn bản gốc.
 
-### 8.4 Kiểm định Kolmogorov–Smirnov cho đầu vào
-
-KS hai mẫu (Kolmogorov 1933; Smirnov 1948) so hai phân phối bằng khoảng cách lớn nhất giữa hai hàm phân phối tích luỹ:
-$D = \sup_x |F_1(x) - F_2(x)|$. Áp cho từng feature giữa cửa sổ tham chiếu và cửa sổ gần nhất; vì kiểm 21 feature cùng
-lúc nên dùng ngưỡng Bonferroni $\alpha/21$ (Dunn 1961).
-
-### 8.5 Trong dự án: bộ phát hiện của P3
+### 8.4 Trong dự án: bộ phát hiện của P3
 
 | Nhãn | Dòng theo dõi | Bộ phát hiện | Tham số |
 |---|---|---|---|
 | `relation` (quan hệ) | $\min(\lvert e_t\rvert / s,\ 1)$, $s$ = 3 × độ lệch chuẩn lợi suất đoạn pretrain | ADWIN **hoặc** Page-Hinkley | ADWIN $\delta = 0{,}05$; PH $\delta = 0{,}005$, $\lambda = 25$ |
 | `mean` (trung bình lợi suất) | $y_t/\sigma^{20}_t$, kẹp ±5 | 2 Page-Hinkley (tăng, giảm) | $\delta = 0{,}05$, $\lambda = 40$ |
 | `volatility` (biến động) | $\min(\lvert y_t\rvert / s,\ 1)$ | ADWIN | $\delta = 0{,}05$ |
-| (không nhãn) | 21 feature | KS, cửa sổ 200 phiên, xét mỗi 20 phiên, cần ≥ 30% feature lệch | **chỉ cảnh báo** |
 
 - Xác nhận drift khi bất kỳ loại nào báo, trừ 200 phiên khởi động và 50 phiên nghỉ sau lần drift trước.
 - **Hiệu chuẩn ngưỡng** trên dữ liệu giả lập Student-t(4) (100 dòng, 4.487 phiên, đổi tại phiên 2.000): chọn $\lambda$
@@ -501,7 +493,7 @@ P3 = P2 + hai cơ chế:
    - đặt lại trung bình Polyak ($\bar w \leftarrow w$);
    - **tăng tốc học**: trong $N$ phiên tiếp theo, học mẫu mới $m$ lần thay vì 1 lần.
 
-Thứ tự trong một phiên: kiểm tra đầu vào (KS) → cập nhật bộ phát hiện → (nếu drift: phản ứng) → học mẫu mới (1 hoặc
+Thứ tự trong một phiên: cập nhật bộ phát hiện → (nếu drift: phản ứng) → học mẫu mới (1 hoặc
 $m$ lần) → ôn $k$ mẫu cũ → cất mẫu mới vào đoạn nhớ hiện tại.
 
 **Trong dự án:** $k = 2$, $m = 2$, $N = 50$ (tune trên 2003–2008, một giá trị chung cho 4 model). Mỗi phiên P3 có
@@ -521,17 +513,12 @@ khoảng 3 lần cập nhật so với 1 lần của P2 (khoảng 12.300 so vớ
 **Trong dự án:** $Q = 500$, decay $= 0{,}0005$ (thời gian bán huỷ $\ln 2/0{,}0005 \approx 1.386$ phiên, khoảng 5,5 năm),
 sàn $f = 0{,}05$. Thực tế (thiết kế A, seed 1): 38% số mẫu được ôn là dữ liệu 2003–2008, tuổi trung vị khoảng 6,5 năm.
 
-### 10.4 Đo quên
+### 10.4 Đo quên (đã bỏ)
 
-- Cuối mỗi chế độ $i$ (trong 8 chế độ D8), chụp model của từng pipeline.
-- Ma trận $R$: $R_{i,j}$ = MAE của ảnh chụp cuối chế độ $i$ trên các **phiên đề thi** của chế độ $j$ (đề thi = mỗi phiên
-  thứ 10 trong đoạn test, không pipeline nào học).
-- **Quên của chế độ $j$** = $R_{\text{cuối}, j} - R_{j,j}$: model cuối cùng làm bài của chế độ $j$ kém đi bao nhiêu so với
-  lúc vừa học xong chế độ đó. Dương là có quên. Trung bình các giá trị này giống chỉ số BWT (backward transfer;
-  Lopez-Paz & Ranzato 2017), đổi dấu vì MAE càng thấp càng tốt.
-- P1 không học thêm nên 8 ảnh chụp giống hệt nhau, quên = 0.
-
-**Lưu ý:** vòng thẩm định cho thấy phép đo này kém nhạy (mức nhỏ nhất phân biệt được 0,5–18% MAE tuỳ model).
+Bản trước đo quên bằng ma trận 8 × 8: chụp model cuối mỗi chế độ D8, chấm trên các phiên đề thi D5 của
+từng chế độ, quên của chế độ $j$ = $R_{	ext{cuối}, j} - R_{j,j}$ (giống BWT của Lopez-Paz & Ranzato 2017, đổi dấu).
+Đã bỏ khỏi code ngày 08/12/2026: báo cáo không dùng số này, và vòng thẩm định cho thấy phép đo kém nhạy (mức nhỏ
+nhất phân biệt được 0,5–18% MAE tuỳ model). Phiên đề thi D5 vẫn giữ ở thiết kế A.
 
 ### 10.5 Vì sao ở đây replay làm kém đi
 
@@ -671,17 +658,16 @@ các cách dự báo thường chỉ vài phần nghìn, nên không thể kết
 
 ## 13. Thiết kế thí nghiệm
 
-### 13.1 Năm thiết kế đánh giá
+### 13.1 Thiết kế đánh giá
 
 | Thiết kế | Đoạn test | Số phiên | P1 học trên | P2, P3 | Vai trò |
 |---|---|---|---|---|---|
-| **A** | 02/01/2009 → 05/11/2026 | 4.487 | 2003–2008 | Học online từ 2009, chấm từ đầu | **Chính**: qua 8 chế độ, có đo quên |
+| **A** | 02/01/2009 → 05/11/2026 | 4.487 | 2003–2008 | Học online từ 2009, chấm từ đầu | **Chính** |
 | B | 02/01/2024 → 05/11/2026 | 716 | 2003–2023 | Học online từ 2009, không chấm đến hết 2023 | Kịch bản "triển khai cuối 2023" |
-| S2012 | 02/01/2013 → 05/11/2026 | 3.481 | 2003–2012 | Như B, mốc chia 2012 | Độ vững |
-| S2016 | 03/01/2017 → 05/11/2026 | 2.475 | 2003–2016 | Như B, mốc chia 2016 | Độ vững |
-| S2020 | 04/01/2021 → 05/11/2026 | 1.469 | 2003–2020 | Như B, mốc chia 2020 | Độ vững |
 
-- Ở các mốc chia và B, lúc bắt đầu test cả ba pipeline đều đã "biết" dữ liệu đến cùng một thời điểm; chỉ khác cách học
+- Ba thiết kế mốc chia S2012, S2016, S2020 (như B, mốc chia 2012 / 2016 / 2020) đã chạy rồi bỏ ngày 08/12/2026;
+  báo cáo chỉ dùng A, còn B chờ xác nhận có dùng cho dự báo hằng ngày không.
+- Ở B, lúc bắt đầu test cả ba pipeline đều đã "biết" dữ liệu đến cùng một thời điểm; chỉ khác cách học
   (một lần hay dần dần). Thiết kế A thì P1 chỉ biết đến 2008. Hai kiểu thiết kế bổ sung cho nhau.
 - MAE giữa các thiết kế **không so trực tiếp được** vì mỗi đoạn test có độ biến động khác nhau.
 
@@ -696,7 +682,7 @@ các cách dự báo thường chỉ vài phần nghìn, nên không thể kết
 
 ### 13.3 Seed, chạy một lần, quy tắc L10
 
-- 5 seed (1–5) cho thiết kế A; kết quả chính dùng seed 1. SGD và PA không xáo trộn nên P1, P2 không phụ thuộc seed.
+- Mọi kết quả dùng seed 1 (seed 2–5 của thiết kế A đã chạy rồi bỏ ngày 08/12/2026; nhật ký mục 22).
 - **Đăng ký trước:** protocol chốt mọi quyết định (D1–D14) trước khi chạy đoạn test; đoạn test chỉ chạy một lần.
 - **Quy tắc L10:** không quyết định thiết kế dựa trên kết quả 2009+. Mọi phân tích làm sau khi đã có kết quả đều ghi rõ là
   **bổ sung, chỉ để đối chiếu**.
@@ -705,13 +691,13 @@ các cách dự báo thường chỉ vài phần nghìn, nên không thể kết
 
 ## 14. Kết quả chính
 
-Chi tiết: `results/metrics_all_pipelines.md` (4 thước đo × 4 model × 5 pipeline × 5 thiết kế, bảng xếp hạng gộp).
+Chi tiết: `results/metrics_all_pipelines.md` (4 thước đo × 4 model × 4 pipeline × 2 thiết kế, bảng xếp hạng gộp).
 
-- **Mô hình tốt nhất: M-SGD.** MAE thấp nhất ở cả 5 thiết kế, chiếm 5 hạng đầu bảng xếp hạng gộp; M-SGBR chiếm 5 hạng
+- **Mô hình tốt nhất: M-SGD.** MAE thấp nhất ở cả A và B, chiếm 4 hạng đầu bảng xếp hạng gộp; M-SGBR chiếm 4 hạng
   cuối. Chọn model quan trọng hơn chọn pipeline nhiều.
 - **Tổ hợp tốt nhất: M-SGD + P2 (online thuần)**, tốt nhất trong ba pipeline chốt trước theo trung bình 4 thước đo.
 - **Online ≈ offline:** khác biệt rất nhỏ, đúng với lý thuyết ở mục 6.2 khi tín hiệu yếu.
-- **Continual (replay) làm kém đi;** bỏ replay thì P3 về ngang P2; biết trước mốc chế độ (P3-D8) cũng không giúp.
+- **Continual (replay) làm kém đi;** bỏ replay thì P3 về ngang P2.
 - **Bộ phát hiện drift thực chất đo biến động** (mục 9).
 - **Không tổ hợp nào hơn rõ rệt các mốc ngây thơ;** ở thiết kế A, trung bình lịch sử còn thấp hơn mọi tổ hợp.
 - **Demo dùng M-SGD + P3**, vì đề tài là online + continual learning nên cần trình diễn đủ lớp continual; đây không phải
@@ -846,14 +832,6 @@ Chi tiết: `results/metrics_all_pipelines.md` (4 thước đo × 4 model × 5 p
 - Harvey, D. I., Leybourne, S. J., Sollis, R., & Taylor, A. M. R. (2021). Real-time detection of regimes of
   predictability in the US equity premium. *Journal of Applied Econometrics*, *36*(1), 45–70.
   https://doi.org/10.1002/jae.2794
-- Kolmogorov, A. N. (1933). Sulla determinazione empirica di una legge di distribuzione. *Giornale dell'Istituto
-  Italiano degli Attuari*, *4*, 83–91.
-- Smirnov, N. (1948). Table for estimating the goodness of fit of empirical distributions. *The Annals of Mathematical
-  Statistics*, *19*(2), 279–281. https://doi.org/10.1214/aoms/1177730256
-- Dunn, O. J. (1961). Multiple comparisons among means. *Journal of the American Statistical Association*, *56*(293),
-  52–64. https://doi.org/10.1080/01621459.1961.10482090
-
-**Continual learning**
 - McCloskey, M., & Cohen, N. J. (1989). Catastrophic interference in connectionist networks: The sequential learning
   problem. In G. H. Bower (Ed.), *Psychology of learning and motivation* (Vol. 24, pp. 109–165). Academic Press.
   https://doi.org/10.1016/S0079-7421(08)60536-8

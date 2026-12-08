@@ -63,8 +63,6 @@
     "replay_bytes": 428352,
     "replay_cap_samples": 3000,
     "drift_events": 4,
-    "ks_rows": 400,
-    "ks_bytes": 67200,
     "detector_raw": 14169,
     "detector_gz": 7209,
     "scaler_bytes": 336,

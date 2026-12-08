@@ -28,20 +28,19 @@ python -m pytest final/tests -q -p no:faulthandler   # chống rò rỉ, canh gi
 ```
 
 - **Thử nghiệm** (protocol: `final/experiment_protocol.md`; thứ tự chạy ở mục 8):
-  `calibrate_detectors` → `tune` → test → `run --design A --retrain` (rồi B, S2012/2016/2020, thêm seed) → `evaluate`,
+  `calibrate_detectors` → `tune` → test → `run --design A` (rồi B),
   đều chạy bằng `python -m final.experiment.<tên>`.
 
-- **Đối chiếu các biến thể của P3** (bổ sung sau kết quả, không thuộc protocol; nhật ký mục 9–10): P3-D8 (biết
-  trước 8 chế độ D8) và P3 không replay:
-  `python -m final.experiment.variants --variant <p3_d8 | p3_k0> --design A --seeds 1 2 3 4 5`, rồi `--summary`.
+- **Đối chiếu biến thể của P3** (bổ sung sau kết quả, không thuộc protocol; nhật ký mục 9–10): P3 không replay
+  (P3-NR): `python -m final.experiment.variants --variant p3_k0 --design A`, rồi `--summary`.
 
-- **Bảng tổng hợp** 4 thước đo × 4 model × 5 pipeline (P1, P2, P3 và hai biến thể) × 5 thiết kế, kèm dự báo 0
+- **Bảng tổng hợp** 4 thước đo × 4 model × 4 pipeline (P1, P2, P3, P3-NR) × 2 thiết kế (A, B), kèm dự báo 0
   và trung bình lịch sử: `python -m final.experiment.tables` → `final/results/metrics_all_pipelines.md`.
 
 - **Hình cho chương kết quả** (vẽ lại từ file kết quả đã có, không chạy lại thí nghiệm):
-  `python -m final.experiment.figures` → 5 PNG trong `final/results/figures/` (chênh sai số cộng dồn, mốc drift và
-  độ biến động, trọng số SGD theo concept, MAE so với trung bình lịch sử, ma trận quên); `--bare` bỏ tiêu đề và ghi
-  chú để chèn vào luận văn.
+  `python -m final.experiment.figures` → hình 6 (thiết kế A so với trung bình lịch sử);
+  `python -m final.experiment.drift_figure` → hình 8 (mốc drift P3 tự phát hiện); hình 7 do
+  `final/results/cost/fig7_pipeline_cost.py` vẽ. `--bare` bỏ tiêu đề và ghi chú để chèn vào luận văn.
 
 - **Dự báo + giải thích cho web** (XAI + concept chuyển từ module-2 vào `final/xai/`, LLM Claude):
   `python -m final.experiment.forecast_xai` rồi `python -m final.experiment.api` (cổng 8001). Xem

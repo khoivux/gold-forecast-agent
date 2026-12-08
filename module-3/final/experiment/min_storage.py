@@ -8,8 +8,7 @@ t − 1 = (feature t − 1, nhãn ln(P_t/P_{t−1}), σ20 của t − 1). Dữ l
 =========  ==========================================================================================================
 P1-R       toàn bộ bảng thô đã căn lịch (``gold_daily.csv``, 14 chuỗi) từ đầu: mỗi ngày học lại trên mọi phiên có nhãn
 P2         chỉ đuôi của từng chuỗi thô đủ để tính feature phiên t và t − 1 cùng nhãn của t − 1
-P3         như P2 + bộ nhớ replay (mẫu cũ đã chuẩn hoá) + hai cửa sổ KS (tham chiếu, gần nhất) + trạng thái bộ phát
-           hiện drift (ADWIN / Page-Hinkley)
+P3         như P2 + bộ nhớ replay (mẫu cũ đã chuẩn hoá) + trạng thái bộ phát hiện drift (ADWIN / Page-Hinkley)
 P3-k0      như P3 nhưng không có bộ nhớ replay (k = 0 không bao giờ đọc nó)
 =========  ==========================================================================================================
 
@@ -24,8 +23,8 @@ trống) thì feature của t, t − 1 và nhãn t − 1 trùng hệt bản tín
 ``gld_flow_5`` bằng 0 trong 60 phiên đầu của GLD (bơm vốn ban đầu); điều kiện này cần một bộ đếm số phiên GLD đã có
 (1 số nguyên), không cần giữ 60 phiên.
 
-Kích thước tính theo float64 (8 byte/số) và int64 cho ngày/chỉ số phiên. Bộ nhớ replay, cửa sổ KS và trạng thái bộ
-phát hiện lấy từ trạng thái P3 cuối đoạn online của thiết kế A (mặc định, cùng thiết kế với bảng kết quả chính; ``--design B``
+Kích thước tính theo float64 (8 byte/số) và int64 cho ngày/chỉ số phiên. Bộ nhớ replay và trạng thái bộ phát
+hiện lấy từ trạng thái P3 cuối đoạn online của thiết kế A (mặc định, cùng thiết kế với bảng kết quả chính; ``--design B``
 cho cấu hình chạy thật) — seed 1, model SGD: các phần này giống nhau ở mọi model vì cùng mốc drift. Trạng thái bộ phát hiện đo bằng kích thước khi lưu (``capymoa.core.io.save_model``).
 
 Kết quả: ``results/cost/<thiết kế>/min_storage.csv``, ``min_storage_windows.csv``, ``min_storage.json``.
@@ -143,18 +142,16 @@ def serialized(obj) -> tuple[int, int]:
 
 
 def p3_state(design: str) -> dict:
-    """Kích thước bộ nhớ replay, cửa sổ KS, bộ phát hiện của P3 cuối đoạn online (thiết kế ``design``, seed 1, SGD)."""
+    """Kích thước bộ nhớ replay và bộ phát hiện của P3 cuối đoạn online (thiết kế ``design``, seed 1, SGD)."""
     config, tuned, detectors = load_experiment(), load_tuned(), load_detectors()
     prepared = prepare(Dataset.load(config), Design.from_config(design, config), config)
     params = model_params(config["models"]["sgd"], tuned["models"]["sgd"])
     continual = ContinualConfig.build(config["continual"], **tuned["continual"])
-    result = run(prepared, "sgd", params, continual, DetectorConfig.from_dict(detectors), 1,
-                 config["continual"]["feature_ks"])
+    result = run(prepared, "sgd", params, continual, DetectorConfig.from_dict(detectors), 1)
     p3 = result.live["p3"]
     segments = p3.memory.segments
     samples = sum(len(s.y) for s in segments)
     n_features = prepared.n_features
-    ks = p3.feature_warning
     quota = continual.quota
     return {
         "n_features": n_features,
@@ -163,8 +160,6 @@ def p3_state(design: str) -> dict:
         "replay_bytes": samples * (n_features + 2) * F8,           # x (21) + nhãn + chỉ số phiên
         "replay_cap_samples": quota * len(segments),
         "drift_events": len(p3.events),
-        "ks_rows": len(ks.reference) + len(ks.recent),
-        "ks_bytes": (len(ks.reference) + len(ks.recent)) * n_features * F8,
         "detector_raw": serialized(p3.detectors)[0],
         "detector_gz": serialized(p3.detectors)[1],
         "scaler_bytes": 2 * n_features * F8,
@@ -203,16 +198,15 @@ def main() -> None:
         "đuôi dữ liệu thô từng chuỗi": raw_window,
         "toàn bộ lịch sử thô": full_history,
         "bộ nhớ replay": state["replay_bytes"],
-        "cửa sổ KS (tham chiếu + gần nhất)": state["ks_bytes"],
         "bộ phát hiện drift (gzip)": state["detector_gz"],
     }
     uses = {
         "P1-R": ["bộ chuẩn hoá (21 trung bình + 21 độ lệch chuẩn)", "toàn bộ lịch sử thô"],
         "P2": ["bộ chuẩn hoá (21 trung bình + 21 độ lệch chuẩn)", "đuôi dữ liệu thô từng chuỗi"],
         "P3": ["bộ chuẩn hoá (21 trung bình + 21 độ lệch chuẩn)", "đuôi dữ liệu thô từng chuỗi", "bộ nhớ replay",
-               "cửa sổ KS (tham chiếu + gần nhất)", "bộ phát hiện drift (gzip)"],
+               "bộ phát hiện drift (gzip)"],
         "P3-k0": ["bộ chuẩn hoá (21 trung bình + 21 độ lệch chuẩn)", "đuôi dữ liệu thô từng chuỗi",
-                  "cửa sổ KS (tham chiếu + gần nhất)", "bộ phát hiện drift (gzip)"],
+                  "bộ phát hiện drift (gzip)"],
     }
     rows = [{"pipeline": p, "part": part, "bytes": parts[part]} for p, used in uses.items() for part in used]
     rows += [{"pipeline": p, "part": "TỔNG", "bytes": sum(parts[x] for x in used)} for p, used in uses.items()]
