@@ -42,6 +42,8 @@ MODEL_API_URL = (os.getenv("MODEL_API_URL", "").strip() or M3_CONTINUAL_URL or M
 MODEL_RETRAIN_ON_UPDATE = os.getenv("M3_RETRAIN_ON_UPDATE", "1").strip().lower() not in ("0", "false", "no", "off")
 LLM_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
 LLM_MODEL = os.getenv("LLM_MODEL", "claude-haiku-5-5").strip()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 USE_LLM_SYNTH = os.getenv("USE_LLM_SYNTH", "true").strip().lower() in ("1", "true", "yes")
 DATA_START_DATE = os.getenv("DATA_START_DATE", "2003-01-01")
 

@@ -74,3 +74,16 @@ def test_dashboard_reports_model_service_problems_as_502(monkeypatch, failure):
     monkeypatch.setattr(main.httpx, "get", fake_get)
     reply = TestClient(main.app).get("/api/v1/dashboard")
     assert reply.status_code == 502 and "module-3" in reply.json()["detail"]
+
+
+def test_chat_ui_and_rate_limit(monkeypatch):
+    main._chat_hits.clear()
+    monkeypatch.setattr(main, "ask", lambda q: f"Trả lời: {q}")
+    client = TestClient(main.app)
+    page = client.get("/")
+    assert "/api/v1/chat" in page.text and 'id="chatBox"' in page.text
+    assert client.post("/api/v1/chat", json={"query": "x" * 501}).status_code == 422
+    for _ in range(main.CHAT_RATE_LIMIT):
+        r = client.post("/api/v1/chat", json={"query": "giá vàng hôm nay"})
+        assert r.status_code == 200
+    assert client.post("/api/v1/chat", json={"query": "giá vàng hôm nay"}).status_code == 429

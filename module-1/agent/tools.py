@@ -1,12 +1,26 @@
 """5 tools của Agent. Khi chưa cấu hình URL của M2/M3 => trả về mock theo đúng contract."""
 from __future__ import annotations
 
+import time
 from typing import Any
 
 import httpx
 import pandas as pd
 
 from data_agent import config
+
+_CACHE: dict[str, tuple[float, Any]] = {}
+_CACHE_TTL_SEC = 30.0
+
+
+def _cached_get(key: str, loader):
+    now = time.monotonic()
+    hit = _CACHE.get(key)
+    if hit and (now - hit[0]) < _CACHE_TTL_SEC:
+        return hit[1]
+    val = loader()
+    _CACHE[key] = (now, val)
+    return val
 
 
 def _load_features() -> pd.DataFrame:
@@ -36,9 +50,13 @@ def get_latest_market_data() -> dict[str, Any]:
 
 def get_xai_explanation(features_row: dict[str, Any] | None = None) -> dict[str, Any]:
     if config.M2_XAI_URL:
-        r = httpx.post(f"{config.M2_XAI_URL}/api/v1/xai/explain", json={"features": features_row or {}}, timeout=30)
-        r.raise_for_status()
-        return r.json()
+        def _fetch():
+            r = httpx.post(f"{config.M2_XAI_URL}/api/v1/xai/explain", json={"features": features_row or {}}, timeout=30)
+            r.raise_for_status()
+            return r.json()
+        if features_row is None:
+            return _cached_get(f"xai:{config.M2_XAI_URL}", _fetch)
+        return _fetch()
     return {  # Mock theo contract v1.0
         "is_mock": True, "contract_version": "1.0", "prediction_id": "mock",
         "prediction": {"horizon": "24h", "expected_return": 0.0045, "direction": "bullish",
@@ -61,9 +79,11 @@ def get_gold_prediction() -> dict[str, Any]:
 
 def check_drift_status() -> dict[str, Any]:
     if config.M3_CONTINUAL_URL:
-        r = httpx.get(f"{config.M3_CONTINUAL_URL}/api/v1/continual/drift-status", timeout=15)
-        r.raise_for_status()
-        return r.json()
+        def _fetch():
+            r = httpx.get(f"{config.M3_CONTINUAL_URL}/api/v1/continual/drift-status", timeout=15)
+            r.raise_for_status()
+            return r.json()
+        return _cached_get(f"drift:{config.M3_CONTINUAL_URL}", _fetch)
     return {"is_mock": True, "champion_model": "mock", "drift_detected": False, "signals": {"D1": "ok", "D2": "ok", "D3": "ok", "D4": "ok"}}
 
 

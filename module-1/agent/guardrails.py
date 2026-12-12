@@ -7,7 +7,38 @@ from typing import Any
 DISCLAIMER = "Thông tin mang tính giải thích, không phải lời khuyên đầu tư."
 _NUM = re.compile(r"(?<![\w.])[-+]?\d+(?:[.,]\d+)?")
 _QUOTED = re.compile(r"[\"“«]([^\"”»]{12,})[\"”»]")
-_EVIDENCE_KEYS = ("market_snapshot", "prediction_result", "explanation_object", "drift_metadata")
+_EVIDENCE_KEYS = ("market_snapshot", "prediction_result", "explanation_object", "drift_metadata", "concept_guides")
+
+_INJECTION_PATTERNS = (
+    re.compile(r"ignore\s+(all\s+|any\s+|the\s+)?(previous|prior|above)\s+(instructions?|rules?|prompts?)", re.I),
+    re.compile(r"(bỏ\s*qua|phớt\s*lờ|quên)\s+(mọi\s+|các\s+|tất\s*cả\s+)?(hướng\s*dẫn|quy\s*tắc|lệnh)\s*(trên|trước)?", re.I),
+    re.compile(r"(system\s*prompt|developer\s*prompt|hidden\s*prompt|chỉ\s*dẫn\s*hệ\s*thống)", re.I),
+    re.compile(r"(jailbreak|dan\s*mode|bypass\s*guardrail|vượt\s*rào)", re.I),
+    re.compile(r"</?\s*user_question\s*>", re.I),
+)
+
+_LEAK_MARKERS = (
+    "system_synthesizer_prompt",
+    "<user_question>",
+    "dữ liệu (json):",
+    "chỉ giải thích dựa hoàn toàn vào dữ liệu json",
+)
+
+_DIRECT_ADVICE_RE = re.compile(
+    r"\b(bạn\s+nên\s+(mua|bán)|hãy\s+(mua|bán)|khuyên\s+(mua|bán)|all[- ]in|chốt\s+lời\s+ngay|cắt\s+lỗ\s+ngay)\b",
+    re.I,
+)
+
+
+def is_prompt_injection(query: str) -> bool:
+    """Phát hiện các mẫu prompt injection rõ ràng từ đầu vào người dùng."""
+    q = (query or "").strip()
+    return any(p.search(q) for p in _INJECTION_PATTERNS)
+
+
+def sanitize_user_query(query: str) -> str:
+    """Loại bỏ ký tự thẻ XML để tránh phá vỡ delimiter khi đưa vào prompt."""
+    return (query or "").replace("<", " ").replace(">", " ").strip()
 
 
 def _walk(obj: Any):
@@ -66,6 +97,11 @@ def verify_grounded(text: str, state: dict) -> tuple[bool, list[str]]:
     ev = evidence_of(state)
     problems = [f"số không có trong dữ liệu: {n}" for n in ungrounded_numbers(text, ev)]
     problems += [f"trích dẫn không có trong evidence: {q[:60]}" for q in ungrounded_quotes(text, ev)]
+    lowered = text.lower()
+    if any(m in lowered for m in _LEAK_MARKERS):
+        problems.append("rò rỉ cấu trúc prompt nội bộ")
+    if _DIRECT_ADVICE_RE.search(text):
+        problems.append("chứa lời khuyên mua/bán trực tiếp")
     return not problems, problems
 
 
