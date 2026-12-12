@@ -5,6 +5,7 @@ API của module-3 (``MODEL_API_URL``, mặc định http://127.0.0.1:8001).
 """
 from __future__ import annotations
 
+import math
 import time
 from collections import defaultdict, deque
 from pathlib import Path
@@ -17,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from agent import tools
 from agent.graph import ask
-from data_agent import candles, config
+from data_agent import candles, config, forecast_history
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "frontend" / "web"
 
@@ -57,6 +58,31 @@ def get_candles() -> dict:
         return candles.load_candles()
     except ValueError as e:
         raise HTTPException(503, str(e)) from e
+
+
+@app.get("/api/v1/forecast-history")
+def get_forecast_history(limit: int = Query(500, ge=1, le=5000)) -> dict:
+    """Lịch sử giá dự báo ngụ ý từ bảng forecast_history (sắp xếp tăng dần theo ngày)."""
+    df = forecast_history.read_history(limit=limit)
+    if df.empty:
+        return {"items": []}
+    df = df.sort_values("as_of", ascending=True)
+    items = []
+    for row in df.to_dict(orient="records"):
+        gp, er, imp = row.get("gold_price"), row.get("expected_return"), row.get("implied_price")
+        if imp is None and gp is not None and er is not None and pd.notna(gp) and pd.notna(er):
+            imp = float(gp) * math.exp(float(er))
+        if imp is None or pd.isna(imp):
+            continue
+        items.append({
+            "as_of": str(row["as_of"]),
+            "gold_price": None if pd.isna(gp) else float(gp),
+            "expected_return": None if pd.isna(er) else float(er),
+            "implied_price": round(float(imp), 2),
+            "actual_return": None if pd.isna(row.get("actual_return")) else float(row["actual_return"]),
+            "hit": None if pd.isna(row.get("hit")) else bool(row["hit"]),
+        })
+    return {"items": items}
 
 
 @app.get("/api/v1/dashboard")

@@ -34,6 +34,9 @@
   .ranges button { background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 6px;
     padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
   .ranges button:hover, .ranges button.on { color: var(--gold-2); border-color: var(--gold-3); }
+  .hist-toggle { background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 6px;
+    padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .hist-toggle:hover, .hist-toggle.on { color: #79c0ff; border-color: #388bfd; background: rgba(56,139,253,.12); }
   #chart { flex: 1; min-height: 320px; }
   .chart-foot { display: flex; gap: 16px; flex-wrap: wrap; color: var(--faint); font-size: 12px; margin-top: 8px; }
   .chart-foot i { display: inline-block; width: 18px; height: 0; border-top: 2px dashed var(--gold); vertical-align: middle;
@@ -139,6 +142,7 @@
       <span class="chg" id="lastChg"></span>
       <span class="pill" id="asof">—</span>
       <span class="pill" id="nextPill" style="color:var(--gold-2);border-color:var(--gold-3)">Dự báo: —</span>
+      <button id="toggleHist" class="hist-toggle" type="button" title="Bật/tắt đường giá dự báo các phiên trước">Lịch sử dự báo</button>
       <div class="ranges" id="ranges">
         <button data-d="63">3T</button><button data-d="126" class="on">6T</button><button data-d="252">1N</button>
         <button data-d="1260">5N</button><button data-d="0">Tất cả</button>
@@ -148,6 +152,7 @@
     <div class="chart-foot">
       <span><i></i>Dự báo phiên kế tiếp (giá ngụ ý)</span>
       <span><i style="border-top-color:#6d5a2f"></i>Khoảng 95%</span>
+      <span><i style="border-top-style:solid;border-top-color:#58a6ff"></i>Lịch sử dự báo</span>
       <span>Kéo để xem các ngày trước · cuộn để phóng to</span>
       <span id="candleSrc"></span>
     </div>
@@ -233,7 +238,9 @@ const ciHigh = chart.addLineSeries({ color: "#6d5a2f", lineWidth: 1, lineStyle: 
   priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
 const ciLow = chart.addLineSeries({ color: "#6d5a2f", lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted,
   priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-let bars = [];
+const historyLine = chart.addLineSeries({ color: "#58a6ff", lineWidth: 2,
+  priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: true, visible: false, title: "Lịch sử dự báo" });
+let bars = [], histLoaded = false, histVisible = false;
 
 function showRange(days) {
   if (!bars.length) return;
@@ -245,6 +252,33 @@ $("ranges").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   document.querySelectorAll("#ranges button").forEach((x) => x.classList.toggle("on", x === b));
   showRange(+b.dataset.d);
+});
+
+$("toggleHist").addEventListener("click", async () => {
+  const btn = $("toggleHist");
+  histVisible = !histVisible;
+  if (histVisible && !histLoaded && bars.length) {
+    btn.disabled = true;
+    try {
+      const data = await getJson("/api/v1/forecast-history?limit=1000");
+      const nextTime = {};
+      for (let i = 0; i < bars.length - 1; i++) nextTime[bars[i].time] = bars[i + 1].time;
+      const pts = (data.items || [])
+        .map((it) => ({ time: nextTime[it.as_of], value: it.implied_price }))
+        .filter((p) => p.time && p.value != null);
+      historyLine.setData(pts);
+      histLoaded = true;
+      btn.title = pts.length ? `Đang hiển thị ${pts.length} phiên dự báo trước` : "Chưa có dữ liệu lịch sử dự báo";
+    } catch (e) {
+      histVisible = false;
+      $("err").style.display = "block";
+      $("err").textContent = "Không tải được lịch sử dự báo: " + e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  historyLine.applyOptions({ visible: histVisible });
+  btn.classList.toggle("on", histVisible);
 });
 
 function drawForecast(d) {

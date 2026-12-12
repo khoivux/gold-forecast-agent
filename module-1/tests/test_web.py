@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api import main
-from data_agent import candles, storage
+from data_agent import candles, forecast_history, storage
 from data_agent.storage import upsert_df
 
 
@@ -87,3 +87,19 @@ def test_chat_ui_and_rate_limit(monkeypatch):
         r = client.post("/api/v1/chat", json={"query": "giá vàng hôm nay"})
         assert r.status_code == 200
     assert client.post("/api/v1/chat", json={"query": "giá vàng hôm nay"}).status_code == 429
+
+
+def test_forecast_history_endpoint_and_chart_toggle():
+    client = TestClient(main.app)
+    page = client.get("/")
+    assert 'id="toggleHist"' in page.text and "/api/v1/forecast-history" in page.text
+    assert client.get("/api/v1/forecast-history").json() == {"items": []}
+    forecast_history.save({
+        "as_of": "2026-11-05", "generated_at": "2026-11-05T22:00:00Z", "model_version": "sgd_p3",
+        "direction": "bullish", "expected_return": 0.005, "p1": 0.002, "p2": 0.003, "p3": 0.005,
+        "sigma20": 0.01, "gold_price": 4000.0, "implied_price": 4020.05, "ci_low": -0.01, "ci_high": 0.02,
+        "uncertainty": 0.3, "drift_detected": 0, "last_drift": None, "contexts": None,
+        "natural_language": None, "llm_used": 0, "data_source": "test", "origin": "sample",
+    })
+    body = client.get("/api/v1/forecast-history").json()
+    assert len(body["items"]) == 1 and body["items"][0]["implied_price"] == 4020.05
