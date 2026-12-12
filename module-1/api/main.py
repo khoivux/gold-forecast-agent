@@ -5,11 +5,13 @@ API của module-3 (``MODEL_API_URL``, mặc định http://127.0.0.1:8001).
 """
 from __future__ import annotations
 
+import time
+from collections import defaultdict, deque
 from pathlib import Path
 
 import httpx
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -21,9 +23,23 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "frontend" / "web"
 
 app = FastAPI(title="Gold AI Agent – Module 1 Gateway", version="0.1.0")
 
+CHAT_RATE_LIMIT = 15
+CHAT_RATE_WINDOW_SEC = 60.0
+_chat_hits: dict[str, deque[float]] = defaultdict(deque)
+
+
+def _check_chat_rate_limit(client_ip: str) -> None:
+    now = time.monotonic()
+    q = _chat_hits[client_ip]
+    while q and (now - q[0]) > CHAT_RATE_WINDOW_SEC:
+        q.popleft()
+    if len(q) >= CHAT_RATE_LIMIT:
+        raise HTTPException(429, "Bạn gửi quá nhiều câu hỏi liên tiếp, vui lòng thử lại sau ít phút.")
+    q.append(now)
+
 
 class ChatRequest(BaseModel):
-    query: str = Field(..., min_length=1, max_length=1000)
+    query: str = Field(..., min_length=1, max_length=500)
 
 
 class ChatResponse(BaseModel):
@@ -80,5 +96,7 @@ def market_history(limit: int = Query(250, ge=1, le=5000)) -> list[dict]:
 
 
 @app.post("/api/v1/chat", response_model=ChatResponse)
-def chat(req: ChatRequest) -> ChatResponse:
+def chat(req: ChatRequest, request: Request) -> ChatResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    _check_chat_rate_limit(client_ip)
     return ChatResponse(answer=ask(req.query))
