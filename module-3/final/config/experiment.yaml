@@ -22,6 +22,9 @@ designs:
   # D3: tune — học 2003–2006, thi thử 2007–2008; không bao giờ đọc dữ liệu sau 2008
   tune:  {offline_end: "2006-12-31", online_end: "2006-12-31", test_start: "2007-01-01", exams: false,
           data_end: "2008-12-31"}
+  # A14 (11/12/2026): như A cho dataset phụ bắt đầu từ 2014 (vd. gold_inr, ohlcv_features.py); không dùng cho
+  # dataset chính, không thuộc protocol
+  A14:   {offline_end: "2017-12-31", online_end: "2017-12-31", test_start: "2018-01-01", exams: true}
 
 exam_every: 10                   # D5: phiên test thứ 10, 20, 30, ... là đề thi, không ai học
 

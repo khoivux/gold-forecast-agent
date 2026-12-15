@@ -1,0 +1,68 @@
+{
+  "git_commit": "55c8192fd70588fc441c4bc74ad5acbf6ef07c9f",
+  "git_dirty": true,
+  "python": "3.11.9",
+  "packages": {
+    "numpy": "2.4.6",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.17.1",
+    "capymoa": "0.15.1"
+  },
+  "dataset": "gold_inr8",
+  "dataset_sha256": "3dc97f234375593335cccae6f74cc20ba7cc6df4d1e69109c25a0a51f3c3267b",
+  "features": [
+    "ret_1",
+    "mom_2",
+    "mom_5",
+    "vol_20",
+    "range_1",
+    "gap_1",
+    "close_loc",
+    "volume_ratio_5_20"
+  ],
+  "seed": 1,
+  "model_params": {
+    "bag_size": 10,
+    "percentage_of_features": 75,
+    "grace_period": 200,
+    "split_confidence": 0.01,
+    "boosting_iterations": 10,
+    "learning_rate": 1.0
+  },
+  "continual": {
+    "k": 2,
+    "boost_m": 2,
+    "boost_n": 50,
+    "quota": 500,
+    "decay": 0.0005,
+    "floor": 0.05,
+    "warmup": 200,
+    "cooldown": 50,
+    "respond_to_drift": true
+  },
+  "detectors": {
+    "error": {
+      "adwin_delta": 0.05,
+      "ph_delta": 0.005,
+      "ph_threshold": 25
+    },
+    "mean": {
+      "ph_delta": 0.05,
+      "ph_threshold": 40.0,
+      "clip": 5.0
+    },
+    "volatility": {
+      "adwin_delta": 0.05
+    }
+  },
+  "cost": {
+    "sessions_learned": 2069,
+    "train_calls_p2": 2069,
+    "train_calls_p3": 6307,
+    "train_calls_p3_k0": 2169,
+    "seconds_p2": 0.667,
+    "seconds_p3": 2.254,
+    "seconds_p3_k0": 0.863
+  }
+}

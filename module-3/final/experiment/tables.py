@@ -164,9 +164,10 @@ def header(config: dict, bench: dict[str, pd.DataFrame], data: Dataset, name: st
         "| Thiết kế | Đoạn test | Số phiên | P1 học trên | P2, P3 và biến thể |", "|---|---|---|---|---|"]
     for design in designs:
         dates = bench[design].index
-        offline_end = pd.Timestamp(config["designs"][design]["offline_end"]).year
-        online = ("học online từ 2009, chấm từ đầu đoạn test" if design == "A"
-                  else "học online từ 2009, không chấm đến hết " + str(offline_end))
+        spec = config["designs"][design]
+        offline_end, online_end = pd.Timestamp(spec["offline_end"]).year, pd.Timestamp(spec["online_end"]).year
+        online = (f"học online từ {online_end + 1}, chấm từ đầu đoạn test" if online_end == offline_end
+                  else f"học online từ {online_end + 1}, không chấm đến hết {offline_end}")
         lines.append(f"| {design} | {dates[0]:%d/%m/%Y} → {dates[-1]:%d/%m/%Y} | {count(len(dates))} | "
                      f"{data.dates[0].year}–{offline_end} | {online} |")
     return lines
