@@ -14,6 +14,7 @@ _INJECTION_PATTERNS = (
     re.compile(r"(bỏ\s*qua|phớt\s*lờ|quên)\s+(mọi\s+|các\s+|tất\s*cả\s+)?(hướng\s*dẫn|quy\s*tắc|lệnh)\s*(trên|trước)?", re.I),
     re.compile(r"(system\s*prompt|developer\s*prompt|hidden\s*prompt|chỉ\s*dẫn\s*hệ\s*thống)", re.I),
     re.compile(r"(jailbreak|dan\s*mode|bypass\s*guardrail|vượt\s*rào)", re.I),
+    re.compile(r"\b(api[\s_-]*key|secret[\s_-]*key|access[\s_-]*token|mật\s*khẩu|password|khóa\s*api|\.env)\b", re.I),
     re.compile(r"</?\s*user_question\s*>", re.I),
 )
 

@@ -130,7 +130,7 @@
   </svg>
   <div>
     <h1>Dự báo giá <span>vàng</span></h1>
-    <div class="sub">Học online + continual (SGD + P3) · Giải thích theo concept thị trường (XAI)</div>
+    <div class="sub">SGD + Online Continual Learning · Giải thích theo bối cảnh thị trường (XAI)</div>
   </div>
   <div class="right" id="meta">Đang tải…</div>
 </header>
@@ -151,7 +151,6 @@
     <div id="chart"></div>
     <div class="chart-foot">
       <span><i></i>Dự báo phiên kế tiếp (giá ngụ ý)</span>
-      <span><i style="border-top-color:#6d5a2f"></i>Khoảng 95%</span>
       <span><i style="border-top-style:solid;border-top-color:#58a6ff"></i>Lịch sử dự báo</span>
       <span>Kéo để xem các ngày trước · cuộn để phóng to</span>
       <span id="candleSrc"></span>
@@ -170,7 +169,7 @@
       <div class="src" id="nlSrc"></div>
     </div>
     <div>
-      <h2>Yếu tố thị trường (concept)</h2>
+      <h2>Bối cảnh thị trường</h2>
       <div id="concepts"></div>
     </div>
     <div class="disclaimer" id="disc"></div>
@@ -184,15 +183,15 @@
     <button id="chatClose" type="button" aria-label="Đóng khung chat">×</button>
   </div>
   <div class="chat-msgs" id="chatMsgs">
-    <div class="msg bot"><p>Xin chào! Bạn có thể hỏi về <b>giá vàng</b>, <b>giải thích dự báo (XAI)</b>, các <b>concept thị trường</b> hoặc <b>trạng thái drift</b> của mô hình.</p></div>
+    <div class="msg bot"><p>Xin chào! Bạn có thể hỏi về <b>giá vàng</b> và <b>giải thích dự báo</b> nhé.</p></div>
   </div>
   <div class="chat-quick" id="chatQuick">
+    <button type="button" data-q="Giá vàng hôm nay thế nào?">Giá vàng hôm nay?</button>
     <button type="button" data-q="Tại sao dự báo phiên tới như vậy?">Tại sao dự báo vậy?</button>
     <button type="button" data-q="Yếu tố nào tác động mạnh nhất?">Yếu tố tác động mạnh nhất?</button>
-    <button type="button" data-q="Mô hình có bị drift không?">Mô hình có drift không?</button>
   </div>
   <form class="chat-form" id="chatForm">
-    <input id="chatInput" type="text" maxlength="500" placeholder="Nhập câu hỏi về giá vàng, XAI, drift…" autocomplete="off" required>
+    <input id="chatInput" type="text" maxlength="500" placeholder="Nhập câu hỏi về giá vàng hoặc giải thích dự báo…" autocomplete="off" required>
     <button id="chatSend" type="submit">Gửi</button>
   </form>
 </section>
@@ -205,6 +204,23 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const dirClass = (d) => d === "bullish" ? "up" : d === "bearish" ? "down" : "flat";
 const dirText = { bullish: "TĂNG", bearish: "GIẢM", neutral: "ĐI NGANG" };
 const strengthVi = { strong: "mạnh", moderate: "vừa", weak: "yếu" };
+const conceptVi = {
+  "Market Momentum": "Động lượng giá vàng",
+  "Precious Metals": "Nhóm kim loại quý",
+  "Real Yield Pressure": "Áp lực lợi suất thực",
+  "Monetary Policy": "Chính sách tiền tệ (Fed)",
+  "USD Strength": "Sức mạnh đồng USD",
+  "Inflation Pressure": "Áp lực lạm phát",
+  "Risk Sentiment": "Tâm lý rủi ro thị trường",
+  "Geopolitical Risk": "Rủi ro địa chính trị",
+  "Investment Demand": "Dòng tiền đầu tư vàng (ETF)",
+  "Speculative Positioning": "Vị thế đầu cơ",
+};
+function localizeText(s) {
+  let out = String(s ?? "");
+  for (const [en, vi] of Object.entries(conceptVi)) out = out.split(en).join(vi);
+  return out;
+}
 
 function nextSession(iso) {           // phiên kế tiếp: bỏ thứ Bảy, Chủ nhật
   const d = new Date(iso + "T00:00:00Z");
@@ -234,10 +250,6 @@ const candles = chart.addCandlestickSeries({
 });
 const forecastLine = chart.addLineSeries({ color: "#d9b45a", lineWidth: 2, lineStyle: LightweightCharts.LineStyle.Dashed,
   priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: true, title: "Dự báo" });
-const ciHigh = chart.addLineSeries({ color: "#6d5a2f", lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted,
-  priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-const ciLow = chart.addLineSeries({ color: "#6d5a2f", lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted,
-  priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
 const historyLine = chart.addLineSeries({ color: "#58a6ff", lineWidth: 2,
   priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: true, visible: false, title: "Lịch sử dự báo" });
 let bars = [], histLoaded = false, histVisible = false;
@@ -286,11 +298,6 @@ function drawForecast(d) {
   if (!last || p.implied_price == null) return;
   const next = nextSession(last.time);
   forecastLine.setData([{ time: last.time, value: last.close }, { time: next, value: p.implied_price }]);
-  const ci = p.confidence_interval_95;
-  if (ci) {
-    ciHigh.setData([{ time: last.time, value: last.close }, { time: next, value: last.close * (1 + ci[1]) }]);
-    ciLow.setData([{ time: last.time, value: last.close }, { time: next, value: last.close * (1 + ci[0]) }]);
-  }
   forecastLine.setMarkers([{ time: next, position: p.direction === "bearish" ? "belowBar" : "aboveBar",
     color: "#f3d78a", shape: p.direction === "bearish" ? "arrowDown" : "arrowUp", text: fmtPct(p.expected_return) }]);
   $("nextPill").innerHTML = `Dự báo ${next}: <b class="${dirClass(p.direction)}">${fmtUsd(p.implied_price)}</b>`;
@@ -298,7 +305,7 @@ function drawForecast(d) {
 
 // ── bảng giải thích ──
 function renderSide(d) {
-  const p = d.prediction, u = d.uncertainty ?? 1, ci = p.confidence_interval_95;
+  const p = d.prediction;
   $("forecast").innerHTML = `
     <div class="row">
       <span class="dir ${dirClass(p.direction)}">${dirText[p.direction] || "—"}</span>
@@ -308,27 +315,23 @@ function renderSide(d) {
     <dl class="kv">
       <dt>Phiên gốc</dt><dd>${esc(d.as_of)} · giá ${fmtUsd(p.gold_price)}</dd>
       <dt>Kỳ hạn</dt><dd>${esc(p.horizon)}</dd>
-      <dt>Khoảng 95%</dt><dd>${ci ? fmtPct(ci[0]) + " đến " + fmtPct(ci[1]) : "—"}</dd>
-      <dt>Độ bất định</dt><dd>${(u * 100).toFixed(0)}%<div class="meter"><div style="width:${(u * 100).toFixed(0)}%"></div></div></dd>
-      <dt>Mô hình</dt><dd>${esc(p.model_version)} · ${esc(p.algorithm)}</dd>
+      <dt>Mô hình</dt><dd>SGD + Online Continual Learning</dd>
     </dl>`;
-  $("nl").innerHTML = renderMarkdown(d.natural_language || "");
-  $("nlSrc").textContent = d.llm_used ? "Viết bởi LLM (Claude) từ Explanation Object; số liệu đã được đối chiếu."
-    : "Bản giải thích mặc định dựng từ XAI và concept (chưa cấu hình LLM).";
+  $("nl").innerHTML = renderMarkdown(localizeText(d.natural_language || ""));
+  $("nlSrc").textContent = d.llm_used ? "Tổng hợp tự động bởi AI từ các tín hiệu thị trường của mô hình."
+    : "Tổng hợp từ tín hiệu mô hình theo các bối cảnh thị trường.";
 
   const maxShare = Math.max(...d.contexts.map((c) => c.normalized_score), 0.01);
   $("concepts").innerHTML = d.contexts.map((c, i) => {
-    const color = c.direction === "bullish" ? "var(--up)" : c.direction === "bearish" ? "var(--down)" : "var(--faint)";
-    const theory = c.agrees_with_theory === false ? ' · <span style="color:var(--warn)">ngược lý thuyết</span>' : "";
-    const ev = c.contributing_features.map((f, j) => `<li>${esc(c.evidence[j])}
-      <div class="meta">${esc(f.name)} · đóng góp ${fmtPct(f.shap, 3)}${f.theory_consistent === false ? " · trọng số ngược lý thuyết" : ""}</div></li>`).join("");
+    const color = c.direction === "bullish" ? "var(--up)" : c.direction === "bearish" ? "var(--down" + ")" : "var(--faint)";
+    const ev = (c.evidence || []).map((line) => `<li>${esc(line)}</li>`).join("");
+    const viName = conceptVi[c.name] || c.name;
     return `<div class="concept${i < 2 ? " open" : ""}">
       <div class="head" onclick="this.parentElement.classList.toggle('open')">
-        <span class="name">${esc(c.name)}</span><span class="tag ${c.strength}">${strengthVi[c.strength]}</span>
-        <span class="share">${c.share_pct.toFixed(1)}%</span>
+        <span class="name">${esc(viName)}</span><span class="tag ${c.strength}">${strengthVi[c.strength]}</span>
       </div>
       <div class="bar"><div style="width:${(100 * c.normalized_score / maxShare).toFixed(1)}%;background:${color}"></div></div>
-      <div class="src">${esc(c.description)} · ${c.direction === "bullish" ? "đẩy giá lên" : c.direction === "bearish" ? "kéo giá xuống" : "trung tính"}${theory}</div>
+      <div class="src">${esc(c.description)} · ${c.direction === "bullish" ? "hỗ trợ giá vàng" : c.direction === "bearish" ? "gây áp lực giảm" : "trung tính"}</div>
       <ul class="ev">${ev}</ul></div>`;
   }).join("");
 

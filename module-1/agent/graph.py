@@ -30,8 +30,35 @@ _KEYWORDS = {
     ),
 }
 
+_TYPO_MAP = {
+    "ditft": "drift",
+    "drfit": "drift",
+    "driff": "drift",
+    "dift": "drift",
+    "drif": "drift",
+    "shpa": "shap",
+    "xiai": "xai",
+}
+
+_DEFINITION_RE = re.compile(
+    r"(là\s+gì|nghĩa\s+là\s+gì|có\s+nghĩa\s+là|khái\s+niệm|giải\s+thích\s+(từ|thuật\s+ngữ|khái\s+niệm)|hiểu\s+(thế\s+nào|sao)\s+về|what\s+is\b)",
+    re.I,
+)
+
+
+def _normalize_query(query: str) -> str:
+    q = (query or "").lower()
+    for wrong, right in _TYPO_MAP.items():
+        q = re.sub(rf"\b{re.escape(wrong)}\b", right, q)
+    return q
+
+
+def _is_definition_query(query: str) -> bool:
+    return bool(_DEFINITION_RE.search(_normalize_query(query)))
+
+
 _DOMAIN_HINT_RE = re.compile(
-    r"(vàng|gold|giá|dxy|lãi\s*suất|gpr|dự\s*báo|dự\s*đoán|xai|concept|drift|mô\s*hình|model|thị\s*trường|phiên|sp500|real\s*yield)",
+    r"(vàng|gold|giá|dxy|lãi\s*suất|gpr|dự\s*báo|dự\s*đoán|xai|shap|concept|drift|ditft|drfit|replay|online|continual|mô\s*hình|model|thị\s*trường|phiên|sp500|real\s*yield|lợi\s*suất|bất\s*định|cftc|etf|gld)",
     re.I,
 )
 _GREETING_RE = re.compile(
@@ -42,6 +69,27 @@ _HELP_RE = re.compile(
     r"(bạn\s+là\s+ai|bạn\s+làm\s+được\s+gì|hỗ\s+trợ\s+gì|hỏi\s+được\s+gì|chức\s+năng|hướng\s+dẫn|help)",
     re.I,
 )
+
+
+_CONCEPT_VI = {
+    "Market Momentum": "Động lượng giá vàng",
+    "Precious Metals": "Nhóm kim loại quý",
+    "Real Yield Pressure": "Áp lực lợi suất thực",
+    "Monetary Policy": "Chính sách tiền tệ (Fed)",
+    "USD Strength": "Sức mạnh đồng USD",
+    "Inflation Pressure": "Áp lực lạm phát",
+    "Risk Sentiment": "Tâm lý rủi ro thị trường",
+    "Geopolitical Risk": "Rủi ro địa chính trị",
+    "Investment Demand": "Dòng tiền đầu tư vàng (ETF)",
+    "Speculative Positioning": "Vị thế đầu cơ",
+}
+
+
+def _localize_concepts(text: str) -> str:
+    out = text
+    for en, vi in _CONCEPT_VI.items():
+        out = out.replace(en, vi)
+    return out
 
 
 _CONCEPT_ALIASES = {
@@ -68,7 +116,21 @@ def _load_concepts() -> dict:
 
 _SYSTEM_GLOSSARY = (
     {
-        "keys": ("d1", "d2", "tín hiệu", "trạng thái mô hình", "drift", "trôi", "replay", "continual", "online"),
+        "keys": ("drift", "trôi", "concept drift", "đổi chế độ"),
+        "items": [
+            {
+                "name": "Drift (Trôi khái niệm / Thay đổi quy luật thị trường)",
+                "description": (
+                    "Là hiện tượng mối quan hệ giữa các yếu tố thị trường và giá vàng thay đổi theo thời gian "
+                    "(ví dụ khi có cú sốc lãi suất, lạm phát hay địa chính trị, quy luật cũ không còn đúng như trước). "
+                    "Khi phát hiện drift, hệ thống sẽ tự tăng tốc học trên dữ liệu mới để thích nghi với bối cảnh thị trường hiện tại."
+                ),
+                "positive_direction": "monitoring",
+            },
+        ],
+    },
+    {
+        "keys": ("d1", "d2"),
         "items": [
             {
                 "name": "D1 feature (Dữ liệu đầu vào)",
@@ -80,9 +142,97 @@ _SYSTEM_GLOSSARY = (
                 "description": "Theo dõi độ ổn định quan hệ giữa các yếu tố và giá vàng dựa trên sai số dự báo; khi D2 báo drift, mô hình học tăng cường để thích nghi",
                 "positive_direction": "monitoring",
             },
+        ],
+    },
+    {
+        "keys": ("xai", "explainable", "trí tuệ nhân tạo có thể giải thích"),
+        "items": [
             {
-                "name": "P3 online + continual (Replay)",
-                "description": "Mô hình học liên tục qua từng phiên mới, luôn bật replay để giữ kiến thức lịch sử và chỉ tăng tốc học khi phát hiện drift",
+                "name": "XAI (Trí tuệ nhân tạo có thể giải thích)",
+                "description": (
+                    "Là nhóm kỹ thuật giúp làm rõ lý do vì sao mô hình AI đưa ra một dự báo cụ thể thay vì hoạt động như 'hộp đen'. "
+                    "Trong hệ thống này, XAI chỉ ra nhóm yếu tố thị trường nào đang kéo dự báo giá vàng lên hay xuống và mức đóng góp tương ứng."
+                ),
+                "positive_direction": "monitoring",
+            },
+        ],
+    },
+    {
+        "keys": ("shap", "shapley"),
+        "items": [
+            {
+                "name": "SHAP (Giá trị Shapley)",
+                "description": (
+                    "Là phương pháp phân bổ mức đóng góp công bằng của từng yếu tố đầu vào (như USD, lãi suất thực, chứng khoán, địa chính trị...) "
+                    "vào kết quả dự báo. Giá trị SHAP dương nghĩa là yếu tố đó đang đẩy dự báo tăng, còn âm là đang kéo dự báo giảm."
+                ),
+                "positive_direction": "monitoring",
+            },
+        ],
+    },
+    {
+        "keys": ("concept", "context engine", "khái niệm thị trường"),
+        "items": [
+            {
+                "name": "Concept thị trường & Context Engine",
+                "description": (
+                    "Hệ thống gom 21 chỉ báo kỹ thuật và vĩ mô thành 10 nhóm khái niệm thị trường dễ hiểu "
+                    "(như Sức mạnh USD, Lãi suất thực, Tâm lý rủi ro, Rủi ro địa chính trị, Vị thế đầu cơ...) "
+                    "nhờ bộ Context Engine để người dùng nắm nhanh nguyên nhân chính của dự báo."
+                ),
+                "positive_direction": "monitoring",
+            },
+        ],
+    },
+    {
+        "keys": ("online learning", "học trực tuyến", "online"),
+        "items": [
+            {
+                "name": "Học trực tuyến (Online Learning)",
+                "description": (
+                    "Là cơ chế mô hình tự cập nhật kiến thức ngay sau mỗi phiên giao dịch mới (dự báo trước, nhận giá đóng cửa thật rồi học thêm), "
+                    "thay vì đóng băng sau một lần huấn luyện."
+                ),
+                "positive_direction": "monitoring",
+            },
+        ],
+    },
+    {
+        "keys": ("continual", "học liên tục", "replay", "quên nghiêm trọng", "catastrophic forgetting", "p3"),
+        "items": [
+            {
+                "name": "Học liên tục (Continual Learning) & Replay",
+                "description": (
+                    "Giúp mô hình vừa thích nghi với biến động mới vừa hạn chế quên các quy luật lịch sử hữu ích. "
+                    "Cơ chế Replay lưu lại một số mẫu lịch sử đại diện để mô hình ôn tập xen kẽ khi cập nhật phiên mới, "
+                    "và chỉ tăng tốc học khi phát hiện thị trường đổi chế độ (drift)."
+                ),
+                "positive_direction": "monitoring",
+            },
+        ],
+    },
+    {
+        "keys": ("log return", "lợi suất", "bất định", "uncertainty", "khoảng tin cậy", "khoảng 95"),
+        "items": [
+            {
+                "name": "Lợi suất log (Log Return) & Độ bất định",
+                "description": (
+                    "Log return đo mức tăng/giảm tương đối của giá vàng giữa hai phiên liên tiếp. "
+                    "Độ bất định và khoảng tin cậy 95% cho biết biên độ dao động có thể xảy ra — biến động giá vàng theo ngày rất nhiễu nên độ bất định thường cao."
+                ),
+                "positive_direction": "monitoring",
+            },
+        ],
+    },
+    {
+        "keys": ("ngược lý thuyết", "trái lý thuyết", "explanation drift"),
+        "items": [
+            {
+                "name": "Cảnh báo ngược lý thuyết (Explanation Drift)",
+                "description": (
+                    "Xuất hiện khi chiều tác động ngắn hạn mà mô hình học được từ dữ liệu gần đây khác với quy luật kinh tế dài hạn "
+                    "(ví dụ chứng khoán giảm mạnh trong tuần kích hoạt dòng tiền trú ẩn sang vàng trong 1 phiên). Đây là dấu hiệu nhắc người dùng thận trọng khi tham khảo."
+                ),
                 "positive_direction": "monitoring",
             },
         ],
@@ -91,22 +241,28 @@ _SYSTEM_GLOSSARY = (
 
 
 def _match_concept_guides(query: str) -> list[dict]:
-    """Trích các concept liên quan từ concepts.yaml (và giải thích D1/D2/drift) để trả lời không cần LLM."""
-    q = (query or "").lower()
+    """Trích các concept liên quan từ concepts.yaml và thuật ngữ hệ thống để giải thích không cần LLM."""
+    q = _normalize_query(query)
     concepts = _load_concepts()
     matched: list[dict] = []
+    seen: set[str] = set()
     for name, info in concepts.items():
         aliases = _CONCEPT_ALIASES.get(name, ()) + tuple(info.get("features", [])) + (name.lower(),)
         if any(a in q for a in aliases):
-            matched.append({
-                "name": name,
-                "description": info.get("description", ""),
-                "positive_direction": info.get("positive_direction", ""),
-                "features": info.get("features", []),
-            })
+            if name not in seen:
+                seen.add(name)
+                matched.append({
+                    "name": name,
+                    "description": info.get("description", ""),
+                    "positive_direction": info.get("positive_direction", ""),
+                    "features": info.get("features", []),
+                })
     for entry in _SYSTEM_GLOSSARY:
         if any(k in q for k in entry["keys"]):
-            matched.extend(entry["items"])
+            for item in entry["items"]:
+                if item["name"] not in seen:
+                    seen.add(item["name"])
+                    matched.append(item)
     return matched
 
 
@@ -117,28 +273,28 @@ def _basic_reply(query: str) -> str | None:
         return None
     if _GREETING_RE.match(q):
         if re.search(r"cảm\s*ơn|thanks?|thank\s*you", q, re.I):
-            return "Rất vui được hỗ trợ bạn! Nếu cần xem giá vàng, giải thích dự báo (XAI) hay kiểm tra drift mô hình, bạn cứ nhắn nhé."
+            return "Rất vui được hỗ trợ bạn! Nếu cần xem giá vàng hoặc giải thích dự báo, bạn cứ nhắn nhé."
         if re.search(r"tạm\s*biệt|bye", q, re.I):
             return "Tạm biệt bạn! Chúc bạn một ngày tốt lành."
         return (
             "Xin chào! Tôi là Trợ lý AI Phân tích Giá Vàng. Bạn có thể hỏi tôi về:\n"
-            "- **Giá vàng & chỉ số thị trường** mới nhất (DXY, lãi suất thực, S&P 500, GPR)\n"
-            "- **Giải thích dự báo (XAI)** và các yếu tố/concept tác động đến phiên tới\n"
-            "- **Trạng thái mô hình & drift** (có đang thích nghi sau drift hay không)"
+            "- **Giá vàng** và biến động thị trường mới nhất\n"
+            "- **Giải thích dự báo** (vì sao dự báo tăng/giảm và yếu tố nào tác động mạnh nhất)\n"
+            "- **Giải thích các khái niệm** liên quan đến hệ thống và thị trường vàng"
         )
     if _HELP_RE.search(q):
         return (
-            "Tôi hỗ trợ tra cứu và giải thích dữ liệu của hệ thống dự báo giá vàng, gồm:\n"
-            "- Dữ liệu giá vàng và các chỉ số vĩ mô mới nhất\n"
-            "- Giải thích lý do dự báo tăng/giảm, độ bất định và khoảng tin cậy 95%\n"
-            "- Trạng thái mô hình học online + continual và tín hiệu drift"
+            "Tôi hỗ trợ tra cứu và giải thích thông tin dự báo giá vàng, gồm:\n"
+            "- Giá vàng và các chỉ số thị trường mới nhất\n"
+            "- Giải thích lý do dự báo tăng/giảm và mức độ tin cậy\n"
+            "- Giải thích các thuật ngữ, khái niệm dùng trên trang web"
         )
     return None
 
 
 def analyze_intent(state: AgentState) -> AgentState:
     """Một câu hỏi có thể chứa nhiều ý (vd. 'dự báo và tin tức'): trả về tất cả intent khớp."""
-    q = state["user_query"].lower()
+    q = _normalize_query(state["user_query"])
     intents = [name for name, kws in _KEYWORDS.items() if any(k in q for k in kws)]
     if not intents:
         intents = ["MARKET_DATA"]
@@ -186,31 +342,80 @@ def gather(state: AgentState) -> AgentState:
     return {**out, "errors": errors}
 
 
+def _format_market_line(snap: dict) -> str:
+    date = snap.get("date")
+    price = snap.get("gold_price")
+    price_str = f"{float(price):.2f}" if isinstance(price, (int, float)) else str(price)
+    line = f"📊 Phiên gần nhất ({date}): Giá vàng đóng cửa ở mức **{price_str} USD/oz**"
+    ret = snap.get("ret_1")
+    if isinstance(ret, (int, float)):
+        pct = ret * 100.0
+        if pct > 0:
+            line += f" (tăng +{pct:.2f}% so với phiên trước)."
+        elif pct < 0:
+            line += f" (giảm {pct:.2f}% so với phiên trước)."
+        else:
+            line += " (đi ngang so với phiên trước)."
+    else:
+        line += "."
+    return line
+
+
+_DIR_VI = {"bullish": "tăng", "bearish": "giảm", "neutral": "đi ngang"}
+_STRENGTH_VI = {"strong": "tác động mạnh", "moderate": "tác động vừa", "weak": "tác động nhẹ"}
+
+
 def template_response(state: AgentState) -> str:
+    q = state.get("user_query", "")
+    guides = state.get("concept_guides") or []
+    is_def = _is_definition_query(q) and bool(guides)
     parts: list[str] = []
+
+    if is_def:
+        parts.append("📘 Giải thích khái niệm:")
+        for g in guides:
+            pdir = g.get("positive_direction")
+            gname = f"{_CONCEPT_VI[g['name']]} ({g['name']})" if g["name"] in _CONCEPT_VI else g["name"]
+            if pdir == "monitoring":
+                parts.append(f"  • **{gname}**: {g['description']}")
+            else:
+                impact = "tích cực cho vàng khi tăng" if pdir == "gold_bullish" else "bất lợi cho vàng khi tăng"
+                parts.append(f"  • **{gname}** ({impact}): {g['description']}")
+        if d := state.get("drift_metadata"):
+            status = "đang phát hiện drift" if d.get("drift_detected") else "hiện chưa phát hiện drift"
+            parts.append(f"🛰️ Trạng thái hiện tại: mô hình SGD + Online Continual Learning {status}.")
+        parts.append(f"_{guardrails.DISCLAIMER}_")
+        return "\n".join(parts)
+
     if snap := state.get("market_snapshot"):
-        parts.append(f"📊 Phiên {snap.get('date')}: Vàng đóng cửa {snap.get('gold_price')} USD/oz, "
-                     f"log return {snap.get('ret_1')}, GPR so mức nền {snap.get('gpr_ratio_30')} lần.")
+        parts.append(_format_market_line(snap))
     if exp := state.get("explanation_object"):
         if exp.get("is_mock"):
             parts.append("⚠️ Dự báo/giải thích dưới đây là DỮ LIỆU MÔ PHỎNG (Module 2 chưa kết nối), không phải kết quả mô hình thật.")
         p = exp["prediction"]
-        parts.append(f"🔮 Mô hình dự báo {p['direction']} ({p['expected_return']:+.2%}) cho {p['horizon']}.")
-        for c in exp.get("contexts", []):
-            parts.append(f"  • {c['name']} ({c['strength']}): {'; '.join(c.get('evidence', []))}")
+        dir_vi = _DIR_VI.get(p.get("direction", ""), p.get("direction", ""))
+        parts.append(f"🔮 Dự báo phiên tới: giá vàng có xu hướng **{dir_vi}** ({p['expected_return']:+.2%}) trong {p['horizon']}.")
+        contexts = exp.get("contexts", [])
+        shown = [c for c in contexts if c.get("strength") != "weak"] or contexts[:3]
+        for c in shown:
+            st_vi = _STRENGTH_VI.get(c.get("strength", ""), c.get("strength", ""))
+            vi_name = _CONCEPT_VI.get(c.get("name", ""), c.get("name", ""))
+            parts.append(f"  • **{vi_name}** ({st_vi}): {'; '.join(c.get('evidence', []))}")
     if d := state.get("drift_metadata"):
         if d.get("is_mock"):
             parts.append("⚠️ Trạng thái drift là DỮ LIỆU MÔ PHỎNG (Module 3 chưa kết nối).")
-        parts.append(f"🛰️ Model: {d.get('champion_model')}, drift: {d.get('drift_detected')}")
-    if guides := state.get("concept_guides"):
-        parts.append("📘 Cơ chế & khái niệm liên quan:")
+        status = "đang phát hiện thay đổi quy luật (drift) và tự thích nghi" if d.get("drift_detected") else "ổn định, chưa phát hiện thay đổi quy luật (drift)"
+        parts.append(f"🛰️ Trạng thái mô hình (SGD + Online Continual Learning): {status}.")
+    if guides:
+        parts.append("📘 Khái niệm liên quan:")
         for g in guides:
             pdir = g.get("positive_direction")
+            gname = f"{_CONCEPT_VI[g['name']]} ({g['name']})" if g["name"] in _CONCEPT_VI else g["name"]
             if pdir == "monitoring":
-                parts.append(f"  • {g['name']}: {g['description']}")
+                parts.append(f"  • **{gname}**: {g['description']}")
             else:
                 impact = "tích cực cho vàng khi tăng" if pdir == "gold_bullish" else "bất lợi cho vàng khi tăng"
-                parts.append(f"  • {g['name']} ({impact}): {g['description']}")
+                parts.append(f"  • **{gname}** ({impact}): {g['description']}")
     if errs := state.get("errors"):
         parts.append(f"⚠️ Một số nguồn dữ liệu không khả dụng: {'; '.join(errs)}")
     parts.append(f"_{guardrails.DISCLAIMER}_")
@@ -221,7 +426,8 @@ def synthesize(state: AgentState) -> AgentState:
     q = state.get("user_query", "")
     if guardrails.is_prompt_injection(q):
         return {"llm_synthesized_response": guardrails.ensure_disclaimer(
-            "Tôi chỉ hỗ trợ phân tích thị trường vàng, giải thích dự báo (XAI) và trạng thái mô hình dựa trên dữ liệu hệ thống."
+            "⛔ Yêu cầu bị từ chối vì lý do bảo mật (không cung cấp khóa API hoặc chỉ dẫn nội bộ). "
+            "Tôi chỉ hỗ trợ phân tích thị trường vàng và giải thích dự báo dựa trên dữ liệu hệ thống."
         )}
     if (basic := _basic_reply(q)) is not None:
         return {"llm_synthesized_response": guardrails.ensure_disclaimer(basic)}
@@ -235,6 +441,7 @@ def synthesize(state: AgentState) -> AgentState:
         )
         text = llm.complete(SYSTEM_SYNTHESIZER_PROMPT, user)
         if text:
+            text = _localize_concepts(text)
             ok, problems = guardrails.verify_grounded(text, state)
             if ok:
                 return {"llm_synthesized_response": guardrails.ensure_disclaimer(text)}

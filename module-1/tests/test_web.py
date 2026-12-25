@@ -93,6 +93,8 @@ def test_forecast_history_endpoint_and_chart_toggle():
     client = TestClient(main.app)
     page = client.get("/")
     assert 'id="toggleHist"' in page.text and "/api/v1/forecast-history" in page.text
+    assert "SGD + Online Continual Learning" in page.text
+    assert "<dt>Độ bất định</dt>" not in page.text and "<dt>Khoảng 95%</dt>" not in page.text
     assert client.get("/api/v1/forecast-history").json() == {"items": []}
     forecast_history.save({
         "as_of": "2026-11-05", "generated_at": "2026-11-05T22:00:00Z", "model_version": "sgd_p3",

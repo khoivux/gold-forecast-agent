@@ -22,7 +22,7 @@ from final.xai.concepts import load_concepts, validate_mapping
 from final.xai.context_engine import STRENGTH_THRESHOLDS
 from final.xai.evidence import generate_evidence
 from final.xai.explanation import build_explanation, uncertainty_from_errors
-from final.xai.llm import explain_in_words, llm_payload, template_explanation, ungrounded_numbers
+from final.xai.llm import CONCEPT_VI, explain_in_words, llm_payload, template_explanation, ungrounded_numbers
 
 NAMES = list(feature_names())
 
@@ -152,8 +152,11 @@ def test_llm_refusal_and_no_llm_use_template():
     obj, _, _ = _explanation()
     assert not explain_in_words(obj, client=FakeClient("x", stop_reason="refusal"))["llm_used"]
     out = explain_in_words(obj, use_llm=False)
-    assert not out["llm_used"] and "không phải lời khuyên đầu tư" in out["natural_language"]
-    assert not ungrounded_numbers(out["natural_language"], llm_payload(obj) | {"ci": [
+    text = out["natural_language"]
+    assert not out["llm_used"] and "không phải lời khuyên đầu tư" in text
+    assert not any(en in text for en in CONCEPT_VI)
+    assert "uncertainty" not in text.lower() and "khoảng 95%" not in text.lower()
+    assert not ungrounded_numbers(text, llm_payload(obj) | {"ci": [
         v * 100 for v in obj["prediction"]["confidence_interval_95"]]})
 
 
