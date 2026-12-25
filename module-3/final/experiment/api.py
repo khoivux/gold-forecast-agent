@@ -1,6 +1,6 @@
-﻿"""API của module-3 cho web (M1): dự báo SGD + P3 kèm giải thích theo concept và lời giải thích của LLM.
+"""API của module-3 cho web và Agent (module-1): dự báo SGD + P3 kèm giải thích theo concept và lời giải thích của LLM.
 
-Luồng: web → API này → dự báo (học online + continual trên dữ liệu hằng ngày) → XAI (attribution → concept →
+Luồng: web (module-1) → API này → dự báo (học online + continual trên dữ liệu hằng ngày) → XAI (attribution → concept →
 evidence) → Claude diễn giải → trả về dự báo + giải thích.
 
 Chạy từ ``module-3/``::
@@ -65,9 +65,11 @@ class ForecastService:
     hàm giả để không cần CapyMOA.
     """
 
-    def __init__(self, cache: Path, compute: Callable[[], dict] | None = None, use_llm: bool = True):
+    def __init__(self, cache: Path, compute: Callable[[], dict] | None = None, use_llm: bool = True,
+                 is_current: Callable[[dict], bool] | None = None):
         self.cache = cache
         self.compute = compute
+        self.is_current = is_current       # bản cache đã dựa trên phiên cuối chưa? (True => bỏ qua khi không ép)
         self.use_llm = use_llm
         self._body: dict | None = None
         self._mtime: float | None = None
@@ -110,20 +112,30 @@ class ForecastService:
         self._mtime = self.cache.stat().st_mtime
         return body
 
-    def refresh(self) -> dict:
-        """Tính lại và ghi cache."""
+    def refresh(self, force: bool = True) -> tuple[dict, bool]:
+        """Tính lại và ghi cache. Trả về (nội dung, đã tính lại?).
+
+        ``force=False``: nếu cache đã dựa trên phiên cuối của dữ liệu (``is_current``) thì giữ nguyên, không học và
+        không gọi LLM.
+        """
         if self.compute is None:
             raise RuntimeError("service không có hàm tính lại")
         with self._lock:
+            if not force and self.is_current is not None:
+                cached = self._load()
+                if cached is not None and self.is_current(cached):
+                    self._body = cached
+                    return cached, False
             self._body = self._refresh_locked()
-            return self._body
+            return self._body, True
 
-    def run_task(self, task_id: str) -> None:
+    def run_task(self, task_id: str, force: bool = True) -> None:
         """Tác vụ nền của ``POST /retrain``."""
         self.tasks[task_id].update(status="RUNNING", started_at=_now())
         try:
-            body = self.refresh()
-            self.tasks[task_id].update(status="SUCCESS", finished_at=_now(), as_of=body.get("as_of"))
+            body, ran = self.refresh(force=force)
+            self.tasks[task_id].update(status="SUCCESS", finished_at=_now(), as_of=body.get("as_of"),
+                                       skipped=not ran)
         except Exception as e:  # noqa: BLE001 - báo lỗi về cho người gọi qua endpoint trạng thái
             logger.exception("retrain lỗi")
             self.tasks[task_id].update(status="FAILURE", finished_at=_now(), error=str(e))
@@ -150,7 +162,7 @@ def explain_view(body: dict) -> dict:
 
 
 def create_app(service: ForecastService) -> FastAPI:
-    """Dựng FastAPI app trên một ``ForecastService``."""
+    """Dựng FastAPI app trên một ``ForecastService``. Trang web nằm ở module-1, gọi ``/api/v1/dashboard``."""
     app = FastAPI(
         title="Module-3 Forecast + XAI API",
         description="Dự báo lợi suất vàng phiên kế tiếp (SGD + P3, online + continual) kèm giải thích theo concept "
@@ -158,6 +170,18 @@ def create_app(service: ForecastService) -> FastAPI:
         version="2.0.0",
     )
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"])
+
+    @app.get("/api/v1/dashboard")
+    def dashboard():
+        """Mọi thứ trang web cần trong một lần gọi: dự báo + giải thích (không gồm nến)."""
+        body = service.body()
+        exp = body["explanation"]
+        return {"as_of": body.get("as_of"), "generated_at": body.get("generated_at"),
+                "prediction": exp["prediction"], "uncertainty": exp.get("uncertainty"),
+                "contexts": exp["contexts"], "explanation_drift": exp.get("explanation_drift"),
+                "natural_language": body.get("natural_language"), "llm_used": body.get("llm_used", False),
+                "drift": drift_view(body), "forecasts": body.get("forecasts"),
+                "model": body.get("model"), "data": body.get("data"), "disclaimer": exp.get("disclaimer")}
 
     @app.get("/health")
     def health():
@@ -195,7 +219,11 @@ def create_app(service: ForecastService) -> FastAPI:
         return drift_view(service.body())
 
     @app.post("/api/v1/continual/retrain", status_code=202)
-    def retrain(background: BackgroundTasks):
+    def retrain(background: BackgroundTasks, force: bool = False):
+        """Học các phiên mới trong ``features_daily`` (tăng dần, không học lại từ đầu) rồi dự báo.
+
+        Chưa có phiên mới thì bỏ qua (``skipped: true``); ``?force=true`` để tính lại.
+        """
         if service.compute is None:
             raise HTTPException(501, "service đang chạy ở chế độ chỉ đọc cache, không tính lại được")
         running = [t for t, v in service.tasks.items() if v["status"] in ("PENDING", "RUNNING")]
@@ -203,7 +231,7 @@ def create_app(service: ForecastService) -> FastAPI:
             return {"task_id": running[0], **service.tasks[running[0]]}
         task_id = f"retrain_{uuid.uuid4().hex[:12]}"
         service.tasks[task_id] = {"status": "PENDING", "submitted_at": _now()}
-        background.add_task(service.run_task, task_id)
+        background.add_task(service.run_task, task_id, force)
         return {"task_id": task_id, **service.tasks[task_id]}
 
     @app.get("/api/v1/continual/retrain/{task_id}")
@@ -228,7 +256,9 @@ def build_service(snapshot: bool = False, use_llm: bool = True, cache: Path | No
     def compute() -> dict:
         from final.experiment.forecast_xai import compute_payload
         return compute_payload(snapshot=snapshot, use_llm=use_llm)[0]
-    return ForecastService(cache or output_path(snapshot), compute=compute, use_llm=use_llm)
+    from final.experiment.forecast_xai import cache_is_current
+    return ForecastService(cache or output_path(snapshot), compute=compute, use_llm=use_llm,
+                           is_current=None if snapshot else cache_is_current)
 
 
 def main() -> None:
@@ -245,8 +275,8 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO)
     service = build_service(snapshot=args.snapshot, use_llm=not args.no_llm)
     if args.recompute:
-        service.refresh()
-    print(f"Module-3 API: http://{args.host}:{args.port}  (docs: /docs, cache: {service.cache})", flush=True)
+        service.refresh(force=False)
+    print(f"API: http://{args.host}:{args.port}/docs   (cache: {service.cache})", flush=True)
     uvicorn.run(create_app(service), host=args.host, port=args.port)
 
 

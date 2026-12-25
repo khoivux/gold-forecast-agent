@@ -1,0 +1,21 @@
+{
+  "name": "gold_inr8",
+  "source": "E:\\KhanhDQ\\DATN\\module-3\\final\\data\\raw\\gold_inr\\features8.csv",
+  "created": "2026-12-11T10:52:55",
+  "features": [
+    "ret_1",
+    "mom_2",
+    "mom_5",
+    "vol_20",
+    "range_1",
+    "gap_1",
+    "close_loc",
+    "volume_ratio_5_20"
+  ],
+  "sigma_column": "vol_20",
+  "start": "2014-01-28",
+  "rows": 3323,
+  "first": "2014-01-28",
+  "last": "2026-12-04",
+  "sha256": "3dc97f234375593335cccae6f74cc20ba7cc6df4d1e69109c25a0a51f3c3267b"
+}

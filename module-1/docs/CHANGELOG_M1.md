@@ -196,3 +196,45 @@ Nhãn đáo hạn theo **phiên** (thứ Sáu → thứ Hai), `y_true = close(ph
 - Khi GDELT Events nạp xong: bật `USE_NEWS_FEATURES=true`, rebuild, so sánh walk-forward có/không feature tin tức (feature tin tức mới ở trạng thái tuỳ chọn).
 - Chưa cài `graphify` trên máy nên chưa chạy `graphify update .`.
 - `data_catalog.md`: các bảng field chi tiết phía dưới khối cập nhật vẫn là bản 22 feature.
+
+## 2026-12-03 — Hỗ trợ PostgreSQL
+
+- **Gì đổi:** `data_agent/storage.py` dùng PostgreSQL khi có `DATABASE_URL`, không thì SQLite; thêm `has_table`, `scripts/migrate_to_postgres.py`, `scripts/postgres.ps1`; thêm `psycopg` vào requirements; test chạy được trên cả hai (`TEST_DATABASE_URL`).
+- **Vì sao:** chuyển sang database server theo yêu cầu của dự án; cho phép module khác đọc qua kết nối thay vì file.
+- **Ảnh hưởng M3:** đọc qua `final/m1_db.py` (lấy `DATABASE_URL` từ môi trường hoặc `module-1/.env`); cần cài `psycopg[binary]` trong venv của M3 nếu dùng PostgreSQL. `run_project.py` kiểm bảng qua M1.
+- **Ảnh hưởng M2:** không (vẫn đọc parquet).
+
+## 2026-12-03 — Tự chạy hằng ngày
+
+- **Gì đổi:** `schedule.json` chọn cách hẹn giờ (`windows` / `python` / `off`), `scripts/daily.py`, `scripts/daily_task.ps1`; `data_agent.scheduler --once` trả mã thoát 1 khi thất bại.
+- **Vì sao:** chạy trọn vòng không cần gõ lệnh; trước đây lỗi vẫn được báo là thành công.
+- **Ảnh hưởng M3:** được gọi ngay sau M1; M1 lỗi thì M3 không chạy trong lần đó. `module-3/final/data_pipeline/run_daily_update.bat` không cần hẹn lịch nữa trên máy này.
+
+## 2026-12-06 — Lưu lịch sử dự báo
+
+- **Gì đổi:** bảng `forecast_history`, `data_agent/forecast_history.py`, bước 3 mới trong `run_project.py` (cũng chạy theo lịch hằng ngày); `config.M3_FORECAST_JSON`.
+- **Vì sao:** `forecast_xai_latest.json` bị ghi đè mỗi lần chạy nên lời giải thích và dự báo các ngày cũ mất; cần dữ liệu cho màn hình lịch sử.
+- **Ảnh hưởng M3:** không sửa code M3; M1 chỉ đọc `forecast_xai_latest.json` (cấu trúc hiện tại) và `forecast_log.csv`. M3 đổi tên trường thì `record_from_payload` phải đổi theo.
+- **Ảnh hưởng M2:** không.
+
+## 2026-12-06 — Trang web chuyển từ module-3 sang module-1
+
+- **Gì đổi:** `module-3/final/web/` (trang `index.html`, `candles.py`) chuyển sang `module-1/frontend/web/` và `data_agent/candles.py`; `api/main.py` (cổng 8000) phục vụ trang, `/api/v1/candles` đọc nến từ database của M1, `/api/v1/dashboard` chuyển tiếp tới M3 (`config.MODEL_API_URL`, mặc định `M3_CONTINUAL_URL` hoặc `http://127.0.0.1:8001`). `run_project.py` bật cả hai máy chủ (`--port` 8000 web, `--model-port` 8001 mô hình). Test nến/trang chuyển từ `module-3/final/tests/test_xai.py` sang `tests/test_web.py`.
+- **Vì sao:** M1 là Agent + gateway nên giao diện thuộc M1; M3 chỉ còn là dịch vụ mô hình, không còn đọc chéo database để vẽ nến.
+- **Ảnh hưởng M3:** `final/experiment/api.py` bỏ route `/` và `/api/v1/candles`, `create_app(service)` không còn tham số `candles`, `--snapshot` không còn tác dụng với nến; xoá thư mục `final/web/`. **Cần báo Member 3.** API còn lại (xai, drift, retrain, dashboard) giữ nguyên.
+- **Ảnh hưởng M2:** không.
+
+## 2026-12-06 — Module-3 bỏ phần tải dữ liệu và tính feature
+
+- **Gì đổi:** xoá `module-3/final/data_pipeline/` (tải nguồn, dựng `gold_daily`, `update_daily`, `run_daily_update.bat`, tạo snapshot) và `final/features/build_features.py`. Thêm `final/features/schema.py` (danh sách feature theo `concepts.yaml`, `TARGET`, `load_concepts`), `final/data_config.py` (`FINAL`, `load_config`) và `final/snapshot.py` (chỉ `load_snapshot`, kiểm tra SHA-256). `data.yaml` rút còn `start`, `snapshot`, `live_db`, `live_table`. `final/tests/test_features.py` chỉ còn kiểm tra hợp đồng feature.
+- **Vì sao:** M1 là nơi duy nhất kéo dữ liệu và tính feature; bản của M3 trùng lặp và phải sửa song song.
+- **Kiểm chứng:** test M3 65 đạt (1 bỏ qua); dự báo thật phiên 2026-12-04 giữ nguyên (log return −0,000165); test M1 79 đạt. Công thức, chống nhìn trước và nhãn nay chỉ do test M1 kiểm tra (đối chiếu snapshot 06/11, giữ nguyên).
+- **Ảnh hưởng M3:** **cần báo Member 3.** Không còn `final.data_pipeline.*` và `final.features.build_features`; import đổi sang `final.snapshot`, `final.data_config`, `final.features.schema`. Chốt snapshot mới không còn lệnh trong M3.
+- **Ảnh hưởng M2:** không (module-2 đã xoá).
+
+## 2026-12-07 — M1 báo module-3 học phiên mới (phương án A)
+
+- **Gì đổi:** `data_agent/model_client.py` (mới): sau khi publish Feature Store, `scheduler.session_eod_pipeline` gọi `POST /api/v1/continual/retrain` của M3 (`config.MODEL_API_URL`), đợi `SUCCESS`, rồi lưu `forecast_history`. Server M3 không chạy hoặc lỗi thì chỉ ghi cảnh báo, không làm hỏng lần chạy của M1. Tắt bằng `M3_RETRAIN_ON_UPDATE=0`. `tests/conftest.py` tắt cuộc gọi này trong test.
+- **Vì sao:** M3 không tự biết có dữ liệu mới; trước đây chỉ `run_project.py` chạy M3 như lệnh riêng.
+- **Ảnh hưởng M3:** **cần báo Member 3.** `ForecastService.refresh(force)` trả `(nội dung, đã tính lại)`; `POST /retrain` nhận `?force=true`, chưa có phiên mới (so ngày `as_of` với phiên cuối của `features_daily`) thì trả `skipped: true` và không học, không gọi LLM; thêm `forecast_xai.cache_is_current` và cờ `--force` cho lệnh `forecast_xai` (mặc định cũng bỏ qua khi chưa có phiên mới).
+- **Ảnh hưởng M2:** không.

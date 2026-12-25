@@ -10,6 +10,9 @@ openpyxl>=3.1
 python-dotenv>=1.0
 PyYAML>=6.0
 
+# ===== Database (PostgreSQL; SQLite có sẵn trong Python) =====
+psycopg[binary]>=3.2
+
 # ===== Scheduler =====
 apscheduler>=3.10,<4
 tzdata>=2024.1

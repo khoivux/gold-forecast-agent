@@ -5,8 +5,7 @@ __pycache__/
 
 # Code cu (luu tham khao) co .gitignore rieng: experiments/.gitignore
 
-# final/: du lieu tho va du lieu "song" (cap nhat moi sang boi update_daily) khong vao git;
-# dung lai bang python -m final.data_pipeline.update_daily. Du lieu cho luan van la snapshot ben duoi.
+# final/: du lieu da xu ly (ket qua du bao) khong vao git. Du lieu cho luan van la snapshot ben duoi.
 final/data/raw/
 final/data/processed/
 final/logs/
@@ -23,3 +22,6 @@ final/results/*/sgbr/*/models/
 
 # moi truong ao rieng cua module-3 (CapyMOA + Java), tao lai bang python -m venv .venv
 .venv/
+# dataset thử nghiệm phụ (experiment/datasets.py): model cây cũng chỉ giữ trên máy
+final/results/data_*/*/arf/*/models/
+final/results/data_*/*/sgbr/*/models/

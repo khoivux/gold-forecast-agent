@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import sys
 from datetime import datetime, timedelta, timezone
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -16,6 +17,7 @@ from apscheduler.triggers.cron import CronTrigger
 from data_agent import config
 from data_agent.collector import collect_all_with_errors
 from data_agent.labels import process_matured_predictions
+from data_agent.model_client import trigger_retrain
 from data_agent.quality import QualityGateError
 from features.builder import rebuild_feature_store
 
@@ -24,7 +26,19 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logger = logging.getLogger("scheduler")
 
 
-async def session_eod_pipeline() -> None:
+async def _notify_model() -> None:
+    """Báo module-3 học phiên mới, xong thì lưu lịch sử dự báo. Không bao giờ làm hỏng pipeline của M1."""
+    try:
+        task = await trigger_retrain()
+        if task and task["status"] == "SUCCESS":
+            from data_agent import forecast_history
+            await asyncio.to_thread(forecast_history.save_latest)
+    except Exception:  # noqa: BLE001 - phần báo module-3 là tuỳ chọn
+        logger.exception("Không báo/lưu được dự báo của module-3, bỏ qua")
+
+
+async def session_eod_pipeline() -> bool:
+    """True nếu Feature Store được publish; lỗi chỉ ghi log để scheduler chạy nền không dừng."""
     logger.info("🔔 Pipeline cuối phiên New York bắt đầu")  # chạy sau nửa đêm NY
     now = datetime.now(timezone.utc)
     start = (now - timedelta(days=10)).strftime("%Y-%m-%d")  # cửa sổ chồng lấn an toàn
@@ -34,11 +48,14 @@ async def session_eod_pipeline() -> None:
             logger.warning("Một số nguồn lỗi, dùng dữ liệu cũ (Quality Gate sẽ quyết định): %s", errors)
         feats = rebuild_feature_store()  # raise QualityGateError => giữ Feature Store cũ
         await process_matured_predictions()
+        await _notify_model()
         logger.info("✅ Pipeline hoàn tất – mốc mới nhất %s", feats.index[-1].date())
+        return True
     except QualityGateError as e:
         logger.error("⛔ Quality Gate chặn publish, Feature Store giữ bản cũ: %s", e)
     except Exception:
         logger.exception("❌ Pipeline lỗi")
+    return False
 
 
 async def _run_forever() -> None:
@@ -56,4 +73,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--once", action="store_true")
     args = ap.parse_args()
-    asyncio.run(session_eod_pipeline() if args.once else _run_forever())
+    if args.once:  # mã thoát khác 0 để run_project.py / Task Scheduler biết là thất bại
+        sys.exit(0 if asyncio.run(session_eod_pipeline()) else 1)
+    asyncio.run(_run_forever())

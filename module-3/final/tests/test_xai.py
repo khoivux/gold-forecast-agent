@@ -17,12 +17,12 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from final.features.build_features import feature_names
+from final.features.schema import feature_names
 from final.xai.concepts import load_concepts, validate_mapping
 from final.xai.context_engine import STRENGTH_THRESHOLDS
 from final.xai.evidence import generate_evidence
 from final.xai.explanation import build_explanation, uncertainty_from_errors
-from final.xai.llm import explain_in_words, llm_payload, template_explanation, ungrounded_numbers
+from final.xai.llm import CONCEPT_VI, explain_in_words, llm_payload, template_explanation, ungrounded_numbers
 
 NAMES = list(feature_names())
 
@@ -152,8 +152,11 @@ def test_llm_refusal_and_no_llm_use_template():
     obj, _, _ = _explanation()
     assert not explain_in_words(obj, client=FakeClient("x", stop_reason="refusal"))["llm_used"]
     out = explain_in_words(obj, use_llm=False)
-    assert not out["llm_used"] and "không phải lời khuyên đầu tư" in out["natural_language"]
-    assert not ungrounded_numbers(out["natural_language"], llm_payload(obj) | {"ci": [
+    text = out["natural_language"]
+    assert not out["llm_used"] and "không phải lời khuyên đầu tư" in text
+    assert not any(en in text for en in CONCEPT_VI)
+    assert "uncertainty" not in text.lower() and "khoảng 95%" not in text.lower()
+    assert not ungrounded_numbers(text, llm_payload(obj) | {"ci": [
         v * 100 for v in obj["prediction"]["confidence_interval_95"]]})
 
 
@@ -210,3 +213,44 @@ def test_api_without_cache_or_compute_returns_503(tmp_path):
     client = TestClient(create_app(ForecastService(tmp_path / "missing.json")))
     assert client.get("/api/v1/xai/explain").status_code == 503
     assert client.post("/api/v1/continual/retrain").status_code == 501
+
+
+# ───────────────────────────────────────── dashboard (cho web của module-1) ──
+
+def test_dashboard_for_web(tmp_path):
+    from fastapi.testclient import TestClient
+    from final.experiment.api import ForecastService, create_app
+
+    service = ForecastService(tmp_path / "f.json", compute=_body, use_llm=False)
+    client = TestClient(create_app(service))
+    d = client.get("/api/v1/dashboard").json()
+    assert {"prediction", "contexts", "natural_language", "drift", "disclaimer"} <= set(d)
+    assert d["prediction"]["implied_price"] is not None
+
+
+def test_retrain_skips_when_no_new_session_unless_forced(tmp_path):
+    from fastapi.testclient import TestClient
+    from final.experiment.api import ForecastService, create_app
+
+    calls = []
+
+    def compute():
+        calls.append(1)
+        return _body()
+
+    service = ForecastService(tmp_path / "f.json", compute=compute, use_llm=False,
+                              is_current=lambda body: body["as_of"] == "2026-11-06")
+    client = TestClient(create_app(service))
+
+    def retrain(path="/api/v1/continual/retrain"):
+        task = client.post(path).json()
+        return client.get(f"/api/v1/continual/retrain/{task['task_id']}").json()
+
+    first = retrain()                                        # chưa có cache: phải tính
+    assert first["status"] == "SUCCESS" and first["skipped"] is False and len(calls) == 1
+    again = retrain()                                        # cache đã dựa trên phiên cuối: bỏ qua
+    assert again["status"] == "SUCCESS" and again["skipped"] is True and len(calls) == 1
+    forced = retrain("/api/v1/continual/retrain?force=true")
+    assert forced["skipped"] is False and len(calls) == 2
+    service.is_current = lambda body: False                  # có phiên mới: tính lại
+    assert retrain()["skipped"] is False and len(calls) == 3

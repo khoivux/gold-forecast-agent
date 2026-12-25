@@ -13,6 +13,7 @@ class AgentState(TypedDict, total=False):
     prediction_result: Optional[dict[str, Any]]
     explanation_object: Optional[dict[str, Any]]
     drift_metadata: Optional[dict[str, Any]]
+    concept_guides: Optional[list[dict[str, Any]]]
     llm_synthesized_response: Optional[str]
     errors: Annotated[list[str], operator.add]
 

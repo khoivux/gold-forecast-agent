@@ -3,6 +3,8 @@
 > **Trạng thái: ĐÃ CHỐT ngày 09/11/2026** — dữ liệu chốt đến phiên 06/11/2026 (snapshot `final/data/snapshot_2026-11-06/`)
 > và bộ **21 feature** ở mục 3, không thêm / bớt (quy tắc L10). Phần dưới giữ lại lịch sử quyết định.
 >
+> **Cập nhật 2026-12-06:** module-3 không còn tự tải dữ liệu hay tính feature (`final/data_pipeline/`, `build_features.py` đã xoá); module-1 làm việc đó. Các mục 4 trở đi mô tả quy trình cũ, giữ để tham khảo.
+>
 > Ghi lần đầu ngày 09/11/2026. Đây là các chuỗi thô KhanhDQ muốn giữ để cân nhắc
 > tiếp; sẽ còn hỏi thêm và bổ sung feature khác. Bộ 8 feature đang chạy trong code vẫn là `core_set`
 > ([`module-3/experiments/feature.md`](../../experiments/feature.md)) — file này **chưa** thay đổi gì trong config hay code.
@@ -226,7 +228,7 @@ Chạy: `python -m final.features.build_features` (update hằng ngày tự gọ
 | `final/data/snapshot_2026-11-06/gold_daily.csv` | 5.987 phiên × 14 cột (03/01/2003 → 06/11/2026) — vào git |
 | `final/data/snapshot_2026-11-06/features_daily.csv` | 5.957 phiên × 21 feature + `target_return` (18/02/2003 → 06/11/2026) — vào git |
 | `final/data/snapshot_2026-11-06/snapshot.json` | Ngày chốt, phiên đầu/cuối, danh sách 21 feature, SHA-256 từng file, nguồn và ngày tải của từng chuỗi thô |
-| `final/data/snapshot_2026-11-06/raw/` | Bản sao file thô — chỉ để trên máy (không vào git), phòng khi cần dựng lại |
+| `final/data/snapshot_2026-11-06/raw/` | Bản sao file thô — chỉ để trên máy (không vào git). Đã xoá 08/12/2026 (không code nào đọc) |
 
 - Thí nghiệm **phải** đọc qua `final.data_pipeline.snapshot.load_snapshot()`: hàm kiểm tra SHA-256, file bị sửa dù một
   byte sẽ báo lỗi. Snapshot đang dùng khai báo ở `data.snapshot` trong `final/config/data.yaml`.

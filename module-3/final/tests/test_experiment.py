@@ -1,12 +1,11 @@
-"""Kiểm tra trước khi chạy (protocol mục 6.3). Chỉ dùng dữ liệu đến hết 2008 — không nhìn đoạn test.
+"""Kiểm tra trước khi chạy. Chỉ dùng dữ liệu đến hết 2008 — không nhìn đoạn test.
 
 - suy biến: P3 với k = 0 và tắt phản ứng drift trùng hệt P2; P1 trùng một model chỉ pretrain, không học thêm;
 - cùng điểm xuất phát, đủ dự báo trên đúng các ngày test;
 - chống rò rỉ: đổi nhãn tương lai không đổi dự báo quá khứ; đổi nhãn phiên đề thi D5 không đổi dự báo nào
   (không ai học, không lọt vào bộ nhớ replay hay bộ phát hiện drift); bộ chuẩn hoá chỉ dùng đoạn trước test;
 - pretrain theo lô = học từng mẫu (cùng một thuật toán); cơ chế drift nội bộ của cây đã tắt; chạy lại ra y hệt.
-- biến thể đối chiếu (P3-D8, P3 không replay) chỉ khác P3 chính đúng chỗ đã nêu; P3-D8 báo drift đúng phiên học
-  đầu tiên của chế độ mới, P1 / P2 không đổi.
+- P3 không replay (P3-NR) chỉ khác P3 ở k = 0, và chạy chung lượt không làm đổi P3.
 """
 
 from __future__ import annotations
@@ -19,12 +18,11 @@ import pandas as pd
 import pytest
 
 from final.experiment.config import load_experiment
-from final.experiment.continual import ContinualConfig, DetectorConfig, RegimeDrift
-from final.experiment.data import Dataset, Design, exam_mask, prepare, roll_mask
-from final.experiment.metrics import diebold_mariano, holm, point_metrics
+from final.experiment.continual import ContinualConfig, DetectorConfig
+from final.experiment.data import Dataset, Design, exam_mask, prepare
+from final.experiment.metrics import point_metrics
 from final.experiment.models import build_model, load_model, model_params, save_model
 from final.experiment.runner import pretrain, run
-from final.experiment.variants import VARIANTS
 
 # Tham số nhỏ cho test (không phải giá trị đã tune).
 PARAMS = {
@@ -42,11 +40,8 @@ MODELS = list(PARAMS)
 
 @pytest.fixture(scope="module")
 def config() -> dict:
-    """Cấu hình thật, thêm hai "chế độ" giả trong 2007–2008 để thử ảnh chụp D5."""
-    cfg = copy.deepcopy(load_experiment())
-    cfg["regimes"] = [{"id": 1, "start": "2007-01-01", "end": "2007-12-31"},
-                      {"id": 2, "start": "2008-01-01", "end": None}]
-    return cfg
+    """Cấu hình thật (bản sao để test không sửa nhầm)."""
+    return copy.deepcopy(load_experiment())
 
 
 @pytest.fixture(scope="module")
@@ -57,9 +52,9 @@ def dataset(config) -> Dataset:
 
 @pytest.fixture(scope="module")
 def prepared(dataset, config):
-    """Thiết kế thử: pretrain 2003–2006, online + chấm 2007–2008, có đề thi và ảnh chụp."""
+    """Thiết kế thử: pretrain 2003–2006, online + chấm 2007–2008, có đề thi."""
     design = Design("test", pd.Timestamp("2006-12-31"), pd.Timestamp("2006-12-31"), pd.Timestamp("2007-01-01"),
-                    exams=True, snapshots=True, data_end=pd.Timestamp("2008-12-31"))
+                    exams=True, data_end=pd.Timestamp("2008-12-31"))
     return prepare(dataset, design, config)
 
 
@@ -75,8 +70,7 @@ def continual(config: dict, k: int = 2, respond: bool = True) -> ContinualConfig
 
 def run_model(prepared, config, name, k=2, respond=True, seed=1):
     """Một lượt chạy với tham số test."""
-    return run(prepared, name, params_of(name, config), continual(config, k, respond), SENSITIVE, seed,
-               config["continual"]["feature_ks"])
+    return run(prepared, name, params_of(name, config), continual(config, k, respond), SENSITIVE, seed)
 
 
 # ---------------------------------------------------------------------------------------------- suy biến
@@ -110,44 +104,23 @@ def test_continual_layer_changes_p3(prepared, config, name):
 
 # ---------------------------------------------------------------------------------------------- dữ liệu và ngày
 
-def test_regime_drift_fires_on_first_learned_session_of_new_regime():
-    """Biến thể D8: drift ở phiên học đầu tiên của chế độ mới, kể cả khi phiên đầu chế độ là đề thi."""
-    drift = RegimeDrift(np.array([1, 1, 2, 2, 3, 3]))
-    fired = [step for step in (0, 1, 3, 5) if drift.update(0.0, 0.0, 0.0, step)]    # phiên 2 và 4 là đề thi
-    assert fired == [3, 5]
-
-
 @pytest.mark.parametrize("name", ["sgd", "arf"])
-def test_regime_drift_changes_only_p3(prepared, config, name):
-    """Biến thể D8: P1, P2 y hệt lượt thường; P3 có đúng một drift, ở phiên học đầu tiên của chế độ 2008."""
-    params, ks = params_of(name, config), config["continual"]["feature_ks"]
-    known = ContinualConfig.build({**config["continual"], "warmup": 0, "cooldown": 0}, k=2, boost_m=3, boost_n=20)
-    usual = run(prepared, name, params, continual(config), SENSITIVE, 1, ks)
-    oracle = run(prepared, name, params, known, SENSITIVE, 1, ks, regime_drift=True)
-    for pipeline in ("p1", "p2"):
-        np.testing.assert_array_equal(usual.predictions[pipeline], oracle.predictions[pipeline])
-    assert not np.array_equal(usual.predictions["p3"], oracle.predictions["p3"])
-    learned = prepared.online_idx[~prepared.exam[prepared.online_idx]]
-    first = learned[prepared.regime[learned] == 2][0]
-    assert oracle.drift_events["timestamp"].tolist() == [prepared.dates[first]]
-    assert oracle.drift_events["kinds"].tolist() == ["regime"]
-
-
-def test_variants_differ_from_main_p3_only_where_stated(config):
-    """Biến thể đối chiếu chỉ khác P3 chính đúng chỗ đã nêu: P3-D8 bỏ khởi động / nghỉ, P3 không replay có k = 0."""
-    tuned = {"continual": {"k": 2, "boost_m": 2, "boost_n": 50}}
-    main = ContinualConfig.build(config["continual"], **tuned["continual"])
-    d8, k0 = (VARIANTS[key].config(config, tuned) for key in ("p3_d8", "p3_k0"))
-    assert (d8.warmup, d8.cooldown) == (0, 0) and replace(d8, warmup=main.warmup, cooldown=main.cooldown) == main
-    assert k0.k == 0 and replace(k0, k=main.k) == main
-    assert VARIANTS["p3_d8"].regime_drift and not VARIANTS["p3_k0"].regime_drift
+def test_p3_k0_is_p3_without_replay_and_leaves_p3_alone(prepared, config, name):
+    """P3-NR chỉ khác P3 ở k = 0; chạy chung lượt không làm đổi P1, P2, P3; P3-NR trùng một lượt P3 có k = 0."""
+    both = run_model(prepared, config, name)
+    alone = run(prepared, name, params_of(name, config), continual(config), SENSITIVE, 1, with_k0=False)
+    k0 = run_model(prepared, config, name, k=0)
+    assert both.pipes.p3_k0.config == replace(both.pipes.p3.config, k=0)
+    pd.testing.assert_frame_equal(both.predictions.drop(columns="p3_k0"), alone.predictions)
+    np.testing.assert_array_equal(both.predictions["p3_k0"].to_numpy(), k0.predictions["p3"].to_numpy())
+    assert both.drift["p3_k0"].equals(k0.drift["p3"])
 
 
 def test_same_sessions_for_every_pipeline(prepared, config):
     """Mỗi pipeline có đúng một dự báo cho mọi phiên test, không thiếu, không NaN."""
     p = run_model(prepared, config, "sgd").predictions
     assert list(p.index) == list(prepared.dates[prepared.test_idx])
-    assert len(p) == 504 and not p[["p1", "p2", "p3"]].isna().any().any()
+    assert len(p) == 504 and not p[["p1", "p2", "p3", "p3_k0"]].isna().any().any()
 
 
 def test_scaler_uses_only_pre_test(dataset, prepared, config):
@@ -159,13 +132,10 @@ def test_scaler_uses_only_pre_test(dataset, prepared, config):
     np.testing.assert_array_equal(other.X[before], prepared.X[before])
 
 
-def test_exam_and_roll_masks():
-    """Đề thi = phiên test thứ 10, 20, ...; roll đánh dấu phiên ngay trước 3 phiên đầu tháng giao hàng."""
+def test_exam_mask():
+    """Đề thi = phiên test thứ 10, 20, ..."""
     mask = exam_mask(30, np.arange(5, 30), every=10)
     assert np.flatnonzero(mask).tolist() == [14, 24]
-    dates = pd.bdate_range("2024-01-24", "2024-02-09")
-    roll = roll_mask(dates, [2], 3)
-    assert [d.strftime("%m-%d") for d in dates[roll]] == ["01-31", "02-01", "02-02"]
 
 
 # ---------------------------------------------------------------------------------------------- chống rò rỉ
@@ -180,7 +150,7 @@ def test_future_labels_do_not_change_past_forecasts(prepared, config, name):
     a = run_model(prepared, config, name).predictions
     b = run_model(other, config, name).predictions
     until = a.index <= prepared.dates[cut]
-    pd.testing.assert_frame_equal(a.loc[until, ["p1", "p2", "p3"]], b.loc[until, ["p1", "p2", "p3"]])
+    pd.testing.assert_frame_equal(a.loc[until, ["p1", "p2", "p3", "p3_k0"]], b.loc[until, ["p1", "p2", "p3", "p3_k0"]])
     assert not np.allclose(a.loc[~until, "p2"], b.loc[~until, "p2"])
 
 
@@ -193,15 +163,7 @@ def test_exam_labels_are_never_used(prepared, config, name):
     other = replace(prepared, y=y, y_scaled=y / prepared.sigma)
     a = run_model(prepared, config, name).predictions
     b = run_model(other, config, name).predictions
-    pd.testing.assert_frame_equal(a[["p1", "p2", "p3"]], b[["p1", "p2", "p3"]])
-
-
-def test_forgetting_matrix_shape(prepared, config):
-    """D5: một ảnh chụp mỗi chế độ; P1 có mọi ảnh chụp giống nhau (quên = 0)."""
-    forgetting = run_model(prepared, config, "sgd").forgetting
-    assert set(forgetting) == {"p1", "p2", "p3"}
-    assert forgetting["p1"].shape == (2, 2)
-    np.testing.assert_array_equal(forgetting["p1"][0], forgetting["p1"][1])
+    pd.testing.assert_frame_equal(a[["p1", "p2", "p3", "p3_k0"]], b[["p1", "p2", "p3", "p3_k0"]])
 
 
 # ---------------------------------------------------------------------------------------------- model
@@ -240,10 +202,9 @@ def test_same_seed_same_result(prepared, config, name):
 
 @pytest.mark.parametrize("name", MODELS)
 def test_saved_models_reload_identically(prepared, config, name, tmp_path):
-    """Model cuối, điểm xuất phát và ảnh chụp lưu ra file rồi đọc lại: dự báo y hệt, và vẫn học tiếp được."""
+    """Model cuối và điểm xuất phát lưu ra file rồi đọc lại: dự báo y hệt, và vẫn học tiếp được."""
     result = run_model(prepared, config, name)
     assert set(result.models) == {"start", "p1", "p2", "p3"}
-    assert [r for r, _ in result.snapshots["p3"]] == [1, 2]
     x, y = prepared.X[prepared.test_idx[-1]], float(prepared.y_scaled[prepared.test_idx[-1]])
     for key, model in result.models.items():
         before = model.predict(x)
@@ -254,6 +215,61 @@ def test_saved_models_reload_identically(prepared, config, name, tmp_path):
             loaded.train(x, y + 5.0)
             loaded.end_session()
         assert loaded.predict(x) != before and model.predict(x) == before   # học tiếp được, bản gốc không đổi
+
+
+def test_reproduce_detects_changed_bytes(prepared, config, tmp_path):
+    """``reproduce.compare_run``: lượt vừa lưu trùng hết; sửa một chữ số hay một mốc drift là bị bắt."""
+    from final.experiment.reproduce import compare_run
+    from final.experiment.run import save
+
+    result = run_model(prepared, config, "sgd")
+    folder = tmp_path / "run"
+    save(result, folder, {})
+    assert compare_run(result, folder) == []
+    path = folder / "predictions.csv"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    last = lines[-1].split(",")
+    last[2] = last[2][:-1] + ("1" if last[2][-1] != "1" else "2")      # đổi chữ số cuối của P1, phiên cuối
+    path.write_text("\n".join(lines[:-1] + [",".join(last)]) + "\n", encoding="utf-8")
+    drift = folder / "drift_events_p3_k0.csv"
+    drift.write_text(drift.read_text(encoding="utf-8") + "2099-01-01,relation,True\n", encoding="utf-8")
+    assert compare_run(result, folder) == ["predictions.csv", "drift_events_p3_k0.csv"]
+
+
+def test_second_dataset(dataset, prepared, config, tmp_path, monkeypatch):
+    """Dataset thử nghiệm phụ (``datasets.py``): ít feature, σ và nhãn tự tính từ gold_price trùng ``vol_20`` và
+    ``target_return`` của snapshot; chạy được cùng ``runner.run``; file bị sửa thì bị chặn; kết quả để riêng."""
+    from final.experiment import datasets
+    from final.experiment.config import RESULTS_DIR, TUNED_FILE, results_dir, tuned_file
+    from final.snapshot import snapshot_dir
+
+    monkeypatch.setattr(datasets, "DATA_DIR", tmp_path / "datasets")
+    folder = snapshot_dir(config["data"]["snapshot"])
+    gold = pd.read_csv(folder / "gold_daily.csv", index_col=0, parse_dates=True)[["gold_price"]]
+    feats = pd.read_csv(folder / "features_daily.csv", index_col=0, parse_dates=True)
+    names = ["ret_1", "mom_5", "dxy_ret_5"]
+    csv = tmp_path / "three.csv"
+    gold.join(feats[names], how="inner").loc[:"2008-12-31"].to_csv(csv)
+    manifest = datasets.add(csv, "three")
+    assert manifest["features"] == names and manifest["sigma_column"] == datasets.COMPUTED_SIGMA
+
+    small = Dataset.load(config, "three")
+    assert small.feature_names == tuple(names)
+    common = dataset.dates.intersection(small.dates)
+    assert len(common) == len(small.dates) > 1000
+    pos, pos_small = dataset.dates.get_indexer(common), small.dates.get_indexer(common)
+    np.testing.assert_allclose(small.sigma[pos_small], dataset.sigma[pos], rtol=1e-9)
+    np.testing.assert_allclose(small.y[pos_small][:-1], dataset.y[pos][:-1], rtol=1e-9)   # phiên cuối 2008 có nhãn ở snapshot
+
+    result = run(prepare(small, prepared.design, config), "sgd", params_of("sgd", config), continual(config), SENSITIVE, 1)
+    assert result.predictions[["p1", "p2", "p3"]].notna().all().all()
+
+    path = datasets.folder("three") / datasets.FILE
+    path.write_text(path.read_text(encoding="utf-8").replace(",0.", ",1.", 1), encoding="utf-8")
+    with pytest.raises(ValueError, match="SHA-256"):
+        datasets.load("three")
+    assert results_dir() == RESULTS_DIR and tuned_file() == TUNED_FILE
+    assert results_dir("three") == RESULTS_DIR / "data_three" and tuned_file("three").name == "tuned_three.yaml"
 
 
 def test_weight_trajectory_matches_forecasts(prepared, config):
@@ -270,12 +286,7 @@ def test_weight_trajectory_matches_forecasts(prepared, config):
 # ---------------------------------------------------------------------------------------------- thước đo
 
 def test_metrics_conventions():
-    """DA bỏ phiên y = 0 và tính ŷ = 0 là sai; RMSE = √MSE; DM âm khi A tốt hơn; Holm không giảm p."""
+    """DA bỏ phiên y = 0 và tính ŷ = 0 là sai; RMSE = √MSE."""
     m = point_metrics(np.array([0.01, -0.02, 0.0, 0.03]), np.array([0.02, 0.0, 0.01, -0.01]))
     assert m["n_da"] == 3 and m["DA"] == pytest.approx(1 / 3)
     assert m["RMSE"] == pytest.approx(np.sqrt(m["MSE"]))
-    rng = np.random.default_rng(0)
-    stat, p = diebold_mariano(rng.random(500), rng.random(500) + 0.2)
-    assert stat < 0 and p < 0.01
-    raw = pd.Series([0.01, 0.04, 0.03])
-    assert (holm(raw) >= raw).all() and holm(raw).tolist() == pytest.approx([0.03, 0.06, 0.06])

@@ -14,29 +14,58 @@ import json
 import logging
 import os
 import re
+import urllib.error
+import urllib.request
+from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
-SYSTEM_PROMPT = """Bạn là chuyên gia phân tích thị trường vàng, viết cho người dùng phổ thông.
-Dựa HOÀN TOÀN vào Explanation Object (JSON) được gửi kèm, viết một bản giải thích ngắn gọn (tối đa 180 từ).
+CONCEPT_VI: dict[str, str] = {
+    "Market Momentum": "Động lượng giá vàng",
+    "Precious Metals": "Nhóm kim loại quý",
+    "Real Yield Pressure": "Áp lực lợi suất thực",
+    "Monetary Policy": "Chính sách tiền tệ (Fed)",
+    "USD Strength": "Sức mạnh đồng USD",
+    "Inflation Pressure": "Áp lực lạm phát",
+    "Risk Sentiment": "Tâm lý rủi ro thị trường",
+    "Geopolitical Risk": "Rủi ro địa chính trị",
+    "Investment Demand": "Dòng tiền đầu tư vàng (ETF)",
+    "Speculative Positioning": "Vị thế đầu cơ",
+}
+
+
+def concept_vi(name: str) -> str:
+    """Tên tiếng Việt thân thiện của một concept thị trường."""
+    return CONCEPT_VI.get(name, name)
+
+
+def localize_concepts(text: str) -> str:
+    """Thay mọi tên concept tiếng Anh còn sót trong văn bản thành tiếng Việt."""
+    out = text
+    for en, vi in CONCEPT_VI.items():
+        out = out.replace(en, vi)
+    return out
+
+
+SYSTEM_PROMPT = """Bạn là chuyên gia phân tích thị trường vàng, viết lời giải thích thật đơn giản, dễ hiểu cho người dùng phổ thông.
+Dựa HOÀN TOÀN vào Explanation Object (JSON) được gửi kèm, viết một bản giải thích ngắn gọn (tối đa 140 từ).
 
 Quy tắc NGHIÊM NGẶT:
-1. KHÔNG tự thêm số liệu, sự kiện hay nguyên nhân không có trong JSON. Chỉ dùng đúng các con số có trong JSON
-   (được làm tròn, được đổi sang phần trăm).
-2. KHÔNG đưa ra lời khuyên đầu tư (mua, bán, nắm giữ).
-3. Phải nói rõ độ bất định (trường uncertainty và khoảng tin cậy nếu có): dự báo theo ngày của giá vàng rất nhiễu.
-4. Phân biệt "cách mô hình dùng tín hiệu" với "nguyên nhân thật"; đây là giải thích mô hình, không phải nhân quả.
-5. Chỉ trình bày chi tiết các context có strength "strong" hoặc "moderate"; context "weak" chỉ nhắc tóm tắt nếu cần.
-6. Nếu explanation_drift.detected là true, nói ngắn gọn rằng một số quan hệ mô hình học được đang ngược với lý
-   thuyết (dấu hiệu thị trường đổi chế độ).
-7. Viết tiếng Việt, mạch lạc, theo đúng khung:
+1. DÙNG TIẾNG VIỆT 100% cho tên các bối cảnh thị trường (dùng trường `name_vi` trong JSON, ví dụ "Động lượng giá vàng", "Tâm lý rủi ro thị trường"...; TUYỆT ĐỐI KHÔNG để tên tiếng Anh như Market Momentum, Risk Sentiment, USD Strength...).
+2. BỎ BỚT CÁC CON SỐ để người đọc không bị rối:
+   - KHÔNG nêu mã mô hình kỹ thuật (như sgd_p3), KHÔNG nêu % tỷ trọng đóng góp (share_pct), KHÔNG nêu độ bất định (uncertainty) hay khoảng tin cậy 95%.
+   - Ở phần bối cảnh thị trường, ưu tiên diễn đạt xu hướng bằng lời tự nhiên (tăng/giảm, cao/thấp, hỗ trợ hay gây áp lực lên giá vàng) thay vì liệt kê hàng loạt số phần trăm lẻ của từng chỉ báo. Nếu nêu mức dự báo tổng thì chỉ dùng đúng con số có trong JSON.
+3. KHÔNG tự bịa thêm sự kiện, tin tức hay nguyên nhân ngoài JSON. KHÔNG đưa lời khuyên đầu tư (mua, bán, nắm giữ).
+4. Phân biệt "tín hiệu mô hình ghi nhận" với "nguyên nhân thật"; chỉ trình bày 2–3 bối cảnh nổi bật nhất (strength "strong" hoặc "moderate").
+5. Nếu explanation_drift.detected là true, chỉ ghi gọn 1 câu rằng phản ứng gần đây của thị trường với một số yếu tố đang khác với quy luật thông thường.
+6. Viết tiếng Việt mạch lạc theo đúng khung:
 **Dự đoán:** ...
 **Bối cảnh thị trường:** ...
-**Độ tin cậy:** ...
 ⚠️ <disclaimer>"""
 
 USER_TEMPLATE = """Explanation Object:
@@ -52,7 +81,8 @@ def llm_payload(obj: dict, max_contexts: int = 5) -> dict:
     contexts = []
     for c in obj.get("contexts", [])[:max_contexts]:
         contexts.append({
-            "name": c["name"], "description": c.get("description", ""), "strength": c["strength"],
+            "name": c["name"], "name_vi": concept_vi(c["name"]),
+            "description": c.get("description", ""), "strength": c["strength"],
             "direction": c.get("direction"), "share_pct": c.get("share_pct"), "evidence": c.get("evidence", []),
             "agrees_with_theory": c.get("agrees_with_theory"),
         })
@@ -141,41 +171,137 @@ def validate_output(text: str, payload: dict) -> dict:
 
 # ─────────────────────────────────────────── template (không cần LLM) ──
 
-_STRENGTH_VI = {"strong": "mạnh", "moderate": "vừa phải", "weak": "yếu"}
+_STRENGTH_VI = {"strong": "tác động mạnh", "moderate": "tác động vừa phải", "weak": "tác động nhẹ"}
 _DIRECTION_VI = {"bullish": "hỗ trợ giá vàng", "bearish": "gây áp lực lên giá vàng", "neutral": "trung tính"}
 
 
+def _simplify_evidence(ev: str) -> str:
+    """Rút gọn câu bằng chứng sang nhận định định tính, lược bớt con số chi tiết cho dễ đọc."""
+    s = ev.strip()
+    if s.startswith("Biến động vàng"):
+        return "Biến động giá vàng gần đây ở mức cao" if "cao" in s else "Biến động giá vàng gần đây ở mức thấp"
+    if s.startswith("Thị trường chờ Fed"):
+        return "Thị trường nghiêng về khả năng Fed tăng lãi suất" if "tăng" in s else "Thị trường nghiêng về khả năng Fed hạ lãi suất"
+    if s.startswith("Kỳ vọng nghiêng về"):
+        return "Kỳ vọng lãi suất tăng trong tuần" if "tăng" in s else "Kỳ vọng lãi suất giảm trong tuần"
+    if s.startswith("Rủi ro địa chính trị"):
+        return "Rủi ro địa chính trị cao hơn mức bình thường" if "cao" in s else "Rủi ro địa chính trị thấp hơn mức bình thường"
+    if s.startswith("Căng thẳng đang leo thang"):
+        return "Căng thẳng địa chính trị đang leo thang"
+    if s.startswith("Sự kiện đã xảy ra"):
+        return "Căng thẳng địa chính trị tạm lắng dịu"
+    if s.startswith("Quỹ GLD"):
+        return "Quỹ vàng ETF hút thêm dòng tiền trong tuần" if "hút" in s else "Quỹ vàng ETF bị rút vốn trong tuần"
+    if s.startswith("Đầu cơ ròng"):
+        return "Giới đầu cơ duy trì vị thế mua ròng" if "mua" in s else "Giới đầu cơ đang giữ vị thế bán ròng"
+    if s.startswith("Đầu cơ tăng cược") or s.startswith("Đầu cơ giảm cược"):
+        return "Giới đầu cơ gia tăng vị thế trong tháng" if "tăng" in s else "Giới đầu cơ thu hẹp vị thế trong tháng"
+
+    s = (s.replace("S&P 500", "Chứng khoán Mỹ")
+          .replace("DXY", "Đồng USD")
+          .replace("Dầu WTI", "Giá dầu")
+          .replace("Lợi suất thực 10Y", "Lợi suất thực trái phiếu Mỹ")
+          .replace("Lợi suất 2 năm", "Lợi suất trái phiếu ngắn hạn")
+          .replace("Kỳ vọng lạm phát 10Y", "Kỳ vọng lạm phát")
+          .replace("trong 1 tuần", "trong tuần")
+          .replace("trong 2 phiên", "trong ngắn hạn"))
+    s = re.sub(r"\s+[-+]?\d+(?:[.,]\d+)?\s*(?:%|điểm %)", "", s)
+    s = re.sub(r"\s*:\s*[-+]?\d+(?:[.,]\d+)?%?/ngày", "", s)
+    s = re.sub(r"\s*\([^)]*\)", "", s)
+    s = re.sub(r"phiên gần nhất$", "trong phiên gần nhất", s).replace("trong trong", "trong")
+    return re.sub(r"\s{2,}", " ", s).strip()
+
+
 def template_explanation(obj: dict) -> str:
-    """Giải thích bằng template (chuyển từ ``generate_template_explanation`` của module-2)."""
+    """Giải thích bằng template tiếng Việt đơn giản, lược bớt con số kỹ thuật cho người dùng phổ thông."""
     p = obj["prediction"]
+    ret = p.get("expected_return")
+    if ret is None:
+        ret = p.get("log_return", 0.0)
+    pct = abs(float(ret)) * 100
     trend = {"bullish": "tăng", "bearish": "giảm"}.get(p["direction"], "đi ngang")
-    lines = [f"**Dự đoán:** Mô hình {p['model_version']} dự báo giá vàng {trend} khoảng "
-             f"{abs(p['expected_return']) * 100:.2f}% trong {p['horizon']} tới"
-             + (f" (tính đến phiên {obj['as_of']})." if obj.get("as_of") else "."),
-             "", "**Bối cảnh thị trường:**"]
+    trend_label = f"{trend} nhẹ" if (pct < 0.25 and trend != "đi ngang") else trend
+    lines = [
+        f"**Dự đoán:** Mô hình dự báo giá vàng có xu hướng **{trend_label}** (khoảng {pct:.2f}%) trong phiên giao dịch tới.",
+        "",
+        "**Bối cảnh thị trường:**",
+    ]
     shown = [c for c in obj["contexts"] if c["strength"] != "weak"] or obj["contexts"][:2]
     for i, c in enumerate(shown, 1):
-        ev = "; ".join(c.get("evidence", [])[:3])
-        lines.append(f"{i}. **{c['name']}** ({_STRENGTH_VI[c['strength']]}, {c['share_pct']:.0f}% đóng góp, "
-                     f"{_DIRECTION_VI.get(c.get('direction'), '')}): {ev}")
+        ev = "; ".join(_simplify_evidence(e) for e in c.get("evidence", [])[:3])
+        vi_name = concept_vi(c["name"])
+        lines.append(
+            f"{i}. **{vi_name}** ({_STRENGTH_VI[c['strength']]}, "
+            f"{_DIRECTION_VI.get(c.get('direction'), '')}): {ev}."
+        )
     if obj.get("explanation_drift", {}).get("detected"):
-        names = ", ".join(x["concept"] for x in obj["explanation_drift"]["concepts_against_theory"])
-        lines.append(f"- Một số quan hệ mô hình học được đang ngược với lý thuyết ({names}): dấu hiệu thị trường "
-                     "đổi chế độ.")
-    u = obj.get("uncertainty", 1.0)
-    label = "thấp" if u >= 0.6 else "trung bình" if u >= 0.3 else "khá"
-    ci = p.get("confidence_interval_95")
-    ci_text = f", khoảng 95%: {ci[0] * 100:+.2f}% đến {ci[1] * 100:+.2f}%" if ci else ""
-    lines += ["", f"**Độ tin cậy:** {label} (uncertainty = {u}{ci_text}). Lợi suất vàng theo ngày rất nhiễu.",
-              "", f"⚠️ *{obj.get('disclaimer', '')}*"]
+        lines.append(
+            "- *Lưu ý:* Phản ứng của giá vàng với một số yếu tố gần đây đang khác với quy luật thông thường "
+            "(dấu hiệu thị trường chuyển trạng thái)."
+        )
+    lines += ["", f"⚠️ *{obj.get('disclaimer', '')}*"]
     return "\n".join(lines)
 
 
-# ─────────────────────────────────────────── Claude ──
+# ─────────────────────────────────────────── Claude & Gemini ──
+
+def _read_m1_env(key: str) -> str:
+    """Đọc biến từ module-1/.env nếu chạy trực tiếp module-3 mà chưa nạp env."""
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        return ""
+    env_file = Path(__file__).resolve().parents[3] / "module-1" / ".env"
+    if not env_file.exists():
+        return ""
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        if k.strip() == key:
+            return v.strip()
+    return ""
+
+
+def _gemini_key() -> str:
+    return os.getenv("GEMINI_API_KEY", "").strip() or _read_m1_env("GEMINI_API_KEY")
+
 
 def llm_enabled() -> bool:
-    """Có cấu hình gọi Claude không (key qua biến môi trường)."""
-    return bool(os.getenv("ANTHROPIC_API_KEY", "").strip() or os.getenv("ANTHROPIC_AUTH_TOKEN", "").strip())
+    """Có cấu hình gọi Claude hoặc Gemini không."""
+    return bool(
+        os.getenv("ANTHROPIC_API_KEY", "").strip()
+        or os.getenv("ANTHROPIC_AUTH_TOKEN", "").strip()
+        or _gemini_key()
+    )
+
+
+def call_gemini(payload: dict) -> str | None:
+    """Fallback gọi Gemini REST API khi Claude không khả dụng."""
+    api_key = _gemini_key()
+    if not api_key:
+        return None
+    model = os.getenv("GEMINI_MODEL", "").strip() or _read_m1_env("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    body = json.dumps({
+        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "contents": [{"role": "user", "parts": [{"text": USER_TEMPLATE.format(
+            payload=json.dumps(payload, indent=2, ensure_ascii=False, default=str))}]}],
+        "generationConfig": {"temperature": 0, "maxOutputTokens": 450},
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url, data=body, method="POST",
+        headers={"x-goog-api-key": api_key, "content-type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        candidates = data.get("candidates", [])
+        parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+        text = "".join(p.get("text", "") for p in parts).strip()
+        return text or None
+    except (urllib.error.URLError, TimeoutError, KeyError, ValueError) as e:
+        logger.warning("Gemini lỗi, dùng template: %s", e)
+        return None
 
 
 def call_claude(payload: dict, client: Any = None) -> str | None:
@@ -216,16 +342,22 @@ def call_claude(payload: dict, client: Any = None) -> str | None:
 def explain_in_words(obj: dict, use_llm: bool = True, client: Any = None) -> dict:
     """Explanation Object → ``{natural_language, llm_used, validation}``.
 
-    Dùng Claude khi có key và ``use_llm``; câu trả lời có số không có trong dữ liệu thì bỏ, trả template.
+    Dùng Claude (hoặc fallback Gemini) khi có key và ``use_llm``; câu trả lời có số không có trong dữ liệu thì bỏ, trả template.
     """
     payload = llm_payload(obj)
     text, used, validation = None, False, None
     if use_llm and (client is not None or llm_enabled()):
-        text = call_claude(payload, client=client)
+        if client is not None:
+            text = call_claude(payload, client=client)
+        else:
+            has_claude = bool(os.getenv("ANTHROPIC_API_KEY", "").strip() or os.getenv("ANTHROPIC_AUTH_TOKEN", "").strip())
+            text = (call_claude(payload) if has_claude else None) or call_gemini(payload)
+            if text:
+                text = localize_concepts(text)
         if text:
             validation = validate_output(text, payload)
             if validation["ungrounded_numbers"]:
-                logger.warning("Câu trả lời của Claude có số không có trong dữ liệu %s: dùng template",
+                logger.warning("Câu trả lời của LLM có số không có trong dữ liệu %s: dùng template",
                                validation["ungrounded_numbers"])
                 text = None
             else:

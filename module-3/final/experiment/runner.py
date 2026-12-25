@@ -1,43 +1,35 @@
-"""Chạy P1 / P2 / P3 của một model **chung một lượt** theo thời gian (protocol mục 3.4).
+"""Chạy P1 / P2 / P3 / P3-NR của một model **chung một lượt** theo thời gian.
 
 Mỗi phiên t của đoạn online, theo đúng thứ tự:
 
-1. nhãn của phiên t − 1 vừa biết → P2 và P3 học nó (trễ nhãn h = 1; phiên đề thi D5 thì không ai học);
-2. nếu vừa hết một chế độ (D8) → chụp model (ma trận quên D5);
-3. cả ba pipeline dự báo phiên t (test-then-train: dự báo trước, học sau).
+1. nhãn của phiên t − 1 vừa biết → các pipeline có học (P2, P3, P3-NR) học nó (trễ nhãn h = 1; phiên đề thi D5
+   thì không ai học);
+2. mọi pipeline dự báo phiên t (test-then-train: dự báo trước, học sau).
 
-Ba pipeline xuất phát từ **cùng một ảnh chụp** sau pretrain. P1 không bao giờ gọi ``train``.
+Các pipeline xuất phát từ **cùng một ảnh chụp** sau pretrain. P1 không bao giờ gọi ``train``. P3-NR (``p3_k0``) là
+P3 với k = 0: giữ phát hiện và phản ứng khi drift, bỏ ôn mẫu cũ. Nó có model, bộ phát hiện và bộ sinh số ngẫu nhiên
+riêng, nên chạy chung lượt không làm đổi P3.
+
+``Pipelines`` là nơi **duy nhất** có vòng prequential. ``run`` dùng nó cho thí nghiệm, ``cost.py`` bọc thêm phần
+bấm giờ, ``forecast.py`` dùng nó để học tiếp từng ngày từ trạng thái đã lưu.
 """
 
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import pandas as pd
 
-from final.experiment.continual import (ContinualConfig, ContinualLearner, DetectorConfig, DriftDetectors,
-                                        FeatureShiftWarning, RegimeDrift)
-from final.experiment.data import Prepared
-from final.experiment.models import Model, build_model
+from final.experiment.config import SEED, load_detectors, load_experiment, load_tuned
+from final.experiment.continual import ContinualConfig, ContinualLearner, DetectorConfig, DriftDetectors
+from final.experiment.data import Dataset, Design, Prepared, prepare
+from final.experiment.models import Model, build_model, model_params
 
-PIPELINES = ("p1", "p2", "p3")
-
-
-@dataclass
-class RunResult:
-    """Kết quả một lượt chạy (một model × một thiết kế × một seed)."""
-
-    predictions: pd.DataFrame                 # theo phiên test: y, p1, p2, p3, exam, regime, roll
-    drift_events: pd.DataFrame                # các lần P3 xác nhận drift (cả đoạn online, kể cả trước test)
-    feature_warnings: list[pd.Timestamp]      # cảnh báo P(x) của P3
-    cost: dict                                # số lời gọi train và thời gian học của từng pipeline
-    forgetting: dict[str, np.ndarray] = field(default_factory=dict)   # D5: pipeline → ma trận 8 × 8 (MAE)
-    models: dict[str, Model] = field(default_factory=dict)            # start (sau pretrain P2/P3), p1, p2, p3 cuối
-    snapshots: dict[str, list[tuple[int, Model]]] = field(default_factory=dict)   # D5: pipeline → (chế độ, model)
-    weights: dict[str, pd.DataFrame] = field(default_factory=dict)    # tuyến tính: trọng số dự báo từng phiên
-    live: dict = field(default_factory=dict)    # trạng thái cuối để học tiếp (forecast.py): p1, p2, p3, forecasts, learned
+PIPELINES = ("p1", "p2", "p3", "p3_k0")
+CONTINUAL = ("p3", "p3_k0")                 # pipeline có lớp continual (bộ nhớ, bộ phát hiện drift)
 
 
 def pretrain(name: str, params: dict, prepared: Prepared, idx: np.ndarray, seed: int) -> Model:
@@ -47,122 +39,206 @@ def pretrain(name: str, params: dict, prepared: Prepared, idx: np.ndarray, seed:
     return model
 
 
-def _forgetting_matrix(snapshots: list[tuple[int, Model]], prepared: Prepared) -> np.ndarray:
-    """D5: ô (i, j) = MAE (thang gốc) của ảnh chụp cuối chế độ i trên các phiên đề thi của chế độ j."""
-    regimes = [regime for regime, _ in snapshots]
-    matrix = np.full((len(snapshots), len(regimes)), np.nan)
-    for i, (_, model) in enumerate(snapshots):
-        for j, regime in enumerate(regimes):
-            idx = np.flatnonzero(prepared.exam & (prepared.regime == regime))
-            if idx.size:
-                forecast = np.array([model.predict(prepared.X[t]) for t in idx]) * prepared.sigma[idx]
-                matrix[i, j] = np.mean(np.abs(prepared.y[idx] - forecast))
-    return matrix
+class Pipelines:
+    """Trạng thái của các pipeline trong một lượt prequential: model, lớp continual, dự báo đã đưa ra.
+
+    ``learn`` và ``predict`` trả số nano giây mỗi pipeline tiêu tốn (để ``cost.py`` bấm giờ mà không phải chép lại
+    vòng lặp). Đối tượng này cũng là trạng thái mà ``forecast.py`` lưu xuống đĩa để hôm sau học tiếp.
+    """
+
+    def __init__(self, start: Model, p1: Model, p2: Model, p3: ContinualLearner,
+                 p3_k0: ContinualLearner | None = None):
+        self.start, self.p1, self.p2, self.p3, self.p3_k0 = start, p1, p2, p3, p3_k0
+        self.keys = tuple(k for k in PIPELINES if getattr(self, k) is not None)
+        self.forecasts: dict[str, dict[int, float]] = {k: {} for k in self.keys}
+        self.learned = 0                    # số phiên các pipeline có học đã học online
+        self.pretrain_seconds: dict[str, float] = {}
+
+    @classmethod
+    def build(cls, prepared: Prepared, name: str, params: dict, continual: ContinualConfig,
+              detectors: DetectorConfig, seed: int, with_k0: bool = True) -> "Pipelines":
+        """Pretrain rồi dựng các pipeline. ``with_k0=False`` bỏ P3-NR (tune, demo, hình drift không cần nó)."""
+        clock = time.perf_counter()
+        base = pretrain(name, params, prepared, prepared.pretrain_idx, seed)
+        seconds = {"p2p3": time.perf_counter() - clock}
+        if np.array_equal(prepared.offline_idx, prepared.pretrain_idx):
+            p1, seconds["p1"] = base.clone(), seconds["p2p3"]      # cùng tập pretrain: cùng model, cùng công
+        else:
+            clock = time.perf_counter()
+            p1 = pretrain(name, params, prepared, prepared.offline_idx, seed)
+            seconds["p1"] = time.perf_counter() - clock
+        p2 = base.clone()
+
+        def learner(config: ContinualConfig) -> ContinualLearner:
+            made = ContinualLearner(base.clone(), config, DriftDetectors(detectors, prepared.error_scale),
+                                    np.random.default_rng(seed))
+            made.remember_pretrain(prepared.X[prepared.pretrain_idx], prepared.y_scaled[prepared.pretrain_idx],
+                                   prepared.pretrain_idx)
+            return made
+
+        pipes = cls(base, p1, p2, learner(continual), learner(replace(continual, k=0)) if with_k0 else None)
+        pipes.pretrain_seconds = seconds
+        return pipes
+
+    def learners(self) -> dict[str, Model | ContinualLearner]:
+        """Các pipeline có học, theo thứ tự học trong một phiên."""
+        return {k: getattr(self, k) for k in self.keys if k != "p1"}
+
+    def learn(self, prepared: Prepared, t: int) -> dict[str, int]:
+        """Các pipeline có học học phiên ``t`` (nhãn vừa biết). Trả nano giây của từng pipeline."""
+        x, y_scaled, y = prepared.X[t], prepared.y_scaled[t], prepared.y[t]
+        spent = {}
+        for key, model in self.learners().items():
+            clock = time.perf_counter_ns()
+            if isinstance(model, ContinualLearner):
+                model.learn(x, y_scaled, y, self.forecasts[key][t], t)
+            else:
+                model.train(x, y_scaled)
+                model.end_session()
+            spent[key] = time.perf_counter_ns() - clock
+        self.learned += 1
+        return spent
+
+    def predict(self, prepared: Prepared, t: int) -> dict[str, int]:
+        """Mọi pipeline dự báo phiên ``t`` (thang gốc). Trả nano giây của từng pipeline."""
+        x, sigma = prepared.X[t], prepared.sigma[t]
+        spent = {}
+        for key in self.keys:
+            clock = time.perf_counter_ns()
+            self.forecasts[key][t] = getattr(self, key).predict(x) * sigma
+            spent[key] = time.perf_counter_ns() - clock
+        return spent
+
+    def advance(self, prepared: Prepared, steps: Iterable[int], pending: int | None = None,
+                after_learn: Callable[[int, dict], None] | None = None,
+                after_predict: Callable[[int, dict], None] | None = None) -> int | None:
+        """Đi qua các phiên ``steps``: học nhãn đang chờ (nếu có) rồi dự báo phiên. Trả phiên còn chờ nhãn.
+
+        Phiên đề thi D5 được dự báo nhưng không bao giờ thành phiên chờ học.
+        """
+        for t in steps:
+            if pending is not None:
+                spent = self.learn(prepared, pending)
+                if after_learn is not None:
+                    after_learn(pending, spent)
+            spent = self.predict(prepared, t)
+            if after_predict is not None:
+                after_predict(t, spent)
+            pending = None if prepared.exam[t] else t
+        return pending
+
+
+@dataclass
+class RunResult:
+    """Kết quả một lượt chạy (một model × một thiết kế × một seed)."""
+
+    predictions: pd.DataFrame                 # theo phiên test: y, p1, p2, p3, p3_k0, exam
+    drift: dict[str, pd.DataFrame]            # p3 / p3_k0 → các lần xác nhận drift (cả đoạn online)
+    cost: dict                                # số lời gọi train và thời gian học của từng pipeline
+    models: dict[str, Model] = field(default_factory=dict)            # start (sau pretrain P2/P3), p1, p2, p3 cuối
+    weights: dict[str, pd.DataFrame] = field(default_factory=dict)    # tuyến tính: trọng số dự báo từng phiên
+    pipes: Pipelines | None = None            # trạng thái cuối để học tiếp (forecast.py)
+
+    @property
+    def drift_events(self) -> pd.DataFrame:
+        """Các lần P3 xác nhận drift."""
+        return self.drift["p3"]
+
+
+def predictions_frame(pipes: Pipelines, prepared: Prepared) -> pd.DataFrame:
+    """Dự báo của mọi pipeline trên các phiên test."""
+    test = prepared.test_idx
+    return pd.DataFrame(
+        {"y": prepared.y[test], **{p: [pipes.forecasts[p][t] for t in test] for p in pipes.keys},
+         "exam": prepared.exam[test]},
+        index=pd.Index(prepared.dates[test], name="timestamp"),
+    )
+
+
+def drift_frame(learner: ContinualLearner, prepared: Prepared) -> pd.DataFrame:
+    """Các lần ``learner`` xác nhận drift: ngày, loại, có nằm trong đoạn chấm không."""
+    return pd.DataFrame(
+        {"timestamp": [prepared.dates[e.step] for e in learner.events],
+         "kinds": ["+".join(e.kinds) for e in learner.events],
+         "scored": [prepared.dates[e.step] >= prepared.design.test_start for e in learner.events]},
+    )
+
+
+def result_of(pipes: Pipelines, prepared: Prepared, seconds: dict[str, float] | None = None,
+              weights: dict[str, pd.DataFrame] | None = None) -> RunResult:
+    """Gói trạng thái các pipeline thành ``RunResult``."""
+    cost = {"sessions_learned": pipes.learned, "train_calls_p2": pipes.learned,
+            **{f"train_calls_{k}": pipes.learners()[k].n_train_calls for k in CONTINUAL if k in pipes.keys}}
+    if seconds is not None:
+        cost.update({f"seconds_{k}": round(v, 3) for k, v in seconds.items()})
+    return RunResult(predictions_frame(pipes, prepared),
+                     {k: drift_frame(getattr(pipes, k), prepared) for k in CONTINUAL if k in pipes.keys}, cost,
+                     models={"start": pipes.start, "p1": pipes.p1, "p2": pipes.p2, "p3": pipes.p3.model},
+                     weights=weights or {}, pipes=pipes)
 
 
 def run(prepared: Prepared, name: str, params: dict, continual: ContinualConfig, detectors: DetectorConfig,
-        seed: int, ks: dict, regime_drift: bool = False) -> RunResult:
-    """Một lượt chạy prequential của ba pipeline cho model ``name``.
-
-    ``regime_drift``: biến thể đối chiếu, P3 biết trước 8 chế độ D8 thay cho bộ phát hiện (xem ``RegimeDrift``).
-    """
-    base = pretrain(name, params, prepared, prepared.pretrain_idx, seed)
-    same_start = np.array_equal(prepared.offline_idx, prepared.pretrain_idx)
-    p1 = base.clone() if same_start else pretrain(name, params, prepared, prepared.offline_idx, seed)
-    p2 = base.clone()
-    drift = RegimeDrift(prepared.regime) if regime_drift else DriftDetectors(detectors, prepared.error_scale)
-    p3 = ContinualLearner(
-        base.clone(), continual, drift,
-        FeatureShiftWarning(prepared.X[prepared.pretrain_idx], ks["window"], ks["every"], ks["alpha"],
-                            ks["min_ratio"]),
-        np.random.default_rng(seed),
-    )
-    p3.remember_pretrain(prepared.X[prepared.pretrain_idx], prepared.y_scaled[prepared.pretrain_idx],
-                         prepared.pretrain_idx)
-
-    X, y, ys, sigma = prepared.X, prepared.y, prepared.y_scaled, prepared.sigma
-    forecasts = {p: {} for p in PIPELINES}
-    linear = hasattr(base, "prediction_weights")
+        seed: int, with_k0: bool = True) -> RunResult:
+    """Một lượt chạy prequential của mọi pipeline cho model ``name``."""
+    pipes = Pipelines.build(prepared, name, params, continual, detectors, seed, with_k0)
+    seconds = {k: 0.0 for k in pipes.learners()}
+    linear = hasattr(pipes.start, "prediction_weights")
     weights: dict[str, list[np.ndarray]] = {"p2": [], "p3": []}
-    seconds = {"p2": 0.0, "p3": 0.0}
-    learned = 0
-    snapshots: dict[str, list[tuple[int, Model]]] = {"p1": [], "p2": [], "p3": []}
 
-    def learn(t: int) -> None:
-        """P2 và P3 học phiên ``t`` (nhãn vừa biết)."""
-        nonlocal learned
-        start = time.perf_counter()
-        p2.train(X[t], ys[t])
-        p2.end_session()
-        seconds["p2"] += time.perf_counter() - start
-        start = time.perf_counter()
-        p3.learn(X[t], ys[t], y[t], forecasts["p3"][t], t)
-        seconds["p3"] += time.perf_counter() - start
-        learned += 1
+    def timed(t: int, spent: dict) -> None:
+        for key, ns in spent.items():
+            seconds[key] += ns / 1e9
 
-    def snapshot(regime: int) -> None:
-        """Chụp model của ba pipeline cuối chế độ ``regime``."""
-        for key, model in (("p1", p1), ("p2", p2), ("p3", p3.model)):
-            snapshots[key].append((regime, model.clone()))
-
-    pending, previous = None, None
-    for t in prepared.online_idx:
-        if pending is not None:
-            learn(pending)
-        ended = previous is not None and prepared.regime[previous] and prepared.regime[previous] != prepared.regime[t]
-        if prepared.design.snapshots and ended:
-            snapshot(int(prepared.regime[previous]))
-        for key, model in (("p1", p1), ("p2", p2), ("p3", p3)):
-            forecasts[key][t] = model.predict(X[t]) * sigma[t]
+    def record_weights(t: int, spent: dict) -> None:
         if linear:
-            for key, model in (("p2", p2), ("p3", p3.model)):
+            for key, model in (("p2", pipes.p2), ("p3", pipes.p3.model)):
                 coef, intercept = model.prediction_weights()
                 weights[key].append(np.append(coef, intercept))
-        pending = None if prepared.exam[t] else t
-        previous = t
-    if pending is not None:
-        learn(pending)
-    if prepared.design.snapshots and previous is not None and prepared.regime[previous]:
-        snapshot(int(prepared.regime[previous]))
 
-    test = prepared.test_idx
-    predictions = pd.DataFrame(
-        {"y": y[test], **{p: [forecasts[p][t] for t in test] for p in PIPELINES},
-         "exam": prepared.exam[test], "regime": prepared.regime[test], "roll": prepared.roll[test]},
-        index=pd.Index(prepared.dates[test], name="timestamp"),
-    )
-    events = pd.DataFrame(
-        {"timestamp": [prepared.dates[e.step] for e in p3.events],
-         "kinds": ["+".join(e.kinds) for e in p3.events],
-         "scored": [prepared.dates[e.step] >= prepared.design.test_start for e in p3.events]},
-    )
-    cost = {"sessions_learned": learned, "train_calls_p2": learned, "train_calls_p3": p3.n_train_calls,
-            "seconds_p2": round(seconds["p2"], 3), "seconds_p3": round(seconds["p3"], 3)}
-    forgetting = {key: _forgetting_matrix(snaps, prepared) for key, snaps in snapshots.items() if snaps}
+    pending = pipes.advance(prepared, prepared.online_idx, after_learn=timed, after_predict=record_weights)
+    if pending is not None:
+        timed(pending, pipes.learn(prepared, pending))
+
     columns = [*prepared.feature_names, "intercept"]
     trajectories = {key: pd.DataFrame(rows, columns=columns,
                                       index=pd.Index(prepared.dates[prepared.online_idx], name="timestamp"))
                     for key, rows in weights.items() if rows}
-    return RunResult(predictions, events, [prepared.dates[s] for s in p3.warnings], cost, forgetting,
-                     models={"start": base, "p1": p1, "p2": p2, "p3": p3.model},
-                     snapshots={k: v for k, v in snapshots.items() if v}, weights=trajectories,
-                     live={"p1": p1, "p2": p2, "p3": p3, "forecasts": forecasts, "learned": learned})
+    return result_of(pipes, prepared, seconds, trajectories)
 
 
-def run_offline_retrain(prepared: Prepared, name: str, params: dict, seed: int, every: int) -> pd.Series:
-    """D12(2): offline train lại từ đầu mỗi ``every`` phiên test, cửa sổ mở rộng (mọi nhãn đã biết trừ đề thi D5).
+@dataclass
+class Setup:
+    """Cấu hình đã đọc và dữ liệu đã chuẩn bị của một thiết kế: đủ để chạy mọi model đúng như kết quả đã lưu."""
 
-    Giữa hai lần train lại, model đứng yên như P1. Lần đầu chính là P1.
-    """
-    learnable = np.zeros(len(prepared.dates), dtype=bool)
-    learnable[prepared.offline_idx] = True
-    learnable[prepared.online_idx] = True
-    learnable &= ~prepared.exam
-    model, forecasts = None, {}
-    for i, t in enumerate(prepared.test_idx):
-        if i % every == 0:
-            known = np.flatnonzero(learnable[:t])     # nhãn của phiên s < t đã biết ở phiên t
-            model = pretrain(name, params, prepared, known, seed)
-        forecasts[t] = model.predict(prepared.X[t]) * prepared.sigma[t]
-    return pd.Series([forecasts[t] for t in prepared.test_idx], index=prepared.dates[prepared.test_idx],
-                     name="p1_retrain")
+    config: dict                  # experiment.yaml
+    tuned: dict                   # tuned.yaml
+    detectors: dict               # detectors.yaml
+    prepared: Prepared
+    data: str | None = None       # dataset thử nghiệm phụ (None = dataset chính)
+
+    @classmethod
+    def load(cls, design: str, dataset: Dataset | None = None, data: str | None = None) -> "Setup":
+        """Đọc ba file cấu hình và chuẩn bị thiết kế ``design`` trên ``dataset`` (mặc định: snapshot, hoặc dataset
+        thử nghiệm phụ ``data`` cùng ``tuned_<data>.yaml`` của nó)."""
+        config = load_experiment()
+        dataset = Dataset.load(config, data) if dataset is None else dataset
+        return cls(config, load_tuned(data), load_detectors(),
+                   prepare(dataset, Design.from_config(design, config), config), data)
+
+    def params(self, model: str) -> dict:
+        """Tham số đầy đủ của ``model``: phần cố định trong experiment.yaml + phần đã tune."""
+        return model_params(self.config["models"][model], self.tuned["models"][model])
+
+    @property
+    def continual(self) -> ContinualConfig:
+        """Lớp continual của P3 (k, m, N chung cho 4 model)."""
+        return ContinualConfig.build(self.config["continual"], **self.tuned["continual"])
+
+    @property
+    def detector_config(self) -> DetectorConfig:
+        """Ngưỡng bộ phát hiện drift."""
+        return DetectorConfig.from_dict(self.detectors)
+
+    def run(self, model: str, seed: int = SEED, with_k0: bool = True) -> RunResult:
+        """Một lượt ``run`` của ``model`` với tham số đã chốt."""
+        return run(self.prepared, model, self.params(model), self.continual, self.detector_config, seed, with_k0)

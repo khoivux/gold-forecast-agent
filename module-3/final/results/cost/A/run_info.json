@@ -1,0 +1,15 @@
+{
+  "design": "A",
+  "seed": 1,
+  "repeats": 3,
+  "first_online": "2009-01-02",
+  "last_online": "2026-11-05",
+  "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "python": "3.11.9",
+  "checks": {
+    "sgd": "trùng kết quả đã lưu",
+    "pa": "trùng kết quả đã lưu",
+    "arf": "trùng kết quả đã lưu",
+    "sgbr": "trùng kết quả đã lưu"
+  }
+}

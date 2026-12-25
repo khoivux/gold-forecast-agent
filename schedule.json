@@ -1,0 +1,13 @@
+{
+  "method": "windows",
+
+  "windows": {
+    "time": "13:00",
+    "days": ["tue", "wed", "thu", "fri", "sat"]
+  },
+  "python": {
+    "timezone": "America/New_York",
+    "time": "00:30",
+    "days": ["tue", "wed", "thu", "fri", "sat"]
+  }
+}

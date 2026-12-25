@@ -1,4 +1,4 @@
-"""Công thức 21 feature, CHÉP NGUYÊN từ `module-3/final/features/build_features.py` (bộ chốt 09/11/2026).
+"""Công thức 21 feature, CHÉP NGUYÊN từ `module-3/final/features/build_features.py` (bộ chốt 09/11/2026; file đó đã xoá khỏi module-3 ngày 2026-12-06, bản gốc xem trong lịch sử git).
 
 KHÔNG sửa công thức ở đây: M3 đã đóng băng bộ feature. `tests/test_features.py` đối chiếu với snapshot của M3.
 

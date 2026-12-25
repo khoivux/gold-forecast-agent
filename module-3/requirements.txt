@@ -1,0 +1,24 @@
+# module-3/final — phien ban da chay thu (Python 3.14). CapyMOA can them JDK 11+.
+numpy==2.5.5
+pandas==2.3.3
+scipy==1.18.1
+scikit-learn==1.9.1
+capymoa==0.15.1
+torch>=2.5
+torchvision
+PyYAML>=6.0
+xlrd>=2.0.1
+openpyxl>=3.1
+matplotlib>=3.9
+# final/experiment/min_storage.py nap cong thuc feature cua module-1 (data_agent.config can dotenv)
+python-dotenv>=1.0
+
+# API + web, giai thich bang Claude (tuy chon), PostgreSQL
+fastapi>=0.110
+uvicorn>=0.29
+anthropic>=0.40
+psycopg[binary]>=3.2
+
+# Test
+pytest>=8.0
+httpx>=0.27
