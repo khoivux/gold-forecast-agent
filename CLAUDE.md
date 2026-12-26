@@ -21,7 +21,7 @@ Tên cũ: `module-1/` → `data-pipeline/`, `module-3/` → `ocl-xai/` (đổi 2
 
 Luồng đang chạy: `Nguồn dữ liệu → M1 (21 feature, bảng features_daily) → M3 (học tăng dần, dự báo, XAI) → forecast_xai_latest.json → API M3 (3334) → web + Agent M1 (3333)`. Vòng học khép trong M3 qua nhãn trong `features_daily`.
 
-## Chạy hệ thống (từ thư mục gốc; chi tiết ở `docs/HE_THONG.md`)
+## Chạy hệ thống (từ thư mục gốc; chi tiết ở `docs/GUIDELINE.md`)
 
 - `data-pipeline\.venv\Scripts\python.exe run_project.py` — M1 cập nhật → M3 dự báo → lưu lịch sử → web 3333 + API M3 3334 (`--skip-data`, `--serve-only`, `--no-serve`, `--rebuild`, `--no-llm`).
 - PostgreSQL portable **không tự bật**: `powershell -ExecutionPolicy Bypass -File data-pipeline\scripts\postgres.ps1 [start|stop|status]`.
@@ -79,4 +79,4 @@ Feature `snake_case` tiếng Anh; **chỉ TimeSeriesSplit, không random k-fold*
 ## Tài liệu tham chiếu
 Thay đổi hành vi của hệ thống thì cập nhật file md tương ứng trong `docs/`; lịch sử thay đổi xem git log.
 
-`docs/` chỉ có **4 file md**: `HE_THONG.md` (toàn bộ hệ thống, cài đặt, chạy), `DATA_PIPELINE.md`, `OCL_XAI.md`, `AGENT.md`. **Không tạo thêm file md** (kế hoạch, nhật ký, README trong module...); có gì mới thì sửa vào 4 file này, viết cô đọng. `docs/bao_cao/`: quyển, hình, script vẽ. `docs_cu/` (không vào git, chỉ có trên máy): các md cũ.
+Tài liệu md chỉ gồm `README.md` ở gốc và **5 file trong `docs/`**: `GUIDELINE.md` (cài đặt, chạy, lỗi), `HE_THONG.md` (kiến trúc, luồng), `DATA_PIPELINE.md`, `OCL_XAI.md`, `AGENT.md`. **Không tạo thêm file md** (kế hoạch, nhật ký, README trong module...); có gì mới thì sửa vào các file này, viết cô đọng. `docs/bao_cao/`: quyển, hình, script vẽ. `docs_cu/` (không vào git, chỉ có trên máy): các md cũ.
