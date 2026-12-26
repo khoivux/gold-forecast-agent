@@ -5,6 +5,31 @@
 
 ---
 
+## 2026-12-26 — Lịch sử dự báo: 14 phiên gần nhất và dải ±1 độ lệch chuẩn
+
+| Hạng mục | Thay đổi | File |
+|---|---|---|
+| Dữ liệu | Bỏ 734 trong 736 dòng `backfill` thêm ngày 25/12; giữ 16 và 17/12/2026 (thuộc 14 phiên gần nhất) và điền `ci_low`, `ci_high` cho hai dòng đó. Dòng `live`, `log_import` không đổi | bảng `forecast_history` |
+| API | `/api/v1/forecast-history` thêm `error_std`, `band_low`, `band_high` | `api/main.py` |
+| Web | Đường lịch sử chỉ hiện 14 phiên đã qua, thêm hai đường nét đứt ±1 độ lệch chuẩn | `frontend/web/index.html` |
+
+- **Cách tính:** độ lệch chuẩn = nửa khoảng 95% / 1,96 = RMSE của 60 phiên đã biết kết quả trước ngày dự báo; không dùng sai số tương lai. Giá dự báo giữ nguyên, không cộng nhiễu.
+- **Sao lưu:** `data/backup/forecast_history_backfill_20261226.csv` (đủ 736 dòng, không vào git).
+- **Ngày của phiên kế tiếp:** `nextSession` trên web bỏ qua cả ngày COMEX nghỉ lễ (trước đây chỉ bỏ cuối tuần, nên sau 24/12 ghi nhầm 25/12 thay vì 28/12). Giá trị dự báo không đổi.
+- **Ảnh hưởng M3:** không.
+
+---
+
+## 2026-12-25 — Bổ sung dự báo các phiên cũ vào `forecast_history` (chỉ dữ liệu, không đổi mã nguồn)
+
+- **Gì đổi:** thêm 736 dòng `origin = 'backfill'` (phiên 02/01/2024 → 17/12/2026); 14 dòng đã có giữ nguyên.
+- **Nguồn:** dự báo P1/P2/P3 mô hình đã đưa ra khi đi lần lượt từng phiên, lấy từ `forecast_state.pkl.gz` (chỉ đọc). Mỗi phiên được dự báo trước khi học nhãn của nó. Chỉ lấy từ 2024 vì bộ chuẩn hoá và P1 chốt trên 2003–2023.
+- **Vì sao:** đường "Lịch sử dự báo" trên web chỉ có 12 phiên. Đây là dự báo tính lại, không phải dự báo phát ra đúng ngày đó; không có concept, lời giải thích và khoảng tin cậy.
+- **Hoàn tác:** `DELETE FROM forecast_history WHERE origin = 'backfill'`.
+- **Ảnh hưởng M3:** không.
+
+---
+
 ## 2026-11-27 — Module 3 đọc feature từ database của M1
 
 | Hạng mục | Thay đổi | File |

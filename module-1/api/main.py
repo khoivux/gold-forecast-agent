@@ -74,11 +74,18 @@ def get_forecast_history(limit: int = Query(500, ge=1, le=5000)) -> dict:
             imp = float(gp) * math.exp(float(er))
         if imp is None or pd.isna(imp):
             continue
+        # khoảng 95% của module-3 = dự báo ± 1,96·RMSE của 60 phiên đã biết kết quả trước đó → suy ra ±1 độ lệch chuẩn
+        low, high, std = row.get("ci_low"), row.get("ci_high"), None
+        if pd.notna(low) and pd.notna(high):
+            std = (float(high) - float(low)) / (2 * 1.96)
         items.append({
             "as_of": str(row["as_of"]),
             "gold_price": None if pd.isna(gp) else float(gp),
             "expected_return": None if pd.isna(er) else float(er),
             "implied_price": round(float(imp), 2),
+            "error_std": std,
+            "band_low": None if std is None else round(float(imp) * math.exp(-std), 2),
+            "band_high": None if std is None else round(float(imp) * math.exp(std), 2),
             "actual_return": None if pd.isna(row.get("actual_return")) else float(row["actual_return"]),
             "hit": None if pd.isna(row.get("hit")) else bool(row["hit"]),
         })

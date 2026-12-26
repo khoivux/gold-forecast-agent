@@ -105,3 +105,6 @@ def test_forecast_history_endpoint_and_chart_toggle():
     })
     body = client.get("/api/v1/forecast-history").json()
     assert len(body["items"]) == 1 and body["items"][0]["implied_price"] == 4020.05
+    item = body["items"][0]                       # ±1 độ lệch chuẩn = nửa khoảng 95% / 1,96
+    assert abs(item["error_std"] - 0.03 / (2 * 1.96)) < 1e-12
+    assert item["band_low"] < item["implied_price"] < item["band_high"]
