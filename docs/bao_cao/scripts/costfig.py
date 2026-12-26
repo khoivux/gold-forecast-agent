@@ -1,4 +1,4 @@
-"""Hình chi phí cập nhật. Số liệu lấy từ khóa cost trong module-3/final/results/A/<model>/seed1/run_info.json.
+"""Hình chi phí cập nhật. Số liệu lấy từ khóa cost trong ocl-xai/final/results/A/<model>/seed1/run_info.json.
 Dùng: python costfig.py <thu_muc_ra>"""
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt, numpy as np
