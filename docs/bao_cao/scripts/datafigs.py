@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt, pandas as pd, numpy as np, yaml
 plt.rcParams["font.family"]="DejaVu Sans"
 import sys, os
 # Dùng: python datafigs.py <thu_muc_DATN> <thu_muc_ra>
-S=os.path.join(sys.argv[1],"module-3","final")+os.sep; OUT=os.path.join(sys.argv[2],"")
+S=os.path.join(sys.argv[1],"ocl-xai","final")+os.sep; OUT=os.path.join(sys.argv[2],"")
 os.makedirs(OUT,exist_ok=True)
 g=pd.read_csv(S+"data/snapshot_2026-11-06/gold_daily.csv",parse_dates=["timestamp"])
 f=pd.read_csv(S+"data/snapshot_2026-11-06/features_daily.csv",parse_dates=["timestamp"])

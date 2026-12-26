@@ -1,4 +1,0 @@
-count: 10
- - Market Momentum
- - Precious Metals
- - Real Yield Pressure

@@ -1,4 +1,4 @@
-"""Chạy hằng ngày: bật PostgreSQL (nếu dùng) → module-1 cập nhật dữ liệu → module-3 học và dự báo.
+"""Chạy hằng ngày: bật PostgreSQL (nếu dùng) → data-pipeline cập nhật dữ liệu → ocl-xai học và dự báo.
 
 Cách hẹn giờ chọn ở ``schedule.json`` (trường ``method``):
 
@@ -6,12 +6,12 @@ Cách hẹn giờ chọn ở ``schedule.json`` (trường ``method``):
 - ``python``: tiến trình Python canh giờ theo múi giờ cấu hình, phải để chạy liên tục;
 - ``off``: không tự chạy.
 
-Dùng Python của module-1, từ thư mục gốc::
+Dùng Python của data-pipeline, từ thư mục gốc::
 
-    module-1\\.venv\\Scripts\\python.exe scripts\\daily.py apply    # sau mỗi lần sửa schedule.json
-    module-1\\.venv\\Scripts\\python.exe scripts\\daily.py serve    # chỉ cho method = python
-    module-1\\.venv\\Scripts\\python.exe scripts\\daily.py run      # chạy công việc ngay một lần
-    module-1\\.venv\\Scripts\\python.exe scripts\\daily.py status
+    data-pipeline\\.venv\\Scripts\\python.exe scripts\\daily.py apply    # sau mỗi lần sửa schedule.json
+    data-pipeline\\.venv\\Scripts\\python.exe scripts\\daily.py serve    # chỉ cho method = python
+    data-pipeline\\.venv\\Scripts\\python.exe scripts\\daily.py run      # chạy công việc ngay một lần
+    data-pipeline\\.venv\\Scripts\\python.exe scripts\\daily.py status
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / "schedule.json"
-LOG_DIR = ROOT / "module-1" / "logs"
+LOG_DIR = ROOT / "data-pipeline" / "logs"
 TASK_SCRIPT = ROOT / "scripts" / "daily_task.ps1"
 METHODS = ("windows", "python", "off")
 DAYS = {"mon": "Monday", "tue": "Tuesday", "wed": "Wednesday", "thu": "Thursday", "fri": "Friday",
@@ -64,13 +64,13 @@ def say(text: str) -> None:
 # ───────────────────────────────────────── công việc hằng ngày ──
 
 def uses_local_postgres() -> bool:
-    env = ROOT / "module-1" / ".env"
+    env = ROOT / "data-pipeline" / ".env"
     return env.exists() and re.search(r"(?m)^DATABASE_URL=postgres.*@(localhost|127\.0\.0\.1)",
                                       env.read_text(encoding="utf-8-sig")) is not None
 
 
 def run_job() -> int:
-    """Chạy một lần, ghi ``module-1/logs/daily_<ngày>.log``; trả mã thoát của ``run_project.py``."""
+    """Chạy một lần, ghi ``data-pipeline/logs/daily_<ngày>.log``; trả mã thoát của ``run_project.py``."""
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     log_path = LOG_DIR / f"daily_{datetime.now():%Y-%m-%d}.log"
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
@@ -88,7 +88,7 @@ def run_job() -> int:
         portable = Path(os.environ.get("LOCALAPPDATA", "")) / "PostgreSQL-portable" / "pgsql" / "bin" / "pg_ctl.exe"
         if portable.exists() and uses_local_postgres():
             call(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                  str(ROOT / "module-1" / "scripts" / "postgres.ps1"), "start"])
+                  str(ROOT / "data-pipeline" / "scripts" / "postgres.ps1"), "start"])
         code = call([str(python), "-u", str(ROOT / "run_project.py"), "--no-serve"])
         note(f"daily run: exit {code}")
     for old in sorted(LOG_DIR.glob("daily_*.log"), reverse=True)[KEEP_LOGS:]:

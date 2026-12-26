@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dự báo giá vàng · Online + Continual Learning · XAI</title>
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root {
+    --bg: #07070a; --panel: #0f0f14; --panel-2: #15151c; --line: #24242e;
+    --text: #ecebe6; --muted: #8e8c86; --faint: #5c5a56;
+    --gold: #d9b45a; --gold-2: #f3d78a; --gold-3: #8a6a24;
+    --up: #2fbf71; --down: #e5534b; --warn: #e0a43a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #0d0c09 0%, var(--bg) 100%); }
+  header h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: .2px; }
+  header h1 span { color: var(--gold); }
+  header .sub { color: var(--muted); font-size: 12.5px; }
+  header .right { margin-left: auto; text-align: right; color: var(--muted); font-size: 12.5px; }
+  main { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(360px, 1fr); gap: 16px; padding: 16px 24px 24px;
+    height: calc(100vh - 77px); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-height: 0; }
+  .left { display: flex; flex-direction: column; padding: 14px 16px 12px; }
+  .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .price { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .chg { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: 12px; }
+  .ranges { margin-left: auto; display: flex; gap: 4px; }
+  .ranges button { background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 6px;
+    padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .ranges button:hover, .ranges button.on { color: var(--gold-2); border-color: var(--gold-3); }
+  .hist-toggle { background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 6px;
+    padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .hist-toggle:hover, .hist-toggle.on { color: #79c0ff; border-color: #388bfd; background: rgba(56,139,253,.12); }
+  #chart { flex: 1; min-height: 320px; }
+  .chart-foot { display: flex; gap: 16px; flex-wrap: wrap; color: var(--faint); font-size: 12px; margin-top: 8px; }
+  .chart-foot i { display: inline-block; width: 18px; height: 0; border-top: 2px dashed var(--gold); vertical-align: middle;
+    margin-right: 6px; }
+  .right-col { display: flex; flex-direction: column; overflow-y: auto; padding: 16px 18px; gap: 16px; }
+  .right-col::-webkit-scrollbar { width: 8px; } .right-col::-webkit-scrollbar-thumb { background: #22222b; border-radius: 4px; }
+  h2 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; }
+  .forecast { border: 1px solid var(--gold-3); border-radius: 10px; padding: 14px;
+    background: radial-gradient(120% 140% at 0% 0%, rgba(217,180,90,.14) 0%, rgba(217,180,90,0) 55%), var(--panel-2); }
+  .forecast .row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .forecast .dir { font-size: 22px; font-weight: 700; }
+  .forecast .big { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin-top: 10px; font-size: 13px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .meter { height: 6px; background: #22222b; border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .meter > div { height: 100%; background: linear-gradient(90deg, var(--gold-3), var(--gold)); }
+  .nl { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; white-space: normal; }
+  .nl p { margin: 0 0 8px; } .nl p:last-child { margin: 0; } .nl b { color: var(--gold-2); font-weight: 600; }
+  .src { color: var(--faint); font-size: 11.5px; margin-top: 6px; }
+  .concept { padding: 10px 0; border-top: 1px solid var(--line); }
+  .concept:first-of-type { border-top: 0; }
+  .concept .head { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .concept .name { font-weight: 600; }
+  .concept .tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .concept .tag.strong { color: var(--gold-2); border-color: var(--gold-3); }
+  .concept .share { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .bar { height: 6px; background: #1d1d25; border-radius: 3px; margin-top: 6px; overflow: hidden; }
+  .bar > div { height: 100%; border-radius: 3px; }
+  .ev { margin: 8px 0 0; padding-left: 18px; color: #cfcdc7; font-size: 13px; display: none; }
+  .concept.open .ev { display: block; }
+  .ev .meta { color: var(--faint); font-size: 11.5px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; padding: 3px 9px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); }
+  .chip.ok { color: var(--up); } .chip.bad { color: var(--down); } .chip.warn { color: var(--warn); } .chip.na { color: var(--faint); }
+  .disclaimer { color: var(--faint); font-size: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--muted); }
+  .error { color: var(--down); padding: 12px; }
+  .chat-fab { position: fixed; right: 24px; bottom: 24px; z-index: 40; display: inline-flex; align-items: center; gap: 8px;
+    padding: 11px 16px; border-radius: 999px; border: 1px solid var(--gold-3); cursor: pointer; font: inherit; font-weight: 600;
+    color: var(--gold-2); background: linear-gradient(135deg, #1b1710 0%, #111118 100%); box-shadow: 0 10px 28px rgba(0,0,0,.55); }
+  .chat-fab:hover { border-color: var(--gold); }
+  .chat-box { position: fixed; right: 24px; bottom: 78px; z-index: 41; width: min(400px, calc(100vw - 32px)); height: min(520px, calc(100vh - 110px));
+    display: none; flex-direction: column; background: var(--panel); border: 1px solid var(--gold-3); border-radius: 14px;
+    box-shadow: 0 18px 46px rgba(0,0,0,.68); overflow: hidden; }
+  .chat-box.open { display: flex; }
+  .chat-head { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; border-bottom: 1px solid var(--line);
+    background: var(--panel-2); }
+  .chat-head strong { color: var(--gold-2); font-size: 13.5px; }
+  .chat-head button { background: transparent; border: 0; color: var(--muted); font-size: 18px; cursor: pointer; line-height: 1; }
+  .chat-msgs { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .chat-msgs::-webkit-scrollbar { width: 6px; } .chat-msgs::-webkit-scrollbar-thumb { background: #262632; border-radius: 3px; }
+  .msg { max-width: 88%; padding: 9px 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; word-wrap: break-word; }
+  .msg.user { align-self: flex-end; background: #262014; border: 1px solid var(--gold-3); color: var(--text); }
+  .msg.bot { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); }
+  .msg.bot p { margin: 0 0 6px; } .msg.bot p:last-child { margin: 0; } .msg.bot b { color: var(--gold-2); }
+  .chat-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 8px; }
+  .chat-quick button { background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); border-radius: 999px;
+    padding: 4px 10px; font: inherit; font-size: 11.5px; cursor: pointer; text-align: left; }
+  .chat-quick button:hover { color: var(--gold-2); border-color: var(--gold-3); }
+  .chat-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--panel-2); }
+  .chat-form input { flex: 1; min-width: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 10px; font: inherit; font-size: 13px; outline: none; }
+  .chat-form input:focus { border-color: var(--gold-3); }
+  .chat-form button { background: var(--gold); color: #120f08; border: 0; border-radius: 8px; padding: 0 14px; font: inherit;
+    font-weight: 600; font-size: 13px; cursor: pointer; }
+  .chat-form button:disabled { opacity: .55; cursor: not-allowed; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; height: auto; } #chart { height: 460px; flex: none; } }
+</style>
+</head>
+<body>
+<header>
+  <!-- thỏi vàng (vẽ bằng SVG) -->
+  <svg width="64" height="44" viewBox="0 0 64 44" aria-hidden="true">
+    <defs>
+      <linearGradient id="gTop" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#fff1c1"/><stop offset=".45" stop-color="#f1cf72"/><stop offset="1" stop-color="#b8892e"/>
+      </linearGradient>
+      <linearGradient id="gFront" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#e3b851"/><stop offset="1" stop-color="#8a6420"/>
+      </linearGradient>
+      <linearGradient id="gSide" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#9c7326"/><stop offset="1" stop-color="#6b4a14"/>
+      </linearGradient>
+    </defs>
+    <polygon points="14,8 50,8 60,30 4,30" fill="url(#gTop)"/>
+    <polygon points="4,30 60,30 60,38 4,38" fill="url(#gFront)"/>
+    <polygon points="50,8 60,30 60,38 50,16" fill="url(#gSide)" opacity=".55"/>
+    <polygon points="20,13 44,13 50,26 14,26" fill="none" stroke="#fff4cf" stroke-opacity=".55" stroke-width="1"/>
+    <text x="32" y="23" text-anchor="middle" font-size="7" font-weight="700" fill="#7a5714" font-family="Segoe UI, sans-serif">999.9</text>
+    <path d="M18 10 L26 10" stroke="#fffbe9" stroke-width="1.4" stroke-linecap="round" opacity=".9"/>
+  </svg>
+  <div>
+    <h1>Dự báo giá <span>vàng</span></h1>
+    <div class="sub">SGD + Online Continual Learning · Giải thích theo bối cảnh thị trường (XAI)</div>
+  </div>
+  <div class="right" id="meta">Đang tải…</div>
+</header>
+
+<main>
+  <section class="card left">
+    <div class="toolbar">
+      <span class="price" id="lastPrice">—</span>
+      <span class="chg" id="lastChg"></span>
+      <span class="pill" id="asof">—</span>
+      <span class="pill" id="nextPill" style="color:var(--gold-2);border-color:var(--gold-3)">Dự báo: —</span>
+      <button id="toggleHist" class="hist-toggle" type="button" title="Bật/tắt đường giá dự báo các phiên trước">Lịch sử dự báo</button>
+      <div class="ranges" id="ranges">
+        <button data-d="63">3T</button><button data-d="126" class="on">6T</button><button data-d="252">1N</button>
+        <button data-d="1260">5N</button><button data-d="0">Tất cả</button>
+      </div>
+    </div>
+    <div id="chart"></div>
+    <div class="chart-foot">
+      <span><i></i>Dự báo phiên kế tiếp (giá ngụ ý)</span>
+      <span><i style="border-top-style:solid;border-top-color:#58a6ff"></i>Lịch sử dự báo (14 phiên)</span>
+      <span><i style="border-top-color:#58a6ff"></i>±1 độ lệch chuẩn sai số</span>
+      <span>Kéo để xem các ngày trước · cuộn để phóng to</span>
+      <span id="candleSrc"></span>
+    </div>
+  </section>
+
+  <aside class="card right-col" id="side">
+    <div class="error" id="err" style="display:none"></div>
+    <div>
+      <h2>Dự đoán phiên tới</h2>
+      <div class="forecast" id="forecast">Đang tải…</div>
+    </div>
+    <div>
+      <h2>Giải thích</h2>
+      <div class="nl" id="nl">Đang tải…</div>
+      <div class="src" id="nlSrc"></div>
+    </div>
+    <div>
+      <h2>Bối cảnh thị trường</h2>
+      <div id="concepts"></div>
+    </div>
+    <div class="disclaimer" id="disc"></div>
+  </aside>
+</main>
+
+<button class="chat-fab" id="chatToggle" type="button" aria-expanded="false">💬 Hỏi AI Agent</button>
+<section class="chat-box" id="chatBox" aria-label="Trò chuyện với AI Agent">
+  <div class="chat-head">
+    <strong>Trợ lý AI Phân tích Giá Vàng</strong>
+    <button id="chatClose" type="button" aria-label="Đóng khung chat">×</button>
+  </div>
+  <div class="chat-msgs" id="chatMsgs">
+    <div class="msg bot"><p>Xin chào! Bạn có thể hỏi về <b>giá vàng</b> và <b>giải thích dự báo</b> nhé.</p></div>
+  </div>
+  <div class="chat-quick" id="chatQuick">
+    <button type="button" data-q="Giá vàng hôm nay thế nào?">Giá vàng hôm nay?</button>
+    <button type="button" data-q="Tại sao dự báo phiên tới như vậy?">Tại sao dự báo vậy?</button>
+    <button type="button" data-q="Yếu tố nào tác động mạnh nhất?">Yếu tố tác động mạnh nhất?</button>
+  </div>
+  <form class="chat-form" id="chatForm">
+    <input id="chatInput" type="text" maxlength="500" placeholder="Nhập câu hỏi về giá vàng hoặc giải thích dự báo…" autocomplete="off" required>
+    <button id="chatSend" type="submit">Gửi</button>
+  </form>
+</section>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmtUsd = (v) => v == null ? "—" : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtPct = (v, d = 2) => v == null ? "—" : (v >= 0 ? "+" : "") + (v * 100).toFixed(d) + "%";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const dirClass = (d) => d === "bullish" ? "up" : d === "bearish" ? "down" : "flat";
+const dirText = { bullish: "TĂNG", bearish: "GIẢM", neutral: "ĐI NGANG" };
+const strengthVi = { strong: "mạnh", moderate: "vừa", weak: "yếu" };
+const conceptVi = {
+  "Market Momentum": "Động lượng giá vàng",
+  "Precious Metals": "Nhóm kim loại quý",
+  "Real Yield Pressure": "Áp lực lợi suất thực",
+  "Monetary Policy": "Chính sách tiền tệ (Fed)",
+  "USD Strength": "Sức mạnh đồng USD",
+  "Inflation Pressure": "Áp lực lạm phát",
+  "Risk Sentiment": "Tâm lý rủi ro thị trường",
+  "Geopolitical Risk": "Rủi ro địa chính trị",
+  "Investment Demand": "Dòng tiền đầu tư vàng (ETF)",
+  "Speculative Positioning": "Vị thế đầu cơ",
+};
+function localizeText(s) {
+  let out = String(s ?? "");
+  for (const [en, vi] of Object.entries(conceptVi)) out = out.split(en).join(vi);
+  return out;
+}
+
+function comexHoliday(d) {            // ngày sàn COMEX nghỉ (d theo UTC), khớp các ngày trống của GC=F từ 2022
+  const y = d.getUTCFullYear(), m = d.getUTCMonth() + 1, day = d.getUTCDate(), wd = d.getUTCDay();
+  const is = (mm, dd) => m === mm && ((day === dd && wd % 6 !== 0) || (day === dd + 1 && wd === 1)
+    || (day === dd - 1 && wd === 5));                          // rơi vào cuối tuần thì nghỉ bù
+  if (is(1, 1) || is(6, 19) || is(7, 4) || is(12, 25)) return true;
+  const nth = Math.ceil(day / 7);
+  if (wd === 1 && ((nth === 3 && (m === 1 || m === 2)) || (m === 5 && day > 24) || (m === 9 && nth === 1))) return true;
+  if (m === 11 && wd === 4 && nth === 4) return true;          // Lễ Tạ ơn
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4)
+    - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, k = Math.floor((a + 11 * h + 22 * l) / 451);
+  const n = h + l - 7 * k + 114, easter = Date.UTC(y, Math.floor(n / 31) - 1, n % 31 + 1);
+  return d.getTime() === easter - 2 * 86400000;                // thứ Sáu Tuần Thánh
+}
+
+function nextSession(iso) {           // phiên kế tiếp: bỏ thứ Bảy, Chủ nhật và ngày sàn nghỉ
+  const d = new Date(iso + "T00:00:00Z");
+  do { d.setUTCDate(d.getUTCDate() + 1); } while (d.getUTCDay() === 0 || d.getUTCDay() === 6 || comexHoliday(d));
+  return d.toISOString().slice(0, 10);
+}
+
+function renderMarkdown(text) {       // chỉ **đậm**, *nghiêng* và xuống dòng; mọi thứ khác được escape
+  return esc(text).split(/\n{2,}/).map((block) => "<p>" + block
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>").replace(/\n/g, "<br>") + "</p>").join("");
+}
+
+// ── biểu đồ ──
+const chart = LightweightCharts.createChart($("chart"), {
+  autoSize: true,
+  layout: { background: { type: "solid", color: "#0f0f14" }, textColor: "#8e8c86", fontFamily: "Segoe UI, system-ui, sans-serif" },
+  grid: { vertLines: { color: "#17171e" }, horzLines: { color: "#17171e" } },
+  rightPriceScale: { borderColor: "#24242e" },
+  timeScale: { borderColor: "#24242e", rightOffset: 6, barSpacing: 7 },
+  crosshair: { mode: LightweightCharts.CrosshairMode.Normal,
+    vertLine: { color: "#5c5a56", labelBackgroundColor: "#2a2a33" }, horzLine: { color: "#5c5a56", labelBackgroundColor: "#2a2a33" } },
+  localization: { locale: "vi-VN", priceFormatter: (p) => fmtUsd(p) },
+});
+const candles = chart.addCandlestickSeries({
+  upColor: "#2fbf71", downColor: "#e5534b", borderUpColor: "#2fbf71", borderDownColor: "#e5534b",
+  wickUpColor: "#2fbf71", wickDownColor: "#e5534b",
+});
+const forecastLine = chart.addLineSeries({ color: "#d9b45a", lineWidth: 2, lineStyle: LightweightCharts.LineStyle.Dashed,
+  priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: true, title: "Dự báo" });
+const historyLine = chart.addLineSeries({ color: "#58a6ff", lineWidth: 2,
+  priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: true, visible: false, title: "Lịch sử dự báo" });
+// ±1 độ lệch chuẩn sai số quanh giá dự báo (chỉ dùng sai số đã biết trước phiên đó, do API tính)
+const bandLines = [0, 1].map(() => chart.addLineSeries({ color: "rgba(88,166,255,.55)", lineWidth: 1,
+  lineStyle: LightweightCharts.LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false,
+  crosshairMarkerVisible: false, visible: false }));
+const HISTORY_SESSIONS = 14;   // số phiên đã qua hiện trên đường lịch sử dự báo
+let bars = [], histLoaded = false, histVisible = false;
+
+function showRange(days) {
+  if (!bars.length) return;
+  if (!days) { chart.timeScale().fitContent(); return; }
+  const n = bars.length;
+  chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - days), to: n + 4 });
+}
+$("ranges").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll("#ranges button").forEach((x) => x.classList.toggle("on", x === b));
+  showRange(+b.dataset.d);
+});
+
+$("toggleHist").addEventListener("click", async () => {
+  const btn = $("toggleHist");
+  histVisible = !histVisible;
+  if (histVisible && !histLoaded && bars.length) {
+    btn.disabled = true;
+    try {
+      const data = await getJson(`/api/v1/forecast-history?limit=${HISTORY_SESSIONS + 6}`);
+      const nextTime = {};
+      for (let i = 0; i < bars.length - 1; i++) nextTime[bars[i].time] = bars[i + 1].time;
+      const pts = (data.items || [])
+        .map((it) => ({ time: nextTime[it.as_of], value: it.implied_price, low: it.band_low, high: it.band_high }))
+        .filter((p) => p.time && p.value != null).slice(-HISTORY_SESSIONS);
+      historyLine.setData(pts.map((p) => ({ time: p.time, value: p.value })));
+      ["low", "high"].forEach((k, i) => bandLines[i].setData(
+        pts.map((p) => (p[k] == null ? { time: p.time } : { time: p.time, value: p[k] }))));
+      histLoaded = true;
+      btn.title = pts.length ? `Đang hiển thị ${pts.length} phiên dự báo trước` : "Chưa có dữ liệu lịch sử dự báo";
+    } catch (e) {
+      histVisible = false;
+      $("err").style.display = "block";
+      $("err").textContent = "Không tải được lịch sử dự báo: " + e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  [historyLine, ...bandLines].forEach((s) => s.applyOptions({ visible: histVisible }));
+  btn.classList.toggle("on", histVisible);
+});
+
+function drawForecast(d) {
+  const p = d.prediction, last = bars[bars.length - 1];
+  if (!last || p.implied_price == null) return;
+  const next = nextSession(last.time);
+  forecastLine.setData([{ time: last.time, value: last.close }, { time: next, value: p.implied_price }]);
+  forecastLine.setMarkers([{ time: next, position: p.direction === "bearish" ? "belowBar" : "aboveBar",
+    color: "#f3d78a", shape: p.direction === "bearish" ? "arrowDown" : "arrowUp", text: fmtPct(p.expected_return) }]);
+  $("nextPill").innerHTML = `Dự báo ${next}: <b class="${dirClass(p.direction)}">${fmtUsd(p.implied_price)}</b>`;
+}
+
+// ── bảng giải thích ──
+function renderSide(d) {
+  const p = d.prediction;
+  $("forecast").innerHTML = `
+    <div class="row">
+      <span class="dir ${dirClass(p.direction)}">${dirText[p.direction] || "—"}</span>
+      <span class="big ${dirClass(p.direction)}">${fmtPct(p.expected_return)}</span>
+      <span style="color:var(--muted)">→ ${fmtUsd(p.implied_price)} USD/oz</span>
+    </div>
+    <dl class="kv">
+      <dt>Phiên gốc</dt><dd>${esc(d.as_of)} · giá ${fmtUsd(p.gold_price)}</dd>
+      <dt>Kỳ hạn</dt><dd>${esc(p.horizon)}</dd>
+      <dt>Mô hình</dt><dd>SGD + Online Continual Learning</dd>
+    </dl>`;
+  $("nl").innerHTML = renderMarkdown(localizeText(d.natural_language || ""));
+  $("nlSrc").textContent = d.llm_used ? "Tổng hợp tự động bởi AI từ các tín hiệu thị trường của mô hình."
+    : "Tổng hợp từ tín hiệu mô hình theo các bối cảnh thị trường.";
+
+  const maxShare = Math.max(...d.contexts.map((c) => c.normalized_score), 0.01);
+  $("concepts").innerHTML = d.contexts.map((c, i) => {
+    const color = c.direction === "bullish" ? "var(--up)" : c.direction === "bearish" ? "var(--down" + ")" : "var(--faint)";
+    const ev = (c.evidence || []).map((line) => `<li>${esc(line)}</li>`).join("");
+    const viName = conceptVi[c.name] || c.name;
+    return `<div class="concept${i < 2 ? " open" : ""}">
+      <div class="head" onclick="this.parentElement.classList.toggle('open')">
+        <span class="name">${esc(viName)}</span><span class="tag ${c.strength}">${strengthVi[c.strength]}</span>
+      </div>
+      <div class="bar"><div style="width:${(100 * c.normalized_score / maxShare).toFixed(1)}%;background:${color}"></div></div>
+      <div class="src">${esc(c.description)} · ${c.direction === "bullish" ? "hỗ trợ giá vàng" : c.direction === "bearish" ? "gây áp lực giảm" : "trung tính"}</div>
+      <ul class="ev">${ev}</ul></div>`;
+  }).join("");
+
+  $("disc").textContent = "⚠️ " + (d.disclaimer || "");
+  $("meta").innerHTML = `Cập nhật ${esc((d.generated_at || "").replace("T", " ").slice(0, 16))} UTC<br>Dữ liệu đến phiên ${esc(d.as_of)}`;
+}
+
+async function getJson(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status} ${(await r.json().catch(() => ({}))).detail || ""}`);
+  return r.json();
+}
+
+async function load() {
+  try {
+    const [c, d] = await Promise.all([getJson("/api/v1/candles"), getJson("/api/v1/dashboard")]);
+    bars = c.candles;
+    candles.setData(bars);
+    const last = bars[bars.length - 1], prev = bars[bars.length - 2];
+    $("lastPrice").textContent = fmtUsd(last.close);
+    if (prev) { const ch = last.close / prev.close - 1; $("lastChg").innerHTML = `<span class="${ch >= 0 ? "up" : "down"}">${fmtPct(ch)}</span>`; }
+    $("asof").textContent = `Phiên ${last.time}`;
+    $("candleSrc").textContent = `Nguồn nến: ${c.source}${c.close_only ? " (nến dựng từ giá đóng cửa)" : ""}`;
+    drawForecast(d);
+    renderSide(d);
+    requestAnimationFrame(() => setTimeout(() => showRange(126), 30));   // sau khi autoSize đặt kích thước
+  } catch (e) {
+    $("err").style.display = "block";
+    $("err").textContent = "Không tải được dữ liệu: " + e.message;
+  }
+}
+load();
+
+const chatBox = $("chatBox"), chatToggle = $("chatToggle"), chatMsgs = $("chatMsgs"), chatInput = $("chatInput"), chatSend = $("chatSend");
+const toggleChat = (open) => {
+  const show = open ?? !chatBox.classList.contains("open");
+  chatBox.classList.toggle("open", show);
+  chatToggle.setAttribute("aria-expanded", String(show));
+  if (show) chatInput.focus();
+};
+chatToggle.addEventListener("click", () => toggleChat());
+$("chatClose").addEventListener("click", () => toggleChat(false));
+
+function appendMsg(role, text) {
+  const div = document.createElement("div");
+  div.className = `msg ${role}`;
+  div.innerHTML = role === "bot" ? renderMarkdown(text) : esc(text);
+  chatMsgs.appendChild(div);
+  chatMsgs.scrollTop = chatMsgs.scrollHeight;
+  return div;
+}
+
+async function sendChat(q) {
+  const query = q.trim();
+  if (!query || chatSend.disabled) return;
+  appendMsg("user", query);
+  chatInput.value = "";
+  chatSend.disabled = true;
+  const pending = appendMsg("bot", "Đang phân tích dữ liệu…");
+  try {
+    const r = await fetch("/api/v1/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query }),
+    });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.detail || `HTTP ${r.status}`);
+    pending.innerHTML = renderMarkdown(body.answer || "Chưa có câu trả lời.");
+  } catch (err) {
+    pending.innerHTML = `<span style="color:var(--down)">Lỗi: ${esc(err.message)}</span>`;
+  } finally {
+    chatSend.disabled = false;
+    chatMsgs.scrollTop = chatMsgs.scrollHeight;
+  }
+}
+
+$("chatForm").addEventListener("submit", (e) => { e.preventDefault(); sendChat(chatInput.value); });
+$("chatQuick").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-q]");
+  if (btn) sendChat(btn.dataset.q);
+});
+</script>
+</body>
+</html>

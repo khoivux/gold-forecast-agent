@@ -1,0 +1,17 @@
+# Module 3 - Online + Continual Learning
+# Python 3.11. CapyMOA chay tren MOA (Java) qua JPype -> CAN JDK 11+ va JAVA_HOME.
+
+capymoa>=0.15          # ARF-Reg, FIMT-DD, PassiveAggressive, SGD, drift detectors
+scikit-learn>=1.4      # HuberRegressor cho B2 + pretrain M2
+pandas>=2.0
+numpy>=1.26
+scipy>=1.11            # Newey-West / phan phoi chuan cho Diebold-Mariano
+matplotlib>=3.8        # G1, G2, G3
+pyyaml>=6.0
+yfinance>=0.2          # gia vang, DXY, VIX (cung nguon voi data-pipeline)
+pytest>=8.0            # bo test chong ro ri
+
+# Vong 3 (chua dung):
+# river>=0.21          # fallback neu CapyMOA vuong Java
+# evidently>=0.4       # bao cao drift muc dataset
+# mlflow>=2.12         # model registry cho champion/candidate

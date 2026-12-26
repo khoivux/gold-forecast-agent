@@ -159,24 +159,23 @@ Thumbs.db
 .env.*.local
 *.env
 
-docs/Member2.md
-docs/Member2_implementation_guide.md
-docs/member2_plan.md
+# Bản cũ của các tài liệu md, chỉ giữ trên máy
+docs_cu/
 
 # File khoa tam cua Word
 ~$*
 
 
 # PDF bai bao tai qua quyen IEEE cua truong -- khong dang len GitHub
-docs/Report - KhanhDQ/Tài liệu tham khảo/*.pdf
+docs/references/pdf/*.pdf
 
 # ==============================================================================
 # Module 1: dữ liệu sinh ra, cache, tệp cục bộ
 # ==============================================================================
 # Feature Store / bản phiên bản / archive (*.parquet, *.csv đã bị chặn ở trên) và manifest sinh tự động
-module-1/data/processed/versions/
-module-1/data/processed/archive/
-module-1/data/processed/features_manifest.json
+data-pipeline/data/processed/versions/
+data-pipeline/data/processed/archive/
+data-pipeline/data/processed/features_manifest.json
 # File tải về từ nguồn ngoài (GPR .xls đã bị chặn ở trên; thêm gói nén GDELT)
 *.zip
 *.gz
@@ -191,6 +190,7 @@ nohup.out
 # ==============================================================================
 # Bỏ qua toàn bộ thư mục Claude Code (settings, skills, worktrees) và graphify (graph, wiki, cache)
 .claude/
+CLAUDE.md
 graphify-out/
 .github/
 
