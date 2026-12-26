@@ -7,7 +7,7 @@ Thư mục `ocl-xai/`: học online + continual, phát hiện drift, dự báo p
 | `final/config/` | Cấu hình thí nghiệm, tham số đã chọn, ngưỡng drift, concept |
 | `final/experiment/` | Mô hình, vòng học, dự báo, API, bảng và hình |
 | `final/xai/` | Đóng góp feature, concept, bằng chứng, lời giải thích |
-| `final/results/`, `final/data/snapshot_2026-11-06/` | Kết quả và dữ liệu chốt cho đồ án |
+| `final/results/`, `final/data/snapshot_2026-11-06/` | Kết quả và dữ liệu đã chốt |
 | `experiments/` | Thí nghiệm cũ, `final/` không dùng |
 
 ## 1. Bài toán
