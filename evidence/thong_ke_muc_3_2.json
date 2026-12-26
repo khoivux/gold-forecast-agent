@@ -1,0 +1,227 @@
+{
+ "snapshot": "2026-11-06",
+ "rows": {
+  "raw": 5987,
+  "raw_first": "2003-01-03",
+  "features": 5957,
+  "first": "2003-02-18",
+  "last": "2026-11-06",
+  "labelled": 5956,
+  "missing_feature_cells": 0
+ },
+ "target": {
+  "mean_pct": 0.0415,
+  "sd_pct": 1.1553,
+  "min_pct": -11.41,
+  "max_pct": 8.64,
+  "skew": -0.49,
+  "excess_kurt": 6.04,
+  "up_pct": 52.79,
+  "n_gt_3sd": 80,
+  "n_gt_3sd_normal": 16.1,
+  "acf1": -0.012,
+  "acf1_abs": 0.099,
+  "acf5_abs": 0.143,
+  "sd_over_mean": 27.8,
+  "noise_2_sqrt_n": 0.0259
+ },
+ "periods": [
+  {
+   "period": "2003-2008",
+   "n": 1469,
+   "mean_pct": 0.064,
+   "sd_pct": 1.29,
+   "up_pct": 53.0,
+   "p0": 344.0,
+   "p1": 884.0,
+   "real_yield": 2.01,
+   "effr": 2.94
+  },
+  {
+   "period": "2009-2012",
+   "n": 1006,
+   "mean_pct": 0.065,
+   "sd_pct": 1.2,
+   "up_pct": 56.3,
+   "p0": 879.0,
+   "p1": 1675.0,
+   "real_yield": 0.72,
+   "effr": 0.15
+  },
+  {
+   "period": "2013-2018",
+   "n": 1507,
+   "mean_pct": -0.018,
+   "sd_pct": 0.97,
+   "up_pct": 48.2,
+   "p0": 1688.0,
+   "p1": 1278.0,
+   "real_yield": 0.42,
+   "effr": 0.59
+  },
+  {
+   "period": "2019-2021",
+   "n": 757,
+   "mean_pct": 0.045,
+   "sd_pct": 1.05,
+   "up_pct": 55.2,
+   "p0": 1281.0,
+   "p1": 1829.0,
+   "real_yield": -0.37,
+   "effr": 0.87
+  },
+  {
+   "period": "2022-2026",
+   "n": 1217,
+   "mean_pct": 0.067,
+   "sd_pct": 1.23,
+   "up_pct": 53.8,
+   "p0": 1800.0,
+   "p1": 4075.0,
+   "real_yield": 1.63,
+   "effr": 3.96
+  }
+ ],
+ "corr_target": {
+  "silver_ret_5": -0.027,
+  "gold_silver_ratio_chg_5": 0.025,
+  "y2_diff_5": -0.024,
+  "oil_ret_5": -0.022,
+  "dxy_ret_5": 0.021
+ },
+ "corr_pairs": {
+  "silver_ret_5 / gold_silver_ratio_chg_5": -0.874,
+  "ret_1 / mom_2": 0.703,
+  "y2_diff_5 / fed_expect_spread_diff_5": 0.686,
+  "mom_2 / mom_5": 0.629,
+  "mom_5 / silver_ret_5": 0.626
+ },
+ "vif": {
+  "silver_ret_5": 20.0,
+  "gold_silver_ratio_chg_5": 11.3,
+  "mom_5": 6.5,
+  "y2_diff_5": 3.2
+ },
+ "gld_flow_zero_pct": 14.4,
+ "extremes": {
+  "ret_1": {
+   "min": -0.1141,
+   "min_date": "2026-01-30",
+   "max": 0.0864,
+   "max_date": "2008-09-17"
+  },
+  "silver_ret_5": {
+   "min": -0.4047,
+   "min_date": "2026-02-03",
+   "max": 0.2673,
+   "max_date": "2026-01-27"
+  },
+  "oil_ret_5": {
+   "min": -0.6976,
+   "min_date": "2020-04-22",
+   "max": 0.6883,
+   "max_date": "2020-05-06"
+  },
+  "gpr_ratio_30": {
+   "min": 0.0913,
+   "min_date": "2019-01-04",
+   "max": 4.8616,
+   "max_date": "2005-07-11"
+  }
+ },
+ "raw_sources": {
+  "gold": [
+   "Yahoo GC=F",
+   6013,
+   "2002-12-02",
+   "2026-11-06"
+  ],
+  "silver": [
+   "Yahoo SI=F",
+   6013,
+   "2002-12-02",
+   "2026-11-06"
+  ],
+  "real_yield": [
+   "U.S. Treasury real curve (thay FRED DFII10)",
+   5967,
+   "2003-01-02",
+   "2026-11-06"
+  ],
+  "nominal_2y": [
+   "U.S. Treasury nominal curve (thay FRED DGS2)",
+   5988,
+   "2002-12-02",
+   "2026-11-06"
+  ],
+  "effr": [
+   "NY Fed markets API (EFFR)",
+   6015,
+   "2002-12-02",
+   "2026-11-05"
+  ],
+  "dxy": [
+   "Yahoo DX-Y.NYB",
+   6037,
+   "2002-12-02",
+   "2026-11-06"
+  ],
+  "breakeven": [
+   "U.S. Treasury breakeven curve (thay FRED T10YIE)",
+   5967,
+   "2003-01-02",
+   "2026-11-06"
+  ],
+  "oil": [
+   "Yahoo CL=F",
+   6016,
+   "2002-12-02",
+   "2026-11-06"
+  ],
+  "sp500": [
+   "Yahoo ^GSPC",
+   6022,
+   "2002-12-02",
+   "2026-11-06"
+  ],
+  "gpr": [
+   "Caldara-Iacoviello GPRD",
+   8738,
+   "2002-12-01",
+   "2026-11-02"
+  ],
+  "gpr_threat": [
+   "Caldara-Iacoviello GPRD_THREAT",
+   8738,
+   "2002-12-01",
+   "2026-11-02"
+  ],
+  "gpr_act": [
+   "Caldara-Iacoviello GPRD_ACT",
+   8738,
+   "2002-12-01",
+   "2026-11-02"
+  ],
+  "gld_tonnes": [
+   "SPDR Gold Shares GLD archive",
+   5526,
+   "2004-11-18",
+   "2026-11-06"
+  ],
+  "cftc_net": [
+   "CFTC COT legacy futures-only (088691)",
+   1249,
+   "2002-12-03",
+   "2026-11-03"
+  ]
+ },
+ "vs_live": {
+  "live_last": "2026-12-10",
+  "common_rows": 5956,
+  "columns_100pct": 20,
+  "differ": {
+   "gpr_ratio_30": 99.48,
+   "gpr_threat_minus_act": 98.96
+  }
+ }
+}

@@ -1,0 +1,15 @@
+@startuml 10_tuan_tu_xem_lich_su
+!include style.iuml
+hide footbox
+autonumber
+actor "Người dùng" as U
+participant "Trang web" as W $BUILT
+participant "Cổng dịch vụ" as G $BUILT
+database "PostgreSQL" as DB $STORE
+U -> W : bấm nút\nLịch sử dự báo
+W -> G : GET /api/v1/\nforecast-history
+G -> DB : đọc\nforecast_history
+DB --> G : các dự báo\nđã lưu
+G --> W : giá dự báo\ntheo phiên
+W --> U : đường lịch sử\ntrên biểu đồ
+@enduml

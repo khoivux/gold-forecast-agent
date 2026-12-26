@@ -1,0 +1,32 @@
+@startuml 02_kien_truc
+!pragma layout smetana
+!include style.iuml
+skinparam nodesep 18
+skinparam ranksep 35
+rectangle "Trình duyệt web\n(biểu đồ, dự báo,\ngiải thích, khung chat)" as WEB $EXT
+rectangle "Nguồn dữ liệu\ncông khai" as SRC $EXT
+rectangle "LLM\n(tùy chọn)" as LLM $EXT
+rectangle "                                             Máy chủ ứng dụng" as HOST #FFFFFF {
+  rectangle "Cổng dịch vụ\nFastAPI" as GW $BUILT
+  rectangle "Agent hỏi đáp\nLangGraph" as AG $BUILT
+  rectangle "Model + XAI\nFastAPI\n(học liên tục,\ndự báo, XAI)" as M3 $BUILT
+  rectangle "DataPipeline\n(thu thập, căn chỉnh,\ntính đặc trưng,\nkiểm soát chất lượng)" as PIPE $BUILT
+  database "PostgreSQL" as DB $STORE
+  file "Tệp dữ liệu đặc trưng\n(parquet)" as PQ $STORE
+  file "Tệp kết quả,\ntrạng thái mô hình" as JS $STORE
+}
+WEB --> GW : HTTP
+GW --> AG : câu hỏi
+GW --> M3 : HTTP
+GW --> DB : đọc
+AG --> M3 : HTTP
+AG --> PQ
+AG --> LLM : HTTPS
+M3 --> LLM
+M3 --> JS : đọc, ghi
+PIPE --> JS : đọc
+M3 --> DB : chỉ đọc
+PIPE --> DB : ghi
+PIPE --> PQ : ghi
+SRC --> PIPE : HTTPS
+@enduml

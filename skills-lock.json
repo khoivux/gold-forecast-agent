@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "skills": {
+    "bachelor-thesis-planning": {
+      "source": "hungdn1701/bachelor-thesis-skill",
+      "sourceType": "github",
+      "skillPath": "skills/bachelor-thesis-planning/SKILL.md",
+      "computedHash": "60812532056e786e7591547567d3697a579666ebbd11dc4105187868339aed60"
+    },
+    "bachelor-thesis-review": {
+      "source": "hungdn1701/bachelor-thesis-skill",
+      "sourceType": "github",
+      "skillPath": "skills/bachelor-thesis-review/SKILL.md",
+      "computedHash": "c17f0a69b67d8a25442cce17688f479e8bfd365941272b52323a8a8ef9e36f59"
+    },
+    "bachelor-thesis-writing": {
+      "source": "hungdn1701/bachelor-thesis-skill",
+      "sourceType": "github",
+      "skillPath": "skills/bachelor-thesis-writing/SKILL.md",
+      "computedHash": "a5b3b3b473bf207862c000fc16526f9fdb0025efc97864c3c27405fbee779008"
+    }
+  }
+}

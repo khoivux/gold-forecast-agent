@@ -1,0 +1,40 @@
+@startuml 07_tuan_tu_hoi_dap
+!include style.iuml
+hide footbox
+autonumber
+participant "Trang web" as W $BUILT
+participant "Cổng\ndịch vụ" as G $BUILT
+participant "Agent\nhỏi đáp" as A $BUILT
+participant "Tệp dữ liệu\nđặc trưng" as F $STORE
+participant "Model + XAI" as M $BUILT
+participant "LLM" as L $EXT
+W -> G : POST\n/api/v1/chat
+alt quá 15 câu trong 60 giây
+  G --> W : lỗi 429
+else trong giới hạn
+  G -> A : câu hỏi
+  A -> A : nhận diện ý định\ntheo từ khóa
+  alt lời chào hoặc câu ép đổi chỉ dẫn
+    A -> A : chọn câu trả lời\nsoạn sẵn
+  else câu hỏi nghiệp vụ
+    A -> F : đọc phiên mới nhất
+    F --> A : giá, chỉ số
+    opt hỏi về dự báo
+      A -> M : POST /api/v1/xai/explain
+      M --> A : dự báo, giải thích
+    end
+    opt hỏi về drift, mô hình
+      A -> M : GET /api/v1/continual/drift-status
+      M --> A : trạng thái drift
+    end
+    A -> A : dựng câu trả lời\ntheo mẫu
+    opt có khóa API
+      A -> L : câu hỏi và dữ liệu đã lấy
+      L --> A : câu trả lời
+      A -> A : kiểm tra đầu ra,\nkhông đạt thì\ngiữ mẫu
+    end
+  end
+  A --> G : câu trả lời,\nlời miễn trừ
+  G --> W : câu trả lời
+end
+@enduml

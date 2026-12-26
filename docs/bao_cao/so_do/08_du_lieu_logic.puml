@@ -1,0 +1,77 @@
+@startuml 08_du_lieu_logic
+!pragma layout smetana
+!include style.iuml
+hide circle
+hide methods
+hide stereotype
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #E6E6E6
+  BorderColor #555555
+  AttributeFontSize 11
+}
+skinparam nodesep 25
+skinparam ranksep 45
+entity raw_market_quotes {
+  * date : TEXT <<PK>>
+  * asset : TEXT <<PK>>
+  --
+  open, high, low, close : DOUBLE
+  volume : DOUBLE
+  ingested_at : TEXT
+}
+entity raw_macro {
+  * date : TEXT <<PK>>
+  * series : TEXT <<PK>>
+  --
+  value : DOUBLE
+  ingested_at : TEXT
+}
+entity raw_gpr {
+  * date : TEXT <<PK>>
+  --
+  gprd : DOUBLE
+  gprd_threat : DOUBLE
+  gprd_act : DOUBLE
+  ingested_at : TEXT
+}
+entity ingest_log {
+  * id : BIGINT <<PK>>
+  --
+  run_ts : TEXT
+  source : TEXT
+  table_name : TEXT
+  rows : INTEGER
+  ok : INTEGER
+  error : TEXT
+}
+entity features_daily {
+  * date : TEXT <<PK>>
+  --
+  timestamp : TEXT
+  gold_price : DOUBLE
+  21 đặc trưng : DOUBLE
+  target_return : DOUBLE
+  built_at : TEXT
+}
+entity forecast_history {
+  * as_of : TEXT <<PK>>
+  --
+  generated_at : TEXT
+  model_version : TEXT
+  direction : TEXT
+  expected_return : DOUBLE
+  ci_low, ci_high : DOUBLE
+  uncertainty : DOUBLE
+  drift_detected : INTEGER
+  contexts : TEXT (JSON)
+  natural_language : TEXT
+  actual_return : DOUBLE
+  ...
+}
+raw_market_quotes ..> features_daily : tính theo ngày
+raw_macro ..> features_daily : lùi độ trễ
+raw_gpr ..> features_daily : lùi độ trễ
+features_daily "1" .. "0..1" forecast_history : date = as_of
+raw_gpr -[hidden]right- ingest_log
+@enduml

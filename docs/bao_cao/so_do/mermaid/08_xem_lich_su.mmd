@@ -1,0 +1,12 @@
+sequenceDiagram
+    autonumber
+    actor U as Người dùng
+    participant W as Trang web
+    participant G as Cổng dịch vụ
+    participant DB as PostgreSQL
+    U->>W: bấm nút Lịch sử dự báo
+    W->>G: GET /api/v1/forecast-history
+    G->>DB: đọc forecast_history
+    DB-->>G: các dự báo đã lưu
+    G-->>W: giá dự báo theo phiên
+    W-->>U: đường lịch sử trên biểu đồ

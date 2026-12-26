@@ -1,0 +1,28 @@
+@startuml 01_use_case
+!pragma layout smetana
+!include style.iuml
+left to right direction
+actor "Người dùng" as U
+actor "TaskScheduler" as S
+rectangle "Hệ thống dự báo giá vàng" #FFFFFF {
+  usecase "F3. Xem giải thích dự báo" as F3
+  usecase "F4. Hỏi đáp với Agent" as F4
+  usecase "F1. Xem biểu đồ giá vàng" as F1
+  usecase "F7. Xem lịch sử dự báo" as F7
+  usecase "F2. Xem dự báo phiên kế tiếp" as F2
+  usecase "F5. Cập nhật dữ liệu và dự báo" as F5
+  usecase "F6. Lưu lịch sử dự báo" as F6
+}
+actor "Nguồn dữ liệu\ncông khai" as D
+actor "LLM" as L
+U -- F1
+U -- F7
+U -- F2
+U -- F3
+U -- F4
+S -- F5
+F5 ..> F6 : <<include>>
+F5 -- D
+F4 -- L
+F5 -- L
+@enduml
