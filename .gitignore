@@ -162,12 +162,15 @@ Thumbs.db
 # Bản cũ của các tài liệu md, chỉ giữ trên máy
 docs_cu/
 
+# File cá nhân, chỉ giữ trên máy
+.thesis/
+evidence/
+skills-lock.json
+/demo_gold_xai*.mp4
+
 # File khoa tam cua Word
 ~$*
 
-
-# PDF bai bao tai qua quyen IEEE cua truong -- khong dang len GitHub
-docs/references/pdf/*.pdf
 
 # ==============================================================================
 # Module 1: dữ liệu sinh ra, cache, tệp cục bộ

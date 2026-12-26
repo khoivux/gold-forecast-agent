@@ -2,7 +2,7 @@
 
 Hệ thống AI Agent dự báo giá vàng cho phiên giao dịch kế tiếp, tự học thêm sau mỗi phiên, giải thích vì sao dự báo như vậy và trả lời câu hỏi bằng số liệu thật.
 
-![Trang tổng quan](docs/bao_cao/demo/demo_web_dashboard.png)
+![Trang tổng quan](docs/images/web_dashboard.png)
 
 ## Tính năng
 
