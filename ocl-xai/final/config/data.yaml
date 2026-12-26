@@ -1,0 +1,17 @@
+# Cau hinh du lieu cho ocl-xai/final. Moi duong dan tinh tu thu muc ocl-xai/final.
+# ocl-xai KHONG tai hay tinh feature: data-pipeline lam viec do va ghi bang features_daily; ocl-xai chi doc.
+
+data:
+  # Phien dau tien dua vao mo hinh.
+  start: "2003-01-01"
+
+  # Ban du lieu CHOT cho thi nghiem luan van (final/data/snapshot_<ngay>/), doc qua
+  # final.snapshot.load_snapshot(). Khong doi; chot ngay 09/11/2026.
+  snapshot: "2026-11-06"
+
+  # Du lieu "song" cho du bao hang ngay: bang feature trong database cua data-pipeline (M1 thay ca bang sau khi
+  # du lieu qua kiem soat chat luong). M3 chi doc. Neu data-pipeline dung PostgreSQL thi DATABASE_URL (xem
+  # final/m1_db.py) duoc uu tien; live_db la file SQLite du phong (duong dan tinh tu ocl-xai/final,
+  # bien moi truong M1_DB_PATH de tro sang noi khac).
+  live_db: "../../data-pipeline/data/raw/market_quotes_raw.sqlite"
+  live_table: "features_daily"

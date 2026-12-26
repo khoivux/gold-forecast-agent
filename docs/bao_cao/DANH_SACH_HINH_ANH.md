@@ -5,7 +5,7 @@ Mọi ảnh đang dùng nằm trong `docs/bao_cao/figures/`. Mọi lệnh chạy
 
 Trạng thái:
 - **Đã tạo**: ảnh đã có và đã chèn vào báo cáo.
-- **Có sẵn trong repo**: ảnh do code module-3 sinh ra từ trước, đã chèn.
+- **Có sẵn trong repo**: ảnh do code ocl-xai sinh ra từ trước, đã chèn.
 - **CẦN LÀM**: trong báo cáo đang là ô trống tô vàng `[CHÈN HÌNH: …]`, cần chụp/tạo rồi chèn.
 
 ## Chuẩn bị môi trường cho các script vẽ hình của báo cáo
@@ -33,8 +33,8 @@ Các script vẽ hình của báo cáo nằm ở `docs/bao_cao/scripts/` (không
 | 11 | Ma trận quên 8×8 | fig5_forgetting_A_sgd.png | Có sẵn trong repo | C |
 | 12 | Chi phí cập nhật P2/P3 | chi_phi_cap_nhat.png | Đã tạo (số liệu thật từ run_info.json) | D |
 | 13 | MAE so với trung bình lịch sử, 4×5×5 | fig4_mae_vs_hist_mean.png | Có sẵn trong repo | C |
-| 14 | SHAP waterfall phiên 06/11/2026 | shap_waterfall.png | Có sẵn (docs/report/figures) | E |
-| 15 | Tỉ phần 10 concept phiên 06/11/2026 | shap_concept_bar.png | Có sẵn (docs/report/figures) | E |
+| 14 | SHAP waterfall phiên 06/11/2026 | shap_waterfall.png | Có sẵn (docs/luu_tru/report_ban_nhap/figures) | E |
+| 15 | Tỉ phần 10 concept phiên 06/11/2026 | shap_concept_bar.png | Có sẵn (docs/luu_tru/report_ban_nhap/figures) | E |
 | 16 | Tổng trọng số theo concept qua thời gian | fig3_weights_by_concept_A_sgd.png | Có sẵn trong repo | C |
 | 17 | Biểu đồ tuần tự luồng dự báo + giải thích | luong_xai_sequence.png | Đã tạo | A |
 | 18 | Đồ thị xử lý của AI Agent (LangGraph) | langgraph_agent.png | Đã tạo | A |
@@ -60,17 +60,17 @@ trong nội dung báo cáo ngay dưới hình. Nếu sửa số thứ tự trong
 python docs\bao_cao\scripts\datafigs.py C:\DATN docs\bao_cao\figures
 ```
 
-Script đọc `module-3/final/data/snapshot_2026-11-06/` và `module-3/final/results/A/sgd/seed1/`, vẽ 3 hình và in ra
+Script đọc `ocl-xai/final/data/snapshot_2026-11-06/` và `ocl-xai/final/results/A/sgd/seed1/`, vẽ 3 hình và in ra
 màn hình: thống kê mô tả lợi suất (Bảng 6), MAE theo 8 chế độ (Bảng 13), tỉ lệ đồng thuận lý thuyết (Bảng 18).
 
-### C. Hình kết quả của module-3 (Hình 9, 10, 11, 13, 16)
+### C. Hình kết quả của ocl-xai (Hình 9, 10, 11, 13, 16)
 
 ```bat
-cd module-3
+cd ocl-xai
 python -m final.experiment.figures --bare
 ```
 
-Ảnh ghi vào `module-3/final/results/figures/`. Báo cáo hiện dùng bản **có tiêu đề**; nên chạy lại với `--bare` (bỏ
+Ảnh ghi vào `ocl-xai/final/results/figures/`. Báo cáo hiện dùng bản **có tiêu đề**; nên chạy lại với `--bare` (bỏ
 tiêu đề, dòng hướng dẫn, ghi chú nguồn) để chèn vào luận văn cho gọn, rồi chép đè vào `docs/bao_cao/figures/` và
 thay ảnh trong Word (chuột phải vào ảnh → Change Picture). `--only 1 3` để vẽ riêng hình 1 và 3 của script.
 Không cần chạy lại thí nghiệm: script vẽ lại từ các tệp kết quả đã có.
@@ -81,41 +81,41 @@ Không cần chạy lại thí nghiệm: script vẽ lại từ các tệp kết
 python docs\bao_cao\scripts\costfig.py docs\bao_cao\figures
 ```
 
-Số liệu đang ghi cứng trong script, lấy từ khóa `cost` của `module-3/final/results/A/<sgd|pa|arf|sgbr>/seed1/run_info.json`.
+Số liệu đang ghi cứng trong script, lấy từ khóa `cost` của `ocl-xai/final/results/A/<sgd|pa|arf|sgbr>/seed1/run_info.json`.
 
 ### E. Hình SHAP cho một phiên (Hình 14, 15)
 
-1. Tạo Explanation Object trên snapshot (cần `.venv` có CapyMOA + Java như hướng dẫn của module-3):
+1. Tạo Explanation Object trên snapshot (cần `.venv` có CapyMOA + Java như hướng dẫn của ocl-xai):
    ```bat
-   cd module-3
+   cd ocl-xai
    python -m final.experiment.xai_llm --snapshot
    ```
-   (Tệp `module-3/explain_demo_out.json` hiện có chính là đầu ra cho phiên 06/11/2026.)
+   (Tệp `docs/bao_cao/scripts/explain_demo_out.json` hiện có chính là đầu ra cho phiên 06/11/2026.)
 2. Vẽ:
    ```bat
-   python docs\bao_cao\scripts\shap_figs.py module-3\explain_demo_out.json docs\bao_cao\figures
+   python docs\bao_cao\scripts\shap_figs.py docs\bao_cao\scripts\explain_demo_out.json docs\bao_cao\figures
    ```
 
 ### F. Ảnh chụp giao diện web (Hình 19, 20) — CẦN LÀM
 
-1. Chạy API dự báo của module-3 (chế độ snapshot không cần dữ liệu sống):
+1. Chạy API dự báo của ocl-xai (chế độ snapshot không cần dữ liệu sống):
    ```bat
-   cd module-3
+   cd ocl-xai
    python -m final.experiment.forecast_xai --snapshot
    python -m final.experiment.api --snapshot
    ```
-   Khi module-1 đã có bảng `features_daily`, có thể bỏ `--snapshot` để dùng dữ liệu sống. Trong `module-1/.env`
+   Khi data-pipeline đã có bảng `features_daily`, có thể bỏ `--snapshot` để dùng dữ liệu sống. Trong `data-pipeline/.env`
    đặt `M2_XAI_URL=http://localhost:8001` và `M3_CONTINUAL_URL=http://localhost:8001`.
-2. Ở cửa sổ khác, dựng dữ liệu và chạy web của module-1:
+2. Ở cửa sổ khác, dựng dữ liệu và chạy web của data-pipeline:
    ```bat
-   cd module-1
+   cd data-pipeline
    python -m scripts.backfill
    streamlit run frontend/app.py
    ```
 3. Mở trình duyệt (mặc định http://localhost:8501), phóng to toàn màn hình, chụp:
    - Hình 19: toàn trang (hàng chỉ số, biểu đồ giá 250 phiên, Market Concepts).
    - Hình 20: khung "Hỏi AI Agent" sau khi hỏi 2–3 câu, ví dụ "Tại sao dự báo vàng tăng?", "Giá vàng hôm nay thế
-     nào?", "Mô hình có đang drift không?". Đặt `ANTHROPIC_API_KEY` trong `module-1/.env` để có câu trả lời do
+     nào?", "Mô hình có đang drift không?". Đặt `ANTHROPIC_API_KEY` trong `data-pipeline/.env` để có câu trả lời do
      LLM sinh; không có khóa thì agent trả lời bằng mẫu câu.
 4. Lưu thành `docs/bao_cao/figures/demo_dashboard.png` và `demo_chat.png`, rồi trong Word bấm vào ô tô vàng
    `[CHÈN HÌNH: …]`, xóa chữ và Insert → Pictures.
@@ -131,7 +131,7 @@ Số liệu đang ghi cứng trong script, lấy từ khóa `cost` của `module
 | Bảng 21 (kịch bản chạy thử) | Đạt/không, độ trễ API, thời gian trả lời agent | Chạy theo mục F, đo bằng trình duyệt (F12 → Network) hoặc `curl -w "%{time_total}" http://localhost:8000/forecast` |
 
 Các số liệu còn lại trong chương 3 (bảng kết quả 4 độ đo, kiểm định, drift, quên, chi phí, xếp hạng, MAE theo chế độ,
-tỉ lệ đồng thuận lý thuyết) là **số thật** lấy từ `module-3/final/results/` và snapshot dữ liệu.
+tỉ lệ đồng thuận lý thuyết) là **số thật** lấy từ `ocl-xai/final/results/` và snapshot dữ liệu.
 
 ## Dựng lại file Word sau khi sửa nội dung
 

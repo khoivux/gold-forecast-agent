@@ -1,0 +1,419 @@
+# Module 3 — Online + Continual Learning
+# Moi hang so trong README cua Member 3 duoc chot o day. Khong hardcode trong code.
+# Nguon: docs/ocl-xai/dac_ta_online_continual.md (ban chot 2026-10-16)
+
+data:
+  start: "2003-01-01"
+  # Lich chuan = lich giao dich cua vang. Cac chuoi khac forward fill.
+  # CAM interpolate (noi suy dung gia tri tuong lai -> ro ri).
+  fill: "ffill"
+  raw_dir: "data/raw"
+  processed_file: "data/processed/gold_daily.csv"
+
+  # Dung cung nguon voi data-pipeline (data_agent/config.py) de hai module khong
+  # bat dong ve "gia vang la gia nao".
+  # LBMA PM fix co dau thoi gian tot hon (dau gia 15:00 London) nhung tu 10/2026
+  # endpoint tra 403 cho client khong phai trinh duyet -> giu lai trong
+  # data_io/download.py:fetch_lbma de tham khao, khong noi vao pipeline.
+  sources:
+    gold:
+      name: "COMEX gold futures continuous close"
+      ticker: "GC=F"
+      kind: "yfinance"
+      publication_lag_days: 0
+    dxy:
+      name: "US Dollar Index (ICE)"
+      ticker: "DX-Y.NYB"
+      kind: "yfinance"
+      publication_lag_days: 1
+    vix:
+      name: "CBOE VIX"
+      ticker: "^VIX"
+      kind: "yfinance"
+      publication_lag_days: 1
+    real_yield:
+      name: "US 10Y TIPS real yield"
+      series_id: "DFII10"
+      kind: "fred"
+      publication_lag_days: 1
+    # Them 5 chuoi con lai cua data-pipeline/data_agent/config.py de kiem chung xem
+    # bo 4 chuoi cua spec co thieu khong. Tat ca deu mien phi, cung nguon.
+    oil:
+      name: "WTI crude oil futures"
+      ticker: "CL=F"
+      kind: "yfinance"
+      publication_lag_days: 1
+    sp500:
+      name: "S&P 500"
+      ticker: "^GSPC"
+      kind: "yfinance"
+      publication_lag_days: 1
+    silver:
+      name: "COMEX silver futures"
+      ticker: "SI=F"
+      kind: "yfinance"
+      publication_lag_days: 1
+    nominal_10y:
+      name: "US 10Y Treasury yield"
+      series_id: "DGS10"
+      kind: "fred"
+      publication_lag_days: 1
+    breakeven:
+      name: "10Y breakeven inflation"
+      series_id: "T10YIE"
+      kind: "fred"
+      publication_lag_days: 1
+
+    # --- Lay tu data-pipeline (nhanh fix/module1-module2-compatibility) ---
+    # Day la LOP THONG TIN moi. Tat ca chuoi tren deu la gia hoac macro; GPR
+    # duoc dung tu van ban bao chi nen la mot kenh khac han, khong phai mot
+    # bien doi khac cua cung bo gia. data-pipeline da noi day san (GPR_DAILY_URL).
+    #
+    # CANH BAO: GPR la chuoi DUOC HIEU DINH -- tac gia dung lai lich su moi lan
+    # cap nhat, nen gia tri trong file hom nay khong phai gia tri nguoi ta thay
+    # nam 2018. publication_lag_days xu ly duoc do tre cong bo, KHONG xu ly
+    # duoc revision. Moi chuoi khac trong du an la point-in-time; chuoi nay
+    # khong. Phai ghi gioi han nay vao bao cao.
+    gpr:
+      name: "Geopolitical Risk index, daily (Caldara-Iacoviello 2022)"
+      column: "GPRD"
+      kind: "gpr"
+      publication_lag_days: 1
+    gpr_threat:
+      name: "GPR daily -- threats component"
+      column: "GPRD_THREAT"
+      kind: "gpr"
+      publication_lag_days: 1
+    gpr_act:
+      name: "GPR daily -- acts component"
+      column: "GPRD_ACT"
+      kind: "gpr"
+      publication_lag_days: 1
+    nominal_2y:
+      name: "US 2Y Treasury yield (cho do doc duong cong lai suat)"
+      series_id: "DGS2"
+      kind: "fred"
+      publication_lag_days: 1
+    cpi:
+      name: "US CPI, all urban consumers"
+      series_id: "CPIAUCSL"
+      kind: "fred"
+      # Vong 27 (sua loi): FRED dong dau CPI vao NGAY DAU THANG THAM CHIEU (CPI thang 1 mang ngay
+      # 01/01) nhung BLS cong bo ~ngay 10-15 thang sau -> tre that su ~40-45 ngay tinh tu dau ngay.
+      # Gia tri cu 15 de CPI duoc dung som ~4 tuan (ro ri). Ban cu: data/processed/v1_truoc_vong27/.
+      publication_lag_days: 45
+
+  # Vong 27: phien san KHONG chot gia nhung Yahoo van ghi mot dong (gia lap hoac phien rut ngan).
+  # Tim bang kiem toan du lieu: gia vang lap ngay le / ngay dong cua dac biet.
+  # Vong 27: chi so bien dong ky vong cua vang (CBOE GVZ, tu 2009-09) -> them cot gvzr, gvzd
+  # (0 truoc khi co du lieu). Bo khoi nay = du lieu nhu truoc vong 27.
+  gvz:
+    source: "CBOE GVZ_History.csv"
+    publication_lag_days: 1
+  drop_sessions:
+    - "2006-09-04"   # Labor Day, gia vang lap y nguyen
+    - "2007-01-02"   # ngay quoc tang Tong thong Ford, san dong cua; vang va bac deu lap gia
+    - "2023-11-23"   # Le Ta on, khong co phien chot gia
+    - "2025-07-04"   # Quoc khanh My, khong co phien chot gia
+
+# Moc chia -- CHOT (README muc 1.3)
+split:
+  pretrain_start: "2003-01-01"
+  pretrain_end:   "2008-12-31"     # ~1512 phien: pretrain (B2, M2), burn-in (M1a)
+  eval_start:     "2009-01-01"     # ~4481 phien: tinh MOI chi so
+  eval_end:       null             # null = den het du lieu
+
+# Tam che do thi truong -- CHOT TRUOC, KHONG SUA SAU KHI XEM KET QUA (README muc 1.4)
+regimes:
+  - {id: 1, start: "2009-01-01", end: "2011-08-31", label: "Hoi phuc sau khung hoang, tang len dinh 1920"}
+  - {id: 2, start: "2011-09-01", end: "2015-12-31", label: "Giam dai (bear market)"}
+  - {id: 3, start: "2016-01-01", end: "2018-12-31", label: "Di ngang, bien dong thap"}
+  - {id: 4, start: "2019-01-01", end: "2020-02-29", label: "Tang, lai suat thuc giam"}
+  - {id: 5, start: "2020-03-01", end: "2020-04-30", label: "Soc COVID (~45 phien, sai so lon)"}
+  - {id: 6, start: "2020-05-01", end: "2021-12-31", label: "Hau COVID, noi long tien te"}
+  - {id: 7, start: "2022-01-01", end: "2023-12-31", label: "Fed siet, lai suat thuc tang"}
+  - {id: 8, start: "2024-01-01", end: null,         label: "Dinh lien tiep, ngan hang trung uong mua"}
+
+target:
+  # y_t = r_{t+h} = ln(P_{t+h} / P_t)
+  horizon: 1
+  kind: "log_return"
+  # Model HOC tren y_t / sigma_20,t ; MOI metric tinh tren y_t GOC
+  scale_by_volatility: true
+  vol_window: 20
+  # Nhiem vu phu: do lech chuan cua return 5 ngay toi
+  aux_task:
+    enabled: true
+    kind: "volatility"
+    window: 5
+
+features:
+  winsorize_sigma: 3.0            # ve [-3σ, +3σ]
+  warmup_bars: 60                 # so bar can de moi bo tinh feature day du
+  # Bo gon 8 cot cho Vong 1; bo day du 18 cot cho Vong 2
+  core_set:
+    - ret_lag_1
+    - ret_lag_2
+    - mom_5
+    - vol_20
+    - vol_ratio_5_20
+    - dxy_ret_5
+    - real_yield_diff_5
+    - dist_ma_20
+  # Lop thong tin lay tu data-pipeline/module-2. Giu rieng de do duoc dong gop.
+  m1_set:
+    - gpr_ratio_30
+    - gpr_diff_1
+    - gpr_diff_5
+    - gpr_threat_minus_act
+    - yield_curve_slope
+    - yield_curve_slope_diff_5
+    - cpi_ret_252
+    - gold_silver_ratio_diff_5
+    - dxy_momentum_7d
+    - dxy_vol_14
+    - rsi_14
+    - macd_diff
+    - bb_width_20
+
+  full_set:
+    - ret_lag_1
+    - ret_lag_2
+    - ret_lag_3
+    - ret_lag_4
+    - ret_lag_5
+    - mom_5
+    - mom_20
+    - dist_ma_20
+    - dist_ma_50
+    - vol_5
+    - vol_20
+    - vol_60
+    - vol_ratio_5_20
+    - dxy_ret_1
+    - dxy_ret_5
+    - real_yield_diff_1
+    - real_yield_diff_5
+    - vix_level
+    - vix_diff_5
+    - gold_minus_dxy_5
+    - ma_20_slope
+
+# Nam cau hinh (README muc 5)
+configs:
+  B1:
+    label: "NoChange"
+    type: "baseline_nochange"
+    online: false
+  B2:
+    label: "Offline + retrain dinh ky"
+    type: "periodic_retrain"
+    online: false
+    retrain_every: 63             # moi quy
+    window: 504                   # 2 nam phien
+    epochs: 1
+  M1a:
+    label: "Online hoan toan (co burn-in)"
+    type: "online"
+    online: true
+    init_from: "2003-01-01"       # khoi tao trang 2003, do tu 2009
+  M1b:
+    label: "Online hoan toan (trang)"
+    type: "online"
+    online: true
+    init_from: "2009-01-01"       # khoi tao trang 2009, do tu 2009
+  M2:
+    label: "Pretrain + online"
+    type: "online"
+    online: true
+    init_from: "2003-01-01"
+    pretrain: true                # pretrain 2003-2008 roi online tu 2009
+
+# Num ky thuat -- co dinh giong nhau giua cac cau hinh de so cong bang (README muc 5.2)
+learner:
+  default: "passive_aggressive"
+  loss_train: "huber"
+  huber_delta: 1.5                # target da chuan hoa nen delta khong don vi
+  loss_eval: "mae"                # tren return GOC
+  polyak: 0.95                    # w_bar <- 0.95*w_bar + 0.05*w ; du doan bang w_bar
+  mini_batch: 1                   # can phan ung hon can buoc muot
+  # Tune CHI tren cua so pretrain 2003-2008 (experiments/tune_pretrain.py),
+  # khong bao gio cham doan danh gia -- quy tac L10.
+  # Ket qua tune: RelMAE giam don dieu khi buoc hoc nho lai; max_step_size=1.0
+  # (mac dinh) cho RelMAE 2.69, tuc te hon baseline gan 3 lan.
+  params:
+    passive_aggressive:
+      max_step_size: 0.001      # RelMAE 1.0037 tren pretrain
+      epsilon: 0.5              # be rong vung "im lang"
+    sgd:
+      eta0: 0.0001
+      learning_rate: constant   # KHONG dung invscaling: eta -> 0, model dong cung
+      alpha: 0.0001
+    fimtdd: {}
+    arf_reg:
+      ensemble_size: 10
+      # siet lai: cay chi che khi chac chan hon, grace period lon
+      # (feature dung cua so lag chong lan -> mau khong doc lap -> chan Hoeffding lac quan)
+      grace_period: 400
+      split_confidence: 0.001
+
+# Cau hinh rieng cho tung nhiem vu. Deu tune CHI tren pretrain 2003-2008.
+# Nhiem vu chinh (return) va nhiem vu phu (volatility) co thang do va muc do
+# du bao duoc khac han nhau, nen khong dung chung mot bo tham so.
+tasks:
+  return:
+    learner: passive_aggressive
+    features: core
+    params:
+      max_step_size: 0.001
+      epsilon: 0.5
+    # RelMAE tren pretrain: 1.0037 (khong thang duoc baseline -- dung nhu ky vong)
+  # Horizon 5 phien -- tu tuong quan cua return o h=5 la -0.0583, VUOT nguong
+  # y nghia 0.0293, trong khi o h=1 thi khong. Tune rieng tren pretrain
+  # (experiments/tune_horizon.py --horizon 5): RelMAE 0.9946, dung huong 55.31%.
+  return_h5:
+    learner: passive_aggressive
+    features: core
+    horizon: 5
+    params:
+      max_step_size: 0.001
+      epsilon: 1.0
+
+  # Task huong: muc tieu Bernoulli 1{y_{t+h} > 0}, loss phan loai, dau ra la
+  # XAC SUAT. Khong phai hoi quy roi lay sign() -- vi khi hoi quy len y thi loss
+  # bi |y| (sd 0.024, gan nhu toan nhieu) chi phoi, con thu can chi la 1 bit.
+  # Baseline B1 = ty le tang quan sat duoc tinh den t-1 (NHAN QUA, khong phai
+  # 55.2% cua toan mau -- dung so do la nhin truoc).
+  direction:
+    learner: logistic
+    features: core
+    horizon: 5
+    params:
+      loss: log_loss
+      learning_rate: constant
+      eta0: 0.001
+      alpha: 0.01
+
+  volatility:
+    learner: sgd
+    # Vong 27 (dang ky truoc, dat tieu chi): them 2 feature GVZ -> 31. Cau hinh cu: features: vol (29).
+    features: vol_gvz      # full 21 + 8 feature HAR/bat doi xung + 2 GVZ = 31
+    # Vong 28 (dang ky truoc, xac nhan tren bac + dau WTI): mo hinh bien dong CHOT = HAR + GVZ hoc
+    # online bang RLS (learners/har_online.py). M2 (SGD, 31 feature) van chay de so sanh.
+    # Xoa dong duoi = quay lai M2 lam mo hinh chot.
+    chosen_model: har_iv_online
+    calibrate: true        # co lai du bao theo cov(y,yhat)/var(yhat) hoc truc tuyen
+    # Vong 19 (2026-10-20): tinh chinh DONG THOI tren pretrain, chon ben (top 25%
+    # o ca 2005-07 lan 2008), danh gia 1 lan: 0.9284 -> 0.9233, p=0.0165.
+    # Truoc do Polyak dung chung 0.95 va alpha hieu chuan dung chung voi
+    # metrics.fading_alpha (0.995). Tach rieng de doi hieu chuan ma KHONG doi
+    # thuoc do bao cao. Giu duoc tren bac (p=0.07), khong giu tren bach kim /
+    # palladium -> day la tinh chinh cho VANG, khong phai cai tien chung.
+    polyak: 0.98
+    calibration_alpha: 0.99
+    params:
+      eta0: 0.001
+      learning_rate: constant
+      alpha: 0.01
+    # Xac nhan tren pretrain 2005-2008:
+    #   full 21,      khong calib : 0.9422
+    #   full 21,      co calib    : 0.9345  (lambda 0.502)
+    #   full+HAR 29,  khong calib : 0.9440
+    #   full+HAR 29,  co calib    : 0.9300  (lambda 0.532)  <- chon
+
+metrics:
+  fading_alpha: 0.995             # cua so hieu dung 200 phien
+  baseline: "B1"
+  bootstrap:
+    block_length: 20
+    n_resamples: 2000
+    confidence: 0.95
+  diebold_mariano:
+    newey_west_lag: 5
+  drift_response:
+    baseline_window: 60           # 60 phien TRUOC moc chuyen tiep
+    recovery_threshold: 1.1       # L_t <= 1.1 * L_base
+    recovery_hold: 10             # va giu duoc 10 phien lien tiep
+    recovery_max_search: 250      # khong phuc hoi trong 250 phien -> "khong phuc hoi"
+    degradation_window: 120
+    # Nhom C dung rieng mot alpha NGAN hon alpha bao cao (0.995).
+    # Ly do: hoi phuc duoc do trong 10 phien, nhung duong L_t voi bo nho 200
+    # phien khong the nhay trong 10 phien -> dieu kien <=1.1*L_base thoa ngay
+    # tai k=0 va metric bi ghim ve 0 cho MOI cau hinh. Thang thoi gian cua bo
+    # do phai khop thang thoi gian cua cau hoi.
+    response_alpha: 0.95          # bo nho ~20 phien
+    jump_threshold: 1.5           # moc = L_t > 1.5x trung binh 60 phien truoc
+    jump_min_gap: 120
+
+# Drift detector hai tang (Vong 3)
+drift:
+  enabled: true
+  error_stream: "abs"             # detector an |e|, KHONG binh phuong
+  warmup_samples: 200             # chua co tham chieu thi bao bua
+  cooldown_bars: 50               # sau moi drift, nghi -- neu khong se bao lai ngay
+  persistence_bars: 3             # tin hieu phai giu 3 phien moi tinh
+  ratio_threshold: 0.15           # R(i) > 1.15 -> canh bao som
+
+  # Tang 2 -- CAN NHAN, tre h bar. TRIGGER CHINH THUC, chi tang nay duoc bao drift.
+  # Tham so chon tu experiments/validate_detector.py (drift tiem vao du lieu
+  # tong hop), KHONG BAO GIO chon bang cach nhin doan danh gia -- quy tac L10.
+  # ADWIN: 100% phat hien buoc gay phuong sai 2x, 0 bao nham/1000 phien,
+  #        do tre trung vi 55 phien (delta=0.002 cho 87 phien, cham hon).
+  adwin:
+    delta: 0.05
+  page_hinkley:
+    delta: 0.005
+    # Nguong 50 cua spec cho do tre 253 phien tren cung phep thu -> qua cham.
+    # Ha ve 25 (129 phien). Van cham hon ADWIN nen dong vai tro xac nhan phu.
+    threshold: 25
+    # Ti so hai uoc luong phai dan (Gama 2013). KHONG copy alpha=0.9994 tu bai
+    # goc: bai do thi nghiem tren hang tram nghin mau. Voi 4.481 phien, chan
+    # troi nho cua alpha=0.999 la 4.603 phien = 103% doan danh gia -> vo dung.
+    alpha_1: 0.997                # 333 phien
+    alpha_2: 0.98                 # 50 phien
+
+  # Tang 1 -- KHONG can nhan, co ngay. Chi duoc PRE-ARM.
+  feature_ks:
+    enabled: true
+    window: 200
+    alpha: 0.05                   # se chia Bonferroni cho so feature
+    min_drifted_ratio: 0.30       # >=30% so cot drift moi tinh, tranh bao nham
+
+# M3 -- CONTINUAL LEARNING: drift xac nhan -> dung candidate tren
+# (cua so gan day UNION replay buffer) -> shadow -> cua kiem hai dieu kien.
+# Day moi la continual learning; chi reset model khi drift la phan ung, khong phai
+# continual learning.
+continual:
+  enabled: true
+  recent_window: 500              # phan "thich nghi" cua tap train candidate
+  replay_samples: 200             # phan "ghi nho" -- ti le 500:200 la num dieu chinh chinh
+  delta: 0.02                     # candidate phai tot hon champion 2% tren du lieu moi
+  epsilon: 0.05                   # va khong duoc tut qua 5% tren tap thi regime cu
+  shadow_bars: 20                 # chay song song 20 phien truoc khi phan xu
+  replay_buffer:
+    per_segment_quota: 500        # reservoir sampling moi segment
+    exam_fraction: 0.10           # 10% mau di vao tap thi, TACH HAN khoi train
+    exam_quota: 120
+    decay_lambda: 0.0005          # trong so giam theo tuoi...
+    weight_floor: 0.05            # ...nhung co san: regime cu khong bao gio bi xoa han
+
+# Pool co trong so theo sai so phai dan (Buoc 6 cua spec)
+pool:
+  enabled: true
+  eta: 3.0                        # 0 = trung binh deu; lon = don het vao model tot nhat
+  experts: [zero, passive_aggressive, arf_reg]
+
+# Nguong ket luan -- CHOT TRUOC KHI CHAY (README muc 8)
+thresholds:
+  leakage_alarm:
+    relmae_min: 0.90              # RelMAE < 0.90 -> dung lai tim bug
+    direction_max: 57.0           # dung huong > 57% -> dung lai tim bug
+  expected:
+    relmae_return: [0.97, 1.00]
+    direction_return: [51.0, 53.0]
+    relmae_volatility: [0.70, 0.85]
+
+output:
+  results_dir: "results"
+  figures_dir: "results/figures"
+  random_seed: 42

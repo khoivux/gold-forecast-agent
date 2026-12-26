@@ -14,23 +14,23 @@ Knowledge graph lives in `graphify-out/` (god nodes, communities, cross-file lin
 
 | Thư mục | Người | Hiện trạng |
 |---|---|---|
-| `module-1/` | **Member 1 (user)** | Data pipeline, Feature Store, database, LangGraph Agent, FastAPI, **trang web (cổng 3333)**, Streamlit |
-| `module-3/` | Member 3 | `final/`: online + continual learning (SGD, P3), drift, dự báo, XAI, API (cổng 3334). Không còn trang web, không tự tải dữ liệu hay tính feature (chỉ đọc `features_daily`; `final/features/schema.py` giữ danh sách feature + nhãn). `experiments/`: thí nghiệm cũ |
+| `data-pipeline/` | **Member 1 (user)** | Data pipeline, Feature Store, database, LangGraph Agent, FastAPI, **trang web (cổng 3333)**, Streamlit |
+| `ocl-xai/` | Member 3 | `final/`: online + continual learning (SGD, P3), drift, dự báo, XAI, API (cổng 3334). Không còn trang web, không tự tải dữ liệu hay tính feature (chỉ đọc `features_daily`; `final/features/schema.py` giữ danh sách feature + nhãn). `experiments/`: thí nghiệm cũ |
 
-`module-2/` đã xoá (XAI + concept mapping nay ở `module-3/final/xai/`; bản cũ lưu ở git tag `archive/module-2`).
+Tên cũ: `module-1/` → `data-pipeline/`, `module-3/` → `ocl-xai/` (đổi 2026-12-26). `module-2/` đã xoá (XAI + concept mapping nay ở `ocl-xai/final/xai/`; bản cũ lưu ở git tag `archive/module-2`).
 
 Luồng đang chạy: `Nguồn dữ liệu → M1 (21 feature, bảng features_daily) → M3 (học tăng dần, dự báo, XAI) → forecast_xai_latest.json → API M3 (3334) → web + Agent M1 (3333)`. Vòng học khép trong M3 qua nhãn trong `features_daily`.
 
-## Chạy hệ thống (từ thư mục gốc; chi tiết ở `INSTALL.md`)
+## Chạy hệ thống (từ thư mục gốc; chi tiết ở `docs/INSTALL.md`)
 
-- `module-1\.venv\Scripts\python.exe run_project.py` — M1 cập nhật → M3 dự báo → lưu lịch sử → web 3333 + API M3 3334 (`--skip-data`, `--serve-only`, `--no-serve`, `--rebuild`, `--no-llm`).
-- PostgreSQL portable **không tự bật**: `powershell -ExecutionPolicy Bypass -File module-1\scripts\postgres.ps1 [start|stop|status]`.
-- Tự chạy hằng ngày: `schedule.json` (`method`: `windows` đang dùng / `python` / `off`) + `scripts/daily.py apply|run|serve|status`. Log: `module-1/logs/daily_<ngày>.log`.
+- `data-pipeline\.venv\Scripts\python.exe run_project.py` — M1 cập nhật → M3 dự báo → lưu lịch sử → web 3333 + API M3 3334 (`--skip-data`, `--serve-only`, `--no-serve`, `--rebuild`, `--no-llm`).
+- PostgreSQL portable **không tự bật**: `powershell -ExecutionPolicy Bypass -File data-pipeline\scripts\postgres.ps1 [start|stop|status]`.
+- Tự chạy hằng ngày: `schedule.json` (`method`: `windows` đang dùng / `python` / `off`) + `scripts/daily.py apply|run|serve|status`. Log: `data-pipeline/logs/daily_<ngày>.log`.
 - Mỗi module có `.venv` riêng; M3 cần JDK 11+ (CapyMOA). Server chạy nền qua Claude Code có thể bị tắt khi máy thiếu RAM.
 
 ## Module 1 (trọng tâm)
 
-Chạy lệnh từ `module-1/` bằng `.venv\Scripts\python.exe` (`pytest.ini`: `testpaths=tests`, `pythonpath=.`). Test: `pytest` (mặc định SQLite tạm, không đụng database thật; đặt `TEST_DATABASE_URL` để chạy trên PostgreSQL). `tests/test_features.py` đối chiếu snapshot M3.
+Chạy lệnh từ `data-pipeline/` bằng `.venv\Scripts\python.exe` (`pytest.ini`: `testpaths=tests`, `pythonpath=.`). Test: `pytest` (mặc định SQLite tạm, không đụng database thật; đặt `TEST_DATABASE_URL` để chạy trên PostgreSQL). `tests/test_features.py` đối chiếu snapshot M3.
 
 ### Cấu trúc
 - `data_agent/` — `collector.py` (yfinance, FRED + dự phòng U.S. Treasury, NY Fed EFFR, SPDR GLD, CFTC, GPR, CPI vintage, lịch sự kiện), `cleaner.py` (căn chỉnh giống M3), `quality.py`, `storage.py` (PostgreSQL/SQLite; câu lệnh dùng `?` cho cả hai), `scheduler.py` (`--once` trả mã 1 khi thất bại), `labels.py`, `config.py` (`PANEL_SOURCES` = lag từng chuỗi, `SOURCE_MAX_STALE_DAYS`, `DATABASE_URL`)
@@ -40,7 +40,7 @@ Chạy lệnh từ `module-1/` bằng `.venv\Scripts\python.exe` (`pytest.ini`: 
 - `api/main.py` (FastAPI 3333), `frontend/app.py` (Streamlit 3335: biểu đồ đường + concept | chat Agent)
 
 ### Lưu trữ
-- `module-1/.env` có `DATABASE_URL` → PostgreSQL; để trống → SQLite `data/raw/market_quotes_raw.sqlite`. Cùng tên bảng. Khi dùng PostgreSQL, file SQLite cũ không còn được cập nhật. `.env` không commit.
+- `data-pipeline/.env` có `DATABASE_URL` → PostgreSQL; để trống → SQLite `data/raw/market_quotes_raw.sqlite`. Cùng tên bảng. Khi dùng PostgreSQL, file SQLite cũ không còn được cập nhật. `.env` không commit.
 - Bảng: `raw_market_quotes`, `raw_macro` (gồm `effr`/`gld_tonnes`/`cftc_net`), `raw_gpr`, `raw_macro_vintage`, `event_calendar`, `gdelt_events_daily`, `ingest_log`, `unmatured_predictions`, `forecast_history` (lịch sử dự báo: một dòng/phiên, `actual_return` tự điền), `features_daily` (thay cả bảng trong một giao dịch mỗi lần publish). Cột số trong PostgreSQL là `DOUBLE PRECISION`.
 - File: `data/processed/features_point_in_time.{parquet,csv}`, `features_manifest.json`, `versions/`, `m3/*.csv` (M3 không đọc).
 
@@ -55,14 +55,14 @@ Chạy lệnh từ `module-1/` bằng `.venv\Scripts\python.exe` (`pytest.ini`: 
 
 ### Feature Store
 - **21 feature của Module 3** (10 concept, chốt 2026-11-27). Cột: `date`, `timestamp`, `gold_price`, 21 feature, `target_return` = ln(P_{t+1}/P_t); từ 18/02/2003. Danh sách cột train: `features_manifest.json` (`model_features`).
-- Công thức chỉ còn ở M1 (M3 đã bỏ `build_features.py`); danh sách và thứ tự feature nằm ở `module-3/final/config/concepts.yaml` và `config/concepts.yaml` của M1, hai file phải giống nhau.
+- Công thức chỉ còn ở M1 (M3 đã bỏ `build_features.py`); danh sách và thứ tự feature nằm ở `ocl-xai/final/config/concepts.yaml` và `config/concepts.yaml` của M1, hai file phải giống nhau.
 - **Vấn đề đã biết (kế thừa từ M3):** `silver_ret_5` ~ `gold_silver_ratio_chg_5` |r| ≈ 0,87.
 
 ## Giao diện với Module 3
-- M3 đọc **chỉ đọc** `features_daily` và `raw_market_quotes` qua `module-3/final/m1_db.py` (`M1_DB_PATH` → `DATABASE_URL` → `module-1/.env` → SQLite trong `data.yaml`).
-- API `module-3/final/experiment/api.py`: `/api/v1/xai/explain`, `/api/v1/continual/drift-status`, `/api/v1/continual/retrain`, `/api/v1/dashboard`. Trang web `module-1/frontend/web/index.html` do `api/main.py` (3333) phục vụ, nến lấy từ database của M1 (`data_agent/candles.py`), `/api/v1/dashboard` chuyển tiếp tới M3 (`MODEL_API_URL`). **Chưa có xác thực**, chỉ nghe `127.0.0.1`.
+- M3 đọc **chỉ đọc** `features_daily` và `raw_market_quotes` qua `ocl-xai/final/m1_db.py` (`M1_DB_PATH` → `DATABASE_URL` → `data-pipeline/.env` → SQLite trong `data.yaml`).
+- API `ocl-xai/final/experiment/api.py`: `/api/v1/xai/explain`, `/api/v1/continual/drift-status`, `/api/v1/continual/retrain`, `/api/v1/dashboard`. Trang web `data-pipeline/frontend/web/index.html` do `api/main.py` (3333) phục vụ, nến lấy từ database của M1 (`data_agent/candles.py`), `/api/v1/dashboard` chuyển tiếp tới M3 (`MODEL_API_URL`). **Chưa có xác thực**, chỉ nghe `127.0.0.1`.
 - Sau khi publish `features_daily`, scheduler M1 gọi `POST /api/v1/continual/retrain` (`data_agent/model_client.py`, `M3_RETRAIN_ON_UPDATE=0` để tắt) rồi lưu `forecast_history`. M3 chỉ học các phiên mới và **bỏ qua** (`skipped: true`) khi chưa có; `?force=true` để ép. Lệnh `forecast_xai` cũng bỏ qua trừ khi `--force`/`--rebuild`.
-- Đầu ra `module-3/final/data/processed/` (không vào git): `forecast_xai_latest.json`, `forecast_state.pkl.gz`, `forecast_log.csv` (mỗi phiên một dòng, `actual` tự điền).
+- Đầu ra `ocl-xai/final/data/processed/` (không vào git): `forecast_xai_latest.json`, `forecast_state.pkl.gz`, `forecast_log.csv` (mỗi phiên một dòng, `actual` tự điền).
 - M3 là phần của Member 3: báo họ khi sửa.
 
 ## Việc còn mở
@@ -71,12 +71,12 @@ Chạy lệnh từ `module-1/` bằng `.venv\Scripts\python.exe` (`pytest.ini`: 
 - Bảng `forecast_history` đã lưu lịch sử (`data_agent/forecast_history.py`); web chưa hiển thị (đề xuất: `GET /api/v1/history`, dấu trên biểu đồ + bảng dưới biểu đồ).
 - Câu trả lời Agent không nêu chiều tác động của concept; hai giao diện (Streamlit và trang web) chưa thống nhất; trang web chưa có khung chat Agent.
 - Báo cáo `docs/bao_cao/input.md`: số trong `==...==` (đo XAI, guardrail, độ trễ) cần đo thật hoặc bỏ.
-- Chưa từng chạy trên Linux; `module-1/README.md` nhắc CI nhưng repo không có workflow.
+- Chưa từng chạy trên Linux; `docs/data-pipeline/README.md` nhắc CI nhưng repo không có workflow.
 
 ## Quy ước chung (AGENTS.md)
 Feature `snake_case` tiếng Anh; **chỉ TimeSeriesSplit, không random k-fold**; concept mapping từ YAML, không hardcode; API FastAPI. Agent không được bịa số liệu — mọi con số/tin phải lấy từ tool.
 
 ## Tài liệu tham chiếu
-**Mọi thay đổi của M1 phải ghi vào `module-1/docs/CHANGELOG_M1.md`** (gì đổi → vì sao → ảnh hưởng M3).
+**Mọi thay đổi của M1 phải ghi vào `docs/data-pipeline/CHANGELOG_M1.md`** (gì đổi → vì sao → ảnh hưởng M3).
 
-`INSTALL.md` (cài đặt, chạy, tự chạy hằng ngày). `module-1/docs/`: `data_catalog.md`, `m1_m2_collaboration_spec.md`, `CHANGELOG_M1.md`, `archive/` (lịch sử). `module-3/README.md`, `module-3/final/XAI_INTEGRATION.md`. `docs/`: đề cương, kiến trúc, `bao_cao/`, `sequence_tong_quan.puml`, `sequence_module1.puml`.
+Mọi tài liệu md nằm trong `docs/` (mục lục: `docs/README.md`); **không tạo thư mục docs hay README riêng trong module**. `docs/INSTALL.md` (cài đặt, chạy, tự chạy hằng ngày), `docs/data-pipeline/` (`README.md`, `data_catalog.md`, `m1_m2_collaboration_spec.md`, `CHANGELOG_M1.md`), `docs/ocl-xai/` (`README.md`, `XAI_INTEGRATION.md`, `feature_shortlist.md`), `docs/tong_quan/` (đề cương), `docs/kien_truc/` (kiến trúc, `sequence_*.puml`), `docs/bao_cao/` (quyển, hình, script vẽ), `docs/luu_tru/` (tài liệu cũ, chỉ để tra lịch sử).

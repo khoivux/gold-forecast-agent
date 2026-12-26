@@ -1,0 +1,111 @@
+# CHÉP TỪ ocl-xai/final/config/concepts.yaml (bộ chốt 09/11/2026). Không sửa tên/thứ tự feature.
+# ══════════════════════════════════════════════════════════════════
+# CONCEPT MAPPING -- ocl-xai/final, mô hình log return (21 feature)
+# ══════════════════════════════════════════════════════════════════
+#
+# ĐÃ CHỐT 09/11/2026 (quy tắc L10): 21 feature dưới đây, KHÔNG thêm / bớt / đổi
+# công thức sau khi đã xem kết quả trên đoạn đánh giá 2009+. Danh sách được ghi
+# vào final/data/snapshot_2026-11-06/snapshot.json; test
+# final/tests/test_features.py báo lỗi nếu file này lệch khỏi danh sách đã chốt.
+# Được sửa câu chữ (description, evidence_templates) mà không ảnh hưởng.
+#
+# Ánh xạ feature → concept thị trường cho phần XAI. Cùng dạng với
+# module-2/config/concepts.yaml (concepts → features → evidence_templates).
+#
+# File này cũng là DANH SÁCH FEATURE CHÍNH THỨC: data-pipeline/features/formulas.py
+# chỉ xuất các feature có tên ở đây, theo đúng thứ tự ở đây, và báo lỗi nếu
+# một feature ở đây chưa có công thức trong code (hoặc ngược lại). Thêm / bớt
+# feature = sửa file này + công thức trong features/formulas.py, KHÔNG hardcode
+# danh sách ở chỗ khác.
+#
+# expected_sign (thêm so với module-2): chiều tác động KỲ VỌNG theo lý thuyết
+# kinh tế khi feature TĂNG: +1 tốt cho giá vàng, -1 xấu cho giá vàng, 0 không có
+# kỳ vọng rõ trước. Mô hình online tự học trọng số; so trọng số học được với
+# expected_sign cho biết khi nào quan hệ đổi chiều (bằng chứng drift).
+#
+# unit: raw_value = in nguyên giá trị; percent = nhân 100 rồi in kèm %;
+#       ratio = tỉ số so với mức nền (1 = bình thường).
+# ══════════════════════════════════════════════════════════════════
+
+concepts:
+
+  Market Momentum:
+    description: "Đà và độ biến động của chính giá vàng"
+    positive_direction: gold_bullish
+    features: [ret_1, mom_2, mom_5, vol_20]
+    evidence_templates:
+      ret_1:   {positive: "Vàng tăng {value:.2%} phiên gần nhất", negative: "Vàng giảm {value:.2%} phiên gần nhất", unit: percent, expected_sign: 0}
+      mom_2:   {positive: "Vàng tăng {value:.2%} trong 2 phiên", negative: "Vàng giảm {value:.2%} trong 2 phiên", unit: percent, expected_sign: 0}
+      mom_5:   {positive: "Vàng tăng {value:.2%} trong 1 tuần", negative: "Vàng giảm {value:.2%} trong 1 tuần", unit: percent, expected_sign: 0}
+      vol_20:  {positive: "Biến động vàng 20 phiên cao: {value:.2%}/ngày", negative: "Biến động vàng 20 phiên thấp: {value:.2%}/ngày", unit: percent, expected_sign: 0}
+
+  Precious Metals:
+    description: "Nhóm kim loại quý cùng chiều; vàng mạnh riêng so với bạc là dấu hiệu trú ẩn"
+    positive_direction: gold_bullish
+    features: [silver_ret_5, gold_silver_ratio_chg_5]
+    evidence_templates:
+      silver_ret_5:            {positive: "Bạc tăng {value:.2%} trong tuần", negative: "Bạc giảm {value:.2%} trong tuần", unit: percent, expected_sign: 1}
+      gold_silver_ratio_chg_5: {positive: "Vàng mạnh hơn bạc {value:.2%} trong tuần", negative: "Vàng yếu hơn bạc {value:.2%} trong tuần", unit: percent, expected_sign: 0}
+
+  Real Yield Pressure:
+    description: "Lợi suất thực tăng → chi phí cơ hội giữ vàng (không sinh lãi) tăng"
+    positive_direction: gold_bearish
+    features: [real_yield_diff_1, real_yield_diff_5]
+    evidence_templates:
+      real_yield_diff_1: {positive: "Lợi suất thực 10Y tăng {value:+.2f} điểm % trong ngày", negative: "Lợi suất thực 10Y giảm {value:+.2f} điểm % trong ngày", unit: raw_value, expected_sign: -1}
+      real_yield_diff_5: {positive: "Lợi suất thực 10Y tăng {value:+.2f} điểm % trong tuần", negative: "Lợi suất thực 10Y giảm {value:+.2f} điểm % trong tuần", unit: raw_value, expected_sign: -1}
+
+  Monetary Policy:
+    description: "Kỳ vọng Fed tăng lãi suất → bất lợi cho vàng; kỳ vọng cắt → có lợi"
+    positive_direction: gold_bearish
+    features: [y2_diff_5, fed_expect_spread, fed_expect_spread_diff_5]
+    evidence_templates:
+      y2_diff_5:                {positive: "Lợi suất 2 năm tăng {value:+.2f} điểm % trong tuần", negative: "Lợi suất 2 năm giảm {value:+.2f} điểm % trong tuần", unit: raw_value, expected_sign: -1}
+      fed_expect_spread:        {positive: "Thị trường chờ Fed tăng lãi suất (2Y − EFFR = {value:+.2f})", negative: "Thị trường chờ Fed cắt lãi suất (2Y − EFFR = {value:+.2f})", unit: raw_value, expected_sign: -1}
+      fed_expect_spread_diff_5: {positive: "Kỳ vọng nghiêng về tăng lãi suất ({value:+.2f} trong tuần)", negative: "Kỳ vọng nghiêng về cắt lãi suất ({value:+.2f} trong tuần)", unit: raw_value, expected_sign: -1}
+
+  USD Strength:
+    description: "USD mạnh lên → vàng (định giá bằng USD) đắt hơn với người mua ngoài Mỹ"
+    positive_direction: gold_bearish
+    features: [dxy_ret_1, dxy_ret_5]
+    evidence_templates:
+      dxy_ret_1: {positive: "DXY tăng {value:.2%} trong ngày", negative: "DXY giảm {value:.2%} trong ngày", unit: percent, expected_sign: -1}
+      dxy_ret_5: {positive: "DXY tăng {value:.2%} trong tuần", negative: "DXY giảm {value:.2%} trong tuần", unit: percent, expected_sign: -1}
+
+  Inflation Pressure:
+    description: "Kỳ vọng lạm phát tăng → vàng được mua để giữ giá trị"
+    positive_direction: gold_bullish
+    features: [breakeven_diff_5, oil_ret_5]
+    evidence_templates:
+      breakeven_diff_5: {positive: "Kỳ vọng lạm phát 10Y tăng {value:+.2f} điểm % trong tuần", negative: "Kỳ vọng lạm phát 10Y giảm {value:+.2f} điểm % trong tuần", unit: raw_value, expected_sign: 1}
+      oil_ret_5:        {positive: "Dầu WTI tăng {value:.2%} trong tuần", negative: "Dầu WTI giảm {value:.2%} trong tuần", unit: percent, expected_sign: 1}
+
+  Risk Sentiment:
+    description: "Chứng khoán giảm mạnh (risk-off) → nhu cầu trú ẩn vào vàng tăng"
+    positive_direction: gold_bearish
+    features: [sp500_ret_5]
+    evidence_templates:
+      sp500_ret_5: {positive: "S&P 500 tăng {value:.2%} trong tuần", negative: "S&P 500 giảm {value:.2%} trong tuần", unit: percent, expected_sign: -1}
+
+  Geopolitical Risk:
+    description: "Căng thẳng địa chính trị bất thường → nhu cầu trú ẩn tăng"
+    positive_direction: gold_bullish
+    features: [gpr_ratio_30, gpr_threat_minus_act]
+    evidence_templates:
+      gpr_ratio_30:         {positive: "Rủi ro địa chính trị cao gấp {value:.2f} lần mức nền", negative: "Rủi ro địa chính trị chỉ bằng {value:.2f} lần mức nền", unit: ratio, expected_sign: 1, is_event_driven: true}
+      gpr_threat_minus_act: {positive: "Căng thẳng đang leo thang (đe doạ > hành động, {value:+.2f})", negative: "Sự kiện đã xảy ra nhiều hơn đe doạ ({value:+.2f})", unit: raw_value, expected_sign: 1, is_event_driven: true}
+
+  Investment Demand:
+    description: "Dòng tiền vào quỹ vàng vật chất (GLD) = cầu đầu tư thật"
+    positive_direction: gold_bullish
+    features: [gld_flow_5]
+    evidence_templates:
+      gld_flow_5: {positive: "Quỹ GLD hút thêm {value:.2%} lượng vàng trong tuần", negative: "Quỹ GLD bị rút {value:.2%} lượng vàng trong tuần", unit: percent, expected_sign: 1}
+
+  Speculative Positioning:
+    description: "Giới đầu cơ COMEX đặt cược vào vàng; vị thế quá đông dễ đảo chiều"
+    positive_direction: gold_bullish
+    features: [cftc_net, cftc_net_chg_4w]
+    evidence_templates:
+      cftc_net:        {positive: "Đầu cơ ròng mua {value:.1%} hợp đồng mở", negative: "Đầu cơ ròng bán {value:.1%} hợp đồng mở", unit: percent, expected_sign: 0}
+      cftc_net_chg_4w: {positive: "Đầu cơ tăng cược {value:+.1%} hợp đồng mở trong tháng", negative: "Đầu cơ giảm cược {value:+.1%} hợp đồng mở trong tháng", unit: percent, expected_sign: 1}

@@ -1,14 +1,14 @@
 """Chạy trọn vòng đời của dự án trên máy (localhost), một lệnh:
 
-    1. Dữ liệu (module-1): chưa có database → tải lịch sử từ 2003 (``scripts.backfill``); đã có → cập nhật các
+    1. Dữ liệu (data-pipeline): chưa có database → tải lịch sử từ 2003 (``scripts.backfill``); đã có → cập nhật các
        phiên mới (``data_agent.scheduler --once``). Feature Store 21 feature ghi vào bảng ``features_daily``.
-    2. Mô hình (module-3): ``final.experiment.forecast_xai`` đọc ``features_daily``, học online + continual
+    2. Mô hình (ocl-xai): ``final.experiment.forecast_xai`` đọc ``features_daily``, học online + continual
        (SGD + P3: replay, phát hiện drift, học tăng cường) TĂNG DẦN từ trạng thái đã lưu, dự báo phiên kế tiếp,
        tính XAI (attribution → concept → evidence) và lời giải thích (Claude nếu có ``ANTHROPIC_API_KEY``,
        không thì bản mặc định dựng từ XAI + concept).
-    3. Lịch sử (module-1): ``data_agent.forecast_history`` lưu dự báo vào bảng ``forecast_history``.
-    4. Web (module-1, ``http://127.0.0.1:3333/``): nến + lịch sử từ database, dự báo + giải thích từ API của
-       module-3 (``final.experiment.api``, cổng 3334, cũng là nơi Agent hỏi dự báo, XAI và drift).
+    3. Lịch sử (data-pipeline): ``data_agent.forecast_history`` lưu dự báo vào bảng ``forecast_history``.
+    4. Web (data-pipeline, ``http://127.0.0.1:3333/``): nến + lịch sử từ database, dự báo + giải thích từ API của
+       ocl-xai (``final.experiment.api``, cổng 3334, cũng là nơi Agent hỏi dự báo, XAI và drift).
 
 Chạy từ thư mục gốc (Python bất kỳ, chỉ dùng thư viện chuẩn; mỗi module chạy bằng ``.venv`` của nó nếu có)::
 
@@ -30,8 +30,8 @@ import webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-M1 = ROOT / "module-1"
-M3 = ROOT / "module-3"
+M1 = ROOT / "data-pipeline"
+M3 = ROOT / "ocl-xai"
 
 
 def python_of(module_dir: Path) -> str:
@@ -53,13 +53,13 @@ def run(step: str, module_dir: Path, *args: str) -> None:
 
 
 def has_features() -> bool:
-    """Database của module-1 (PostgreSQL hoặc SQLite, theo ``module-1/.env``) đã có bảng features_daily chưa."""
+    """Database của data-pipeline (PostgreSQL hoặc SQLite, theo ``data-pipeline/.env``) đã có bảng features_daily chưa."""
     code = ("import sys; from data_agent import storage; "
             "sys.exit(0 if storage.has_table(storage.FEATURE_TABLE) else 3)")
     result = subprocess.call([python_of(M1), "-c", code], cwd=M1, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     if result not in (0, 3):
-        sys.exit("Không mở được database của module-1. Nếu dùng PostgreSQL, bật server: "
-                 "powershell -ExecutionPolicy Bypass -File module-1/scripts/postgres.ps1")
+        sys.exit("Không mở được database của data-pipeline. Nếu dùng PostgreSQL, bật server: "
+                 "powershell -ExecutionPolicy Bypass -File data-pipeline/scripts/postgres.ps1")
     return result == 0
 
 
@@ -72,23 +72,23 @@ def main() -> None:
     ap.add_argument("--serve-only", action="store_true", help="chỉ mở web trên kết quả đã có")
     ap.add_argument("--rebuild", action="store_true", help="học lại mô hình từ đầu")
     ap.add_argument("--no-llm", action="store_true", help="không gọi Claude, dùng giải thích mặc định")
-    ap.add_argument("--port", type=int, default=3333, help="cổng trang web (module-1)")
-    ap.add_argument("--model-port", type=int, default=3334, help="cổng API mô hình (module-3)")
+    ap.add_argument("--port", type=int, default=3333, help="cổng trang web (data-pipeline)")
+    ap.add_argument("--model-port", type=int, default=3334, help="cổng API mô hình (ocl-xai)")
     ap.add_argument("--no-browser", action="store_true")
     args = ap.parse_args()
 
     if not args.serve_only:
         if not args.skip_data:
             if has_features():
-                run("1. Cập nhật dữ liệu (module-1)", M1, "data_agent.scheduler", "--once")
+                run("1. Cập nhật dữ liệu (data-pipeline)", M1, "data_agent.scheduler", "--once")
             else:
-                run("1. Tải dữ liệu lịch sử từ 2003 (module-1, lần đầu, vài phút)", M1, "scripts.backfill")
+                run("1. Tải dữ liệu lịch sử từ 2003 (data-pipeline, lần đầu, vài phút)", M1, "scripts.backfill")
         if not has_features():
-            sys.exit("Chưa có Feature Store (bảng features_daily) trong database của module-1.")
+            sys.exit("Chưa có Feature Store (bảng features_daily) trong database của data-pipeline.")
         model_args = ["final.experiment.forecast_xai"] + (["--rebuild"] if args.rebuild else []) \
             + (["--no-llm"] if args.no_llm else [])
-        run("2. Học online + continual, dự báo, XAI, giải thích (module-3)", M3, *model_args)
-        run("3. Lưu lịch sử dự báo (module-1)", M1, "data_agent.forecast_history")
+        run("2. Học online + continual, dự báo, XAI, giải thích (ocl-xai)", M3, *model_args)
+        run("3. Lưu lịch sử dự báo (data-pipeline)", M1, "data_agent.forecast_history")
 
     if args.no_serve:
         return
@@ -109,13 +109,13 @@ def wait_until_up(url: str, procs: list[subprocess.Popen]) -> bool:
 
 
 def serve(args) -> None:
-    """Bật API mô hình (module-3) và trang web (module-1), mở trình duyệt, đợi đến khi bấm Ctrl+C."""
+    """Bật API mô hình (ocl-xai) và trang web (data-pipeline), mở trình duyệt, đợi đến khi bấm Ctrl+C."""
     model_url, web_url = f"http://127.0.0.1:{args.model_port}", f"http://127.0.0.1:{args.port}"
     print(f"\n=== 4. Web: {web_url}/  (API mô hình: {model_url}/docs; Ctrl+C để dừng) ===", flush=True)
     base = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     model = subprocess.Popen([python_of(M3), "-m", "final.experiment.api", "--port", str(args.model_port)]
                              + (["--no-llm"] if args.no_llm else []), cwd=M3, env=base)
-    # Agent và trang web của module-1 hỏi mô hình qua địa chỉ này (không đặt thì Agent trả số mô phỏng)
+    # Agent và trang web của data-pipeline hỏi mô hình qua địa chỉ này (không đặt thì Agent trả số mô phỏng)
     web_env = {**base, "MODEL_API_URL": model_url, "M2_XAI_URL": model_url, "M3_CONTINUAL_URL": model_url}
     web = subprocess.Popen([python_of(M1), "-m", "uvicorn", "api.main:app", "--port", str(args.port)], cwd=M1,
                            env=web_env)

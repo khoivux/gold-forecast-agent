@@ -10,7 +10,7 @@ $name = 'GoldAI-DailyRun'
 $root = Split-Path $PSScriptRoot -Parent
 $script = Join-Path $PSScriptRoot 'daily.py'
 # pythonw: no console window
-$python = Join-Path $root 'module-1\.venv\Scripts\pythonw.exe'
+$python = Join-Path $root 'data-pipeline\.venv\Scripts\pythonw.exe'
 
 if ($Action -eq 'install') {
     $act = New-ScheduledTaskAction -Execute $python -Argument "`"$script`" run" -WorkingDirectory $root

@@ -1,0 +1,17 @@
+{
+  "name": "gold_inr4",
+  "source": "E:\\KhanhDQ\\DATN\\ocl-xai\\final\\data\\raw\\gold_inr\\features4.csv",
+  "created": "2026-12-11T10:52:54",
+  "features": [
+    "ret_1",
+    "mom_2",
+    "mom_5",
+    "vol_20"
+  ],
+  "sigma_column": "vol_20",
+  "start": "2014-01-28",
+  "rows": 3323,
+  "first": "2014-01-28",
+  "last": "2026-12-04",
+  "sha256": "9919a60b4e8a769c1d9fe498bc331e1e980c27b620dd8d28bb9b4cdcb2da030e"
+}

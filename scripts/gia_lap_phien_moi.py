@@ -1,14 +1,14 @@
 """Giả lập vòng "có phiên mới → học → dự báo" bằng các phiên đã có trong database.
 
 Lùi về ``--sessions`` phiên trước, coi như chưa biết các phiên sau đó, rồi mở từng phiên ra như dữ liệu vừa tải về.
-Mỗi phiên đi qua đúng hàm chạy hằng ngày của module-3 (``forecast.forecast_live``): nạp trạng thái → học nhãn vừa
+Mỗi phiên đi qua đúng hàm chạy hằng ngày của ocl-xai (``forecast.forecast_live``): nạp trạng thái → học nhãn vừa
 biết → dự báo. Chỉ đọc database; trạng thái mô hình nằm trong thư mục tạm và bị xoá khi xong, nên không đụng tới
 ``forecast_state.pkl.gz``, ``forecast_history`` hay trang web. Bước tải từ Internet được thay bằng dữ liệu đã lưu.
 
 Chạy từ thư mục gốc (PostgreSQL phải đang bật)::
 
-    module-3\\.venv\\Scripts\\python.exe scripts\\gia_lap_phien_moi.py
-    module-3\\.venv\\Scripts\\python.exe scripts\\gia_lap_phien_moi.py --sessions 10 --pause
+    ocl-xai\\.venv\\Scripts\\python.exe scripts\\gia_lap_phien_moi.py
+    ocl-xai\\.venv\\Scripts\\python.exe scripts\\gia_lap_phien_moi.py --sessions 10 --pause
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "module-3"))
+sys.path.insert(0, str(ROOT / "ocl-xai"))
 
 
 def main() -> None:
