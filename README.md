@@ -1,6 +1,6 @@
 # Dự báo biến động giá vàng với Continual Learning và Explainable AI
 
-Đồ án tốt nghiệp: hệ thống AI Agent dự báo giá vàng cho phiên giao dịch kế tiếp, tự học thêm sau mỗi phiên, giải thích vì sao dự báo như vậy và trả lời câu hỏi bằng số liệu thật.
+Hệ thống AI Agent dự báo giá vàng cho phiên giao dịch kế tiếp, tự học thêm sau mỗi phiên, giải thích vì sao dự báo như vậy và trả lời câu hỏi bằng số liệu thật.
 
 ![Trang tổng quan](docs/bao_cao/demo/demo_web_dashboard.png)
 
@@ -39,7 +39,7 @@ Lần đầu mất vài phút để tải dữ liệu từ 2003. Trang web tự 
 | `ocl-xai/` | Học online + continual, phát hiện drift, dự báo, XAI |
 | `run_project.py` | Chạy cả hệ thống bằng một lệnh |
 | `scripts/`, `schedule.json` | Tự chạy hằng ngày |
-| `docs/` | Tài liệu, quyển đồ án, hình |
+| `docs/` | Tài liệu và hình minh hoạ |
 
 ## Công nghệ
 

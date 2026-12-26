@@ -23,7 +23,7 @@ flowchart LR
 | `ocl-xai/` | Học online + continual, phát hiện drift, dự báo, XAI, API cổng 3334 |
 | `run_project.py` | Chạy cả hệ thống bằng một lệnh |
 | `scripts/`, `schedule.json` | Tự chạy hằng ngày |
-| `docs/` | Tài liệu; quyển đồ án, hình và slide ở `docs/bao_cao/` |
+| `docs/` | Tài liệu và hình minh hoạ |
 
 `data-pipeline` trước đây là `module-1`, `ocl-xai` là `module-3`. `module-2` đã bỏ, phần XAI của nó nay nằm trong `ocl-xai`; bản cũ ở git tag `archive/module-2`.
 

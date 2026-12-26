@@ -190,6 +190,7 @@ nohup.out
 # ==============================================================================
 # Bỏ qua toàn bộ thư mục Claude Code (settings, skills, worktrees) và graphify (graph, wiki, cache)
 .claude/
+CLAUDE.md
 graphify-out/
 .github/
 
