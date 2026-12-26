@@ -1,6 +1,6 @@
 """Explanation Object (chuyển từ ``module-2/xai/explanation.py``): dự báo + contexts + evidence + độ bất định.
 
-Schema theo hợp đồng v1.0 giữa M2 và M1 (``docs/data-pipeline/m1_m2_collaboration_spec.md``, giao diện 2), nay do
+Schema theo hợp đồng v1.0 giữa M2 và M1 (``docs/OCL_XAI.md``), nay do
 ocl-xai trả. Các trường M1 đang đọc: ``prediction.{expected_return, direction, horizon, model_version}``,
 ``contexts[].{name, score, strength, evidence}``, ``uncertainty``, ``disclaimer``. Thêm (M1 bỏ qua được):
 ``prediction.log_return``, ``contexts[].{normalized_score, share_pct, direction, agrees_with_theory, ...}``,

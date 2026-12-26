@@ -260,7 +260,7 @@ def drift_status(fc: Forecast) -> dict:
 
 
 def signals(drift: dict) -> dict:
-    """Bốn tín hiệu theo cách gọi của M1 (``docs/data-pipeline/m1_m2_collaboration_spec.md``): D1 drift feature,
+    """Bốn tín hiệu theo cách gọi của M1 (``docs/OCL_XAI.md``): D1 drift feature,
     D2 concept drift theo sai số, D3 drift tương quan, D4 drift giải thích. M3 chỉ làm D2 (bỏ cảnh báo KS cho D1
     ngày 08/12/2026), còn lại là n/a."""
     last = drift["last_event"]

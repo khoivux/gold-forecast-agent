@@ -14,7 +14,7 @@ Phía M1 trỏ cả hai biến về service này (cổng mặc định 8001)::
     M2_XAI_URL=http://localhost:8001         # get_xai_explanation / get_gold_prediction
     M3_CONTINUAL_URL=http://localhost:8001   # check_drift_status / trigger_retrain_task
 
-Endpoints (hợp đồng ``docs/data-pipeline/m1_m2_collaboration_spec.md``):
+Endpoints (hợp đồng ``docs/OCL_XAI.md``):
 
     POST|GET /api/v1/xai/explain            Explanation Object v1.0 + natural_language
     POST|GET /api/v1/xai/explain/natural    {explanation_object, natural_language, llm_used, validation}

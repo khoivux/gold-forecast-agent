@@ -21,7 +21,7 @@ Tên cũ: `module-1/` → `data-pipeline/`, `module-3/` → `ocl-xai/` (đổi 2
 
 Luồng đang chạy: `Nguồn dữ liệu → M1 (21 feature, bảng features_daily) → M3 (học tăng dần, dự báo, XAI) → forecast_xai_latest.json → API M3 (3334) → web + Agent M1 (3333)`. Vòng học khép trong M3 qua nhãn trong `features_daily`.
 
-## Chạy hệ thống (từ thư mục gốc; chi tiết ở `docs/INSTALL.md`)
+## Chạy hệ thống (từ thư mục gốc; chi tiết ở `docs/HE_THONG.md`)
 
 - `data-pipeline\.venv\Scripts\python.exe run_project.py` — M1 cập nhật → M3 dự báo → lưu lịch sử → web 3333 + API M3 3334 (`--skip-data`, `--serve-only`, `--no-serve`, `--rebuild`, `--no-llm`).
 - PostgreSQL portable **không tự bật**: `powershell -ExecutionPolicy Bypass -File data-pipeline\scripts\postgres.ps1 [start|stop|status]`.
@@ -70,13 +70,13 @@ Chạy lệnh từ `data-pipeline/` bằng `.venv\Scripts\python.exe` (`pytest.i
 - Vòng nhãn M1→M3 không hoạt động (`register_prediction` không được gọi, M3 không có `/api/v1/continual/labels`); thừa vì M3 lấy nhãn từ database.
 - Bảng `forecast_history` đã lưu lịch sử (`data_agent/forecast_history.py`); web chưa hiển thị (đề xuất: `GET /api/v1/history`, dấu trên biểu đồ + bảng dưới biểu đồ).
 - Câu trả lời Agent không nêu chiều tác động của concept; hai giao diện (Streamlit và trang web) chưa thống nhất; trang web chưa có khung chat Agent.
-- Báo cáo `docs/bao_cao/input.md`: số trong `==...==` (đo XAI, guardrail, độ trễ) cần đo thật hoặc bỏ.
-- Chưa từng chạy trên Linux; `docs/data-pipeline/README.md` nhắc CI nhưng repo không có workflow.
+- Báo cáo (bản md cũ: `docs_cu/bao_cao/input.md`): số trong `==...==` (đo XAI, guardrail, độ trễ) cần đo thật hoặc bỏ.
+- Chưa từng chạy trên Linux.
 
 ## Quy ước chung (AGENTS.md)
 Feature `snake_case` tiếng Anh; **chỉ TimeSeriesSplit, không random k-fold**; concept mapping từ YAML, không hardcode; API FastAPI. Agent không được bịa số liệu — mọi con số/tin phải lấy từ tool.
 
 ## Tài liệu tham chiếu
-**Mọi thay đổi của M1 phải ghi vào `docs/data-pipeline/CHANGELOG_M1.md`** (gì đổi → vì sao → ảnh hưởng M3).
+Thay đổi hành vi của hệ thống thì cập nhật file md tương ứng trong `docs/`; lịch sử thay đổi xem git log.
 
-Mọi tài liệu md nằm trong `docs/` (mục lục: `docs/README.md`); **không tạo thư mục docs hay README riêng trong module**. `docs/INSTALL.md` (cài đặt, chạy, tự chạy hằng ngày), `docs/data-pipeline/` (`README.md`, `data_catalog.md`, `m1_m2_collaboration_spec.md`, `CHANGELOG_M1.md`), `docs/ocl-xai/` (`README.md`, `XAI_INTEGRATION.md`, `feature_shortlist.md`), `docs/tong_quan/` (đề cương), `docs/kien_truc/` (kiến trúc, `sequence_*.puml`), `docs/bao_cao/` (quyển, hình, script vẽ), `docs/luu_tru/` (tài liệu cũ, chỉ để tra lịch sử).
+`docs/` chỉ có **4 file md**: `HE_THONG.md` (toàn bộ hệ thống, cài đặt, chạy), `DATA_PIPELINE.md`, `OCL_XAI.md`, `AGENT.md`. **Không tạo thêm file md** (kế hoạch, nhật ký, README trong module...); có gì mới thì sửa vào 4 file này, viết cô đọng. `docs/bao_cao/`: quyển, hình, script vẽ. `docs_cu/` (không vào git, chỉ có trên máy): các md cũ.
